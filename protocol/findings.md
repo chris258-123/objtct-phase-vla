@@ -39,3 +39,15 @@ No performance claim is made until G3/G4 matched experiments complete.
   exact shapes/dtypes; missing TORFA leaves remain target initialization.
 - A batch-size-8 transformed loader smoke exceeded 180 seconds and was killed;
   this is an unresolved throughput risk, not a successful training result.
+
+## 2026-07-19: G3 pilot
+
+- A real-data TORFA training step completed with `batch_size=1`,
+  `num_workers=0`, local pi05_libero checkpoint and norm stats. Logged values:
+  `loss=0.0304`, `grad_norm=1.0341`, `param_norm=1831.5669`.
+- Checkpoint: `/root/autodl-tmp/slotvla_project/checkpoints/torfa_runs/torfa_pi05_libero/g3_step1/0`.
+- The official LIBERO evaluator now maintains a reset-scoped three-frame deque
+  and sends `image_history` to the policy. When history is absent (e.g. an old
+  client), TORFA repeats the current frame by its explicit data contract.
+- This is a feasibility signal only. No superiority claim is made without a
+  matched pi05 baseline pilot and G4 rollout evaluation.

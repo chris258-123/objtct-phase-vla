@@ -1,5 +1,5 @@
 project: torfa-pi05-libero
-status: g2_complete
+status: g3_pilot_complete
 branch: research/slotvla-pi05
 objective: >-
   Implement a native JAX/NNX temporal object-relation flow adapter for pi0.5
@@ -8,7 +8,7 @@ gates:
   G0: complete
   G1: complete
   G2: complete
-  G3: pending
+  G3: pilot_complete
   G4: pending
 baseline:
   model: pi05_libero
@@ -52,6 +52,10 @@ experiments:
     result: 3-frame JIT/gradient finite; zero residual; labels do not change forward.
   - id: G2-checkpoint
     result: local pi05_libero tree/shape/dtype validation passed; 18 TORFA leaves retained.
+  - id: G3-step1-torfa
+    result: >-
+      One real LIBERO+ batch step completed with batch_size=1: loss=0.0304,
+      grad_norm=1.0341, checkpoint=checkpoints/torfa_runs/torfa_pi05_libero/g3_step1/0.
 open_risks:
   - Batch-size-8 transformed loader exceeded 180s in one smoke; batch-size-1 pilot is required first.
-  - Full 1k-step and rollout gates depend on available GPU/checkpoint assets.
+  - Matched pi05 baseline pilot and full 1k-step/rollout gates remain pending.

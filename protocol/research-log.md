@@ -37,3 +37,13 @@
   exceeded available GPU memory, so no claim is made for that path.
 - Loader throughput: batch-size-8 transformed sample did not complete within
   180 seconds; process was terminated and recorded as an open risk.
+
+## 2026-07-19 - G3 pilot and evaluator history
+
+- Command:
+  `XLA_PYTHON_CLIENT_PREALLOCATE=false PYTHONPATH=src uv run scripts/train.py torfa_pi05_libero --exp-name=g3_step1 --checkpoint-base-dir=/root/autodl-tmp/slotvla_project/checkpoints/torfa_runs --overwrite --no-wandb-enabled --batch-size=1 --num-workers=0 --num-train-steps=1 --save-interval=1 --log-interval=1`.
+- Result: one real-data step, `loss=0.0304`, `grad_norm=1.0341`, checkpoint
+  `.../g3_step1/0`; no baseline comparison yet.
+- Evaluator commit `a08ce742a5240b180165e93cc8a4700bcb72ed72` adds a reset-scoped
+  three-frame deque to `examples/libero/main.py`; the baseline model ignores
+  the optional field.
