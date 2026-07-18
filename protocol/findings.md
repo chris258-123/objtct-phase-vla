@@ -51,3 +51,14 @@ No performance claim is made until G3/G4 matched experiments complete.
   client), TORFA repeats the current frame by its explicit data contract.
 - This is a feasibility signal only. No superiority claim is made without a
   matched pi05 baseline pilot and G4 rollout evaluation.
+
+## 2026-07-19: RMS pilot
+
+- RMS normalization was added without parameters to visual/task/carry/relation
+  features and the residual projection input. Scale-invariance and finite JIT/
+  gradient tests pass.
+- Ten real steps at `batch_size=2`, `peak_lr=1e-5` produced losses
+  `0.2667, 0.2368, 0.1553, 0.1437, 0.2979, 0.1639, 0.3980, 0.1647, 0.1299,
+  0.2689`. No loss explosion occurred; one logged unclipped gradient norm was
+  `475.21` at step 7 and was bounded by the configured optimizer clip.
+- Checkpoint: `/root/autodl-tmp/slotvla_project/checkpoints/torfa_runs/torfa_pi05_libero/g3_rms10_b2/9`.

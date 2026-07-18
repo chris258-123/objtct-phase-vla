@@ -47,3 +47,12 @@
 - Evaluator commit `a08ce742a5240b180165e93cc8a4700bcb72ed72` adds a reset-scoped
   three-frame deque to `examples/libero/main.py`; the baseline model ignores
   the optional field.
+
+## 2026-07-19 - RMS pilot
+
+- Commit `126b207f42a226f38f8e4ed0e5ad7a11d03568a7` added parameter-free RMS
+  normalization and a scale-invariance test after the first pilot showed
+  structured norm `708608` and loss divergence.
+- Command used: `... scripts/train.py torfa_pi05_libero --exp-name=g3_rms10_b2 --batch-size=2 --num-workers=0 --num-train-steps=10 --lr-schedule.peak-lr=1e-5 --lr-schedule.decay-lr=1e-6`.
+- Result: finite 10-step run, no loss explosion; gradient spike and matched
+  baseline comparison remain open.

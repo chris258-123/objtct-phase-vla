@@ -56,6 +56,11 @@ experiments:
     result: >-
       One real LIBERO+ batch step completed with batch_size=1: loss=0.0304,
       grad_norm=1.0341, checkpoint=checkpoints/torfa_runs/torfa_pi05_libero/g3_step1/0.
+  - id: G3-rms10-b2
+    result: >-
+      Ten real steps at batch_size=2 and peak_lr=1e-5 stayed finite with losses
+      0.1299..0.3980; one unclipped grad_norm spike was 475.21.
 open_risks:
-  - Batch-size-8 transformed loader exceeded 180s in one smoke; batch-size-1 pilot is required first.
+  - Batch-size-8 transformed loader exceeded 180s in one smoke; small-batch throughput remains a risk.
+  - One gradient spike remained in the RMS pilot; longer-run stability is unresolved.
   - Matched pi05 baseline pilot and full 1k-step/rollout gates remain pending.
