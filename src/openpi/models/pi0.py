@@ -264,6 +264,7 @@ class Pi0(_model.BaseModel):
         v_t = self.action_out_proj(suffix_out[:, -self.action_horizon :])
 
         flow_loss = jnp.mean(jnp.square(v_t - u_t), axis=-1)
+        pure_flow_loss = jnp.mean(flow_loss)
         diagnostics: dict[str, at.Array] = {}
         if self.torfa is not None:
             assert torfa_output is not None
@@ -280,6 +281,9 @@ class Pi0(_model.BaseModel):
             # residual, preserving exact vanilla flow-loss parity at gate zero.
             flow_loss = flow_loss + self.torfa_teacher_weight * jnp.square(gate) * auxiliary_loss
             diagnostics = {
+                "torfa_flow_loss": pure_flow_loss,
+                "torfa_auxiliary_loss": auxiliary_loss,
+                "torfa_total_loss": jnp.mean(flow_loss),
                 "torfa_gate": gate,
                 "torfa_residual_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.residual.astype(jnp.float32)))),
                 "torfa_structured_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.structured.astype(jnp.float32)))),
