@@ -244,6 +244,25 @@ def preprocess_observation(
     )
 
 
+def _merge_missing_torfa_params(reference: at.Params, params: at.Params) -> at.Params:
+    """Restore only newly added TORFA leaves from the target initialization.
+
+    Checkpoints written before a TORFA parameter was introduced remain valid;
+    every non-TORFA missing or mismatched leaf still fails the normal tree
+    equality check in ``BaseModelConfig.load``.
+    """
+    flat_reference = traverse_util.flatten_dict(reference, sep="/")
+    flat_params = traverse_util.flatten_dict(params, sep="/")
+    missing_torfa = {
+        key
+        for key in flat_reference.keys() - flat_params.keys()
+        if key.startswith("torfa/")
+    }
+    if missing_torfa:
+        flat_params.update({key: flat_reference[key] for key in missing_torfa})
+    return traverse_util.unflatten_dict(flat_params, sep="/")
+
+
 @dataclasses.dataclass(frozen=True)
 class BaseModelConfig(abc.ABC):
     """Configuration shared by all models. Specific models should inherit from this class, and implement the `create`
@@ -270,9 +289,11 @@ class BaseModelConfig(abc.ABC):
         """Create a model with the given parameters."""
         model = nnx.eval_shape(self.create, jax.random.key(0))
         graphdef, state = nnx.split(model)
+        reference_params = state.to_pure_dict()
         if remove_extra_params:
-            params = ocp.transform_utils.intersect_trees(state.to_pure_dict(), params)
-        at.check_pytree_equality(expected=state.to_pure_dict(), got=params, check_shapes=True, check_dtypes=False)
+            params = ocp.transform_utils.intersect_trees(reference_params, params)
+        params = _merge_missing_torfa_params(reference_params, params)
+        at.check_pytree_equality(expected=reference_params, got=params, check_shapes=True, check_dtypes=False)
         state.replace_by_pure_dict(params)
         return nnx.merge(graphdef, state)
 

@@ -69,9 +69,8 @@ class TorfaPrefix(nnx.Module):
         self.relation_query = nnx.Linear(embedding_dim, embedding_dim, rngs=rngs)
         self.residual_proj = nnx.Linear(embedding_dim, embedding_dim, rngs=rngs)
         self.box_head = nnx.Linear(embedding_dim, 4, rngs=rngs)
-        # Keep a small random residual direction; the scalar gate below makes
-        # the initial function exactly pi0.5 while giving the gate a gradient.
-        self.residual_proj.kernel.value = self.residual_proj.kernel.value * 0.01
+        # The scalar gate below makes the initial function exactly pi0.5 while
+        # retaining a full-scale residual direction for homotopy training.
         self.residual_proj.bias.value = jnp.zeros_like(self.residual_proj.bias.value)
         self.residual_gate = nnx.Param(jnp.asarray(0.0, dtype=jnp.float32))
         self._pair_indices = tuple((i, j) for i in range(num_slots) for j in range(num_slots) if i != j)[:num_relations]

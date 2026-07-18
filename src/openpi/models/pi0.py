@@ -273,7 +273,11 @@ class Pi0(_model.BaseModel):
                 observation.object_masks,
             )
             temporal_loss = self.torfa.temporal_consistency_loss(torfa_output.temporal_slots)
-            flow_loss = flow_loss + self.torfa_teacher_weight * (residual_loss + annotation_loss + temporal_loss)
+            gate = jnp.tanh(self.torfa.residual_gate.value)
+            auxiliary_loss = residual_loss + annotation_loss + temporal_loss
+            # Auxiliary supervision follows the same homotopy as the action
+            # residual, preserving exact vanilla flow-loss parity at gate zero.
+            flow_loss = flow_loss + self.torfa_teacher_weight * jnp.square(gate) * auxiliary_loss
         return flow_loss
 
     @override
