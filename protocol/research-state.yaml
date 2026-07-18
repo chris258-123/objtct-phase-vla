@@ -1,13 +1,13 @@
 project: torfa-pi05-libero
-status: protocol_committed
+status: g2_complete
 branch: research/slotvla-pi05
 objective: >-
   Implement a native JAX/NNX temporal object-relation flow adapter for pi0.5
   and establish whether it beats the matched LIBERO baseline.
 gates:
-  G0: pending
-  G1: pending
-  G2: pending
+  G0: complete
+  G1: complete
+  G2: complete
   G3: pending
   G4: pending
 baseline:
@@ -17,9 +17,11 @@ baseline:
   matched_seeds: [0]
 data:
   libero_plus_root: /root/autodl-tmp/slotvla_project/datasets/libero-plus
-  lazy_index: pending
-  manifest_hash: pending
-  schema: pending
+  lazy_index: assets/libero_plus/index.json
+  manifest_hash: d9c4bfaa8db82788f98c80108b957c32867654638a32bd126ea774bbffc1df67
+  schema: >-
+    HDF5 RGB/depth/segmentation/actions/ee_states/gripper_states; metainfo
+    task/demo exo_boxes and ego_boxes with normalized xywh and integer IDs.
 implementation:
   name: TORFA
   object_slots: 8
@@ -27,14 +29,29 @@ implementation:
   history_frames: 3
   structured_tokens: 16
   residual_init: zero
-  status: pending
+  status: g2_complete
 environment:
   dirty_user_files:
     - uv.lock
-  protocol_commit: pending
-  result_commits: []
-  dependencies: pending
-experiments: []
+  protocol_commit: bc783d2b861f7c767f58b4038208475b75da8525
+  result_commits:
+    - e7a319d21c97cb379c7ec95ea499f3434cc99b49
+    - 44c29601d64d52197ae2a20da64f7a1226797736
+    - 340d774efe15ba2e6bc82ecea69bea6cc16c1b9b
+    - 5e7c94b4825d49305bce168b02b7027c5b74c4e8
+    - 8cb3281a193563901c208402afbf26e93068e63a
+    - 2d7c83b2dae78aa2093a76680f4f7d8fd6fe97e0
+    - d668d4ac659eb6534fbdcea6a48c47e903d63d14
+  dependencies: >-
+    Python 3.11.15, JAX 0.5.3, Flax 0.10.2, Torch 2.7.1+cu126,
+    h5py 3.13.0, websockets 15.0.1.
+experiments:
+  - id: G1-schema
+    result: 272136 indexed frames; ds[0] and transformed schema passed.
+  - id: G2-torfa
+    result: 3-frame JIT/gradient finite; zero residual; labels do not change forward.
+  - id: G2-checkpoint
+    result: local pi05_libero tree/shape/dtype validation passed; 18 TORFA leaves retained.
 open_risks:
-  - LIBERO+ may not expose a single canonical HDF5 schema across shards.
+  - Batch-size-8 transformed loader exceeded 180s in one smoke; batch-size-1 pilot is required first.
   - Full 1k-step and rollout gates depend on available GPU/checkpoint assets.

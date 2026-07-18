@@ -19,3 +19,21 @@
 - Revised TORFA allocation: `K=8`, `R=8`, `H=3`, fixed 16 structured tokens.
   This covers the observed multi-object scenes without increasing the prefix
   length beyond the planned budget.
+
+## 2026-07-19 - G0-G2 execution
+
+- G0: explicit trusted LIBERO `torch.load(weights_only=False)` committed in
+  submodule `20c832033018bb4f33b4b26794a1707938aba375`; websocket client uses
+  `open_timeout=60`, `ping_interval=None`, `ping_timeout=None` and
+  `close_timeout=60` (parent commit `8cb3281a193563901c208402afbf26e93068e63a`).
+- G1: index command:
+  `uv run scripts/index_libero_plus.py --root /root/autodl-tmp/slotvla_project/datasets/libero-plus --output assets/libero_plus/index.json --action-horizon 10 --history-frames 3 --max-objects 8`.
+  Result: 272,136 entries, fingerprint `d9c4bf...df67`.
+- G2: `pytest -q src/openpi/training/libero_plus_test.py src/openpi/models/torfa_test.py` -> 2 passed; official `src/openpi/models/pi0_test.py -m 'not manual'` -> 4 passed.
+- G2 checkpoint command restored local `checkpoints/pi05_libero/params` and
+  passed full tree/shape/dtype equality with 18 initialized TORFA leaves.
+- G2 numerical smoke: eager/JIT pi0.5 TORFA flow loss finite; standalone
+  TORFA JIT and `nnx.value_and_grad` finite. Full model all-parameter backward
+  exceeded available GPU memory, so no claim is made for that path.
+- Loader throughput: batch-size-8 transformed sample did not complete within
+  180 seconds; process was terminated and recorded as an open risk.

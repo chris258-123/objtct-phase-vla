@@ -21,3 +21,21 @@
 ## Evidence status
 
 No performance claim is made until G3/G4 matched experiments complete.
+
+## 2026-07-19: G0-G2 evidence
+
+- G1 index contains 272,136 deterministic frame entries across the four
+  LIBERO+ suites. The source fingerprint is
+  `d9c4bfaa8db82788f98c80108b957c32867654638a32bd126ea774bbffc1df67`.
+- Early-frame history uses explicit per-frame HDF5 gathers because h5py does
+  not accept repeated fancy indices. The schema test covers frame zero and
+  verifies 8D state, 7D actions, 3x2x8x4 boxes, segmentation, and integer IDs.
+- TORFA standalone and pi0.5 prefix smoke tests are finite under eager and
+  `jax.jit`; temporal slot state is `(batch, 3, 8, embedding_dim)`, and the
+  zero-initialized residual is exactly zero.
+- Forward output is label-independent: boxes/masks/IDs are deleted from the
+  TORFA forward path and are used only in the auxiliary box loss.
+- The local pi05_libero checkpoint loads into the TORFA parameter tree with
+  exact shapes/dtypes; missing TORFA leaves remain target initialization.
+- A batch-size-8 transformed loader smoke exceeded 180 seconds and was killed;
+  this is an unresolved throughput risk, not a successful training result.
