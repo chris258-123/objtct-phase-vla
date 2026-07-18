@@ -59,7 +59,7 @@ class LiberoPlusIndex:
         path.write_text(json.dumps(payload, sort_keys=True, separators=(",", ":")))
 
     @classmethod
-    def load(cls, path: str | pathlib.Path) -> "LiberoPlusIndex":
+    def load(cls, path: str | pathlib.Path) -> LiberoPlusIndex:
         payload = json.loads(pathlib.Path(path).read_text())
         if payload.get("version") != 1:
             raise ValueError(f"Unsupported LIBERO+ index version: {payload.get('version')}")
@@ -130,18 +130,18 @@ def build_index(
                     num_frames = int(shard[f"data/{demo}/actions"].shape[0])
                     if num_frames < action_horizon:
                         continue
-                    for frame in range(0, num_frames - action_horizon + 1, stride):
-                        entries.append(
-                            LiberoPlusIndexEntry(
-                                suite=suite_dir.name,
-                                task=task,
-                                demo=demo,
-                                frame=frame,
-                                hdf5_path=str(hdf5_path),
-                                metainfo_path=str(metainfo_path),
-                                num_frames=num_frames,
-                            )
+                    entries.extend(
+                        LiberoPlusIndexEntry(
+                            suite=suite_dir.name,
+                            task=task,
+                            demo=demo,
+                            frame=frame,
+                            hdf5_path=str(hdf5_path),
+                            metainfo_path=str(metainfo_path),
+                            num_frames=num_frames,
                         )
+                        for frame in range(0, num_frames - action_horizon + 1, stride)
+                    )
     index = LiberoPlusIndex(
         entries=tuple(entries),
         root=str(root),
