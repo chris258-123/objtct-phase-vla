@@ -69,9 +69,11 @@ class TorfaPrefix(nnx.Module):
         self.relation_query = nnx.Linear(embedding_dim, embedding_dim, rngs=rngs)
         self.residual_proj = nnx.Linear(embedding_dim, embedding_dim, rngs=rngs)
         self.box_head = nnx.Linear(embedding_dim, 4, rngs=rngs)
-        # Zero residual is the function-preserving homotopy from pi0.5.
-        self.residual_proj.kernel.value = jnp.zeros_like(self.residual_proj.kernel.value)
+        # Keep a small random residual direction; the scalar gate below makes
+        # the initial function exactly pi0.5 while giving the gate a gradient.
+        self.residual_proj.kernel.value = self.residual_proj.kernel.value * 0.01
         self.residual_proj.bias.value = jnp.zeros_like(self.residual_proj.bias.value)
+        self.residual_gate = nnx.Param(jnp.asarray(0.0, dtype=jnp.float32))
         self._pair_indices = tuple((i, j) for i in range(num_slots) for j in range(num_slots) if i != j)[:num_relations]
 
     @staticmethod
@@ -140,7 +142,8 @@ class TorfaPrefix(nnx.Module):
         relations = rms_normalize(relations)
         structured = jnp.concatenate([slots, relations], axis=1)
         structured = rms_normalize(structured)
-        residual = self.residual_proj(structured).astype(visual_tokens.dtype)
+        residual = jnp.tanh(self.residual_gate.value) * self.residual_proj(structured)
+        residual = residual.astype(visual_tokens.dtype)
         return TorfaOutput(
             structured=structured.astype(visual_tokens.dtype),
             residual=residual,

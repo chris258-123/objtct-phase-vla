@@ -17,11 +17,15 @@ def test_torfa_temporal_jit_grad_and_label_independence():
     assert out.structured.shape == (2, 16, 32)
     assert out.temporal_slots.shape == (2, 3, 8, 32)
     assert jnp.all(out.residual == 0)
+    assert float(module.residual_gate.value) == 0.0
     no_labels = module(visual, language, language_mask)
     assert jnp.array_equal(out.structured, no_labels.structured)
     scaled = module(visual * 17.0, language * 17.0, language_mask)
     assert jnp.allclose(out.structured, scaled.structured, rtol=2e-3, atol=2e-3)
     assert jnp.allclose(jnp.sqrt(jnp.mean(rms_normalize(visual) ** 2, axis=-1)), jnp.sqrt(32.0), atol=1e-3)
+    module.residual_gate.value = jnp.asarray(1.0, dtype=jnp.float32)
+    gated = module(visual, language, language_mask)
+    assert jnp.all(jnp.isfinite(gated.residual))
     jitted = jax.jit(lambda x: module(x, language, language_mask).structured)(visual)
     assert jnp.all(jnp.isfinite(jitted))
 
