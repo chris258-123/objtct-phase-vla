@@ -74,9 +74,7 @@ class TorfaPrefix(nnx.Module):
         return 0.02 * jnp.sin(positions * frequencies / float(dim))
 
     @staticmethod
-    def _cross_attention(
-        queries: jax.Array, keys: jax.Array, values: jax.Array
-    ) -> tuple[jax.Array, jax.Array]:
+    def _cross_attention(queries: jax.Array, keys: jax.Array, values: jax.Array) -> tuple[jax.Array, jax.Array]:
         logits = jnp.einsum("bqd,bnd->bqn", queries, keys) / math.sqrt(keys.shape[-1])
         weights = jax.nn.softmax(logits, axis=-1)
         return jnp.einsum("bqn,bnd->bqd", weights, values), weights
