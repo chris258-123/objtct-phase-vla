@@ -121,7 +121,7 @@ def build_index(
             source_files.append(hdf5_path)
             with h5py.File(hdf5_path, "r") as shard:
                 demo_names = sorted(
-                    (name for name in shard["data"].keys() if name.startswith("demo_")),
+                    (name for name in shard["data"] if name.startswith("demo_")),
                     key=lambda name: int(name.split("_")[-1]),
                 )
                 for demo in demo_names:
@@ -157,7 +157,7 @@ def build_index(
 def _annotation_objects(annotation: dict[str, Any]) -> list[tuple[int, str]]:
     objects = []
     for name, value in annotation.items():
-        if not isinstance(value, (list, tuple)) or len(value) != 2:
+        if not isinstance(value, list | tuple) or len(value) != 2:
             raise ValueError(f"Malformed LIBERO+ box annotation for {name!r}: {value!r}")
         object_id, box = value
         if len(box) != 4:
@@ -203,8 +203,10 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         ).astype(np.int64)
         base = np.asarray(demo["obs/agentview_rgb"][frame])
         wrist = np.asarray(demo["obs/eye_in_hand_rgb"][frame])
-        base_history = np.asarray(demo["obs/agentview_rgb"][history_indices])
-        wrist_history = np.asarray(demo["obs/eye_in_hand_rgb"][history_indices])
+        # h5py requires strictly increasing fancy indices; repeated clamped
+        # indices are valid for early frames, so gather them explicitly.
+        base_history = np.stack([np.asarray(demo["obs/agentview_rgb"][int(i)]) for i in history_indices])
+        wrist_history = np.stack([np.asarray(demo["obs/eye_in_hand_rgb"][int(i)]) for i in history_indices])
         state = np.concatenate(
             [np.asarray(demo["obs/ee_states"][frame]), np.asarray(demo["obs/gripper_states"][frame])], axis=-1
         ).astype(np.float32)

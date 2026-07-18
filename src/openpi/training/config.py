@@ -23,7 +23,7 @@ import openpi.policies.libero_policy as libero_policy
 import openpi.shared.download as _download
 import openpi.shared.normalize as _normalize
 import openpi.training.droid_rlds_dataset as droid_rlds_dataset
-import openpi.training.libero_plus as libero_plus_dataset
+import openpi.shared.nnx_utils as nnx_utils
 import openpi.training.misc.polaris_config as polaris_config
 import openpi.training.misc.roboarena_config as roboarena_config
 import openpi.training.optimizer as _optimizer
@@ -845,6 +845,7 @@ _CONFIGS = [
         ),
         optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
         ema_decay=0.999,
+        freeze_filter=nnx.Not(nnx_utils.PathRegex(".*torfa.*")),
         weight_loader=weight_loaders.CheckpointWeightLoader(
             "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params",
             missing_regex=".*(lora|torfa).*",

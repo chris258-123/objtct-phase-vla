@@ -94,10 +94,7 @@ class TorfaPrefix(nnx.Module):
         object_ids: jax.Array | None = None,
     ) -> TorfaOutput:
         del object_boxes, object_masks, object_ids
-        if visual_tokens.ndim == 3:
-            temporal_tokens = visual_tokens[:, None, ...]
-        else:
-            temporal_tokens = visual_tokens
+        temporal_tokens = visual_tokens[:, None, ...] if visual_tokens.ndim == 3 else visual_tokens
         batch_size, _, _, _ = temporal_tokens.shape
         x = temporal_tokens.astype(jnp.float32)
         if language_tokens is None:
