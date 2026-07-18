@@ -392,8 +392,14 @@ class LiberoPlusDataConfig(DataConfigFactory):
                         "object_boxes": "object_boxes",
                         "object_masks": "object_masks",
                         "object_ids": "object_ids",
-                        "segmentations": "segmentations",
-                        "image_history": "image_history",
+                        "segmentations": {
+                            "base_0_rgb": "segmentations/base_0_rgb",
+                            "left_wrist_0_rgb": "segmentations/left_wrist_0_rgb",
+                        },
+                        "image_history": {
+                            "base_0_rgb": "image_history/base_0_rgb",
+                            "left_wrist_0_rgb": "image_history/left_wrist_0_rgb",
+                        },
                     }
                 )
             ]

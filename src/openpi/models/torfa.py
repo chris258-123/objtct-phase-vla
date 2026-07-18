@@ -65,9 +65,7 @@ class TorfaPrefix(nnx.Module):
         # Zero residual is the function-preserving homotopy from pi0.5.
         self.residual_proj.kernel.value = jnp.zeros_like(self.residual_proj.kernel.value)
         self.residual_proj.bias.value = jnp.zeros_like(self.residual_proj.bias.value)
-        self._pair_indices = jnp.asarray(
-            [(i, j) for i in range(num_slots) for j in range(num_slots) if i != j][:num_relations], dtype=jnp.int32
-        )
+        self._pair_indices = tuple((i, j) for i in range(num_slots) for j in range(num_slots) if i != j)[:num_relations]
 
     @staticmethod
     def _make_queries(num_queries: int, dim: int, *, phase: float) -> jax.Array:
@@ -121,8 +119,9 @@ class TorfaPrefix(nnx.Module):
         slots = carry
         assert frame_attention is not None
 
-        left = self._pair_indices[:, 0]
-        right = self._pair_indices[:, 1]
+        pair_indices = jnp.asarray(self._pair_indices, dtype=jnp.int32)
+        left = pair_indices[:, 0]
+        right = pair_indices[:, 1]
         pair_features = jnp.concatenate(
             [slots[:, left, :], slots[:, right, :], slots[:, left, :] - slots[:, right, :]], axis=-1
         )
