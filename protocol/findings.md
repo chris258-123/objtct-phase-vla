@@ -11,6 +11,12 @@
   zero-initialized residual, preserving the baseline flow target.
 - Trusted local LIBERO metadata loads must state `weights_only=False`; websocket
   first-compile latency must be handled by explicit client timeout settings.
+- LIBERO+ is stored at `/root/autodl-tmp/slotvla_project/datasets/libero-plus`.
+  HDF5 files contain lazy RGB/depth/segmentation/actions/state arrays; the
+  adjacent `metainfo.json` contains per-demo `exo_boxes`/`ego_boxes` with
+  semantic names and integer object IDs. The protocol therefore uses `K=8`
+  object slots, `R=8` relation tokens, and three temporal frames while keeping
+  a fixed 16-token structured prefix.
 
 ## Evidence status
 

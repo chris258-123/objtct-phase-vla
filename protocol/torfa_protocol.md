@@ -21,8 +21,9 @@ action objective.
 ## Model contract
 
 - Backend: native JAX + Flax NNX only; no JAX/Torch checkpoint conversion.
-- Prefix: `K` object slots plus `R` directed relation tokens, fixed shapes for
-  JIT and checkpoint compatibility.
+- Prefix: `K=8` object slots plus `R=8` directed relation tokens (`16` fixed
+  structured tokens), with `H=3` temporal frames; shapes are static for JIT and
+  checkpoint compatibility.
 - Inputs: current and optional history/multi-view images, language tokens, and
   LIBERO+ object boxes, masks, and IDs when available.
 - Loss: official pi0.5 flow-matching MSE, plus a teacher-preserving residual

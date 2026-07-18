@@ -16,15 +16,16 @@ baseline:
   backend: jax_nnx
   matched_seeds: [0]
 data:
-  libero_plus_root: /root/autodl-tmp/slotvla_project/LIBERO+
+  libero_plus_root: /root/autodl-tmp/slotvla_project/datasets/libero-plus
   lazy_index: pending
   manifest_hash: pending
   schema: pending
 implementation:
   name: TORFA
-  object_slots: 4
-  relation_tokens: 16
-  history_frames: 2
+  object_slots: 8
+  relation_tokens: 8
+  history_frames: 3
+  structured_tokens: 16
   residual_init: zero
   status: pending
 environment:
