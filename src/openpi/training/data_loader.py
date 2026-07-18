@@ -14,6 +14,7 @@ import torch
 import openpi.models.model as _model
 import openpi.training.config as _config
 from openpi.training.droid_rlds_dataset import DroidRldsDataset
+from openpi.training.libero_plus import LiberoPlusDataset
 import openpi.transforms as _transforms
 
 T_co = TypeVar("T_co", covariant=True)
@@ -134,6 +135,8 @@ def create_torch_dataset(
     repo_id = data_config.repo_id
     if repo_id is None:
         raise ValueError("Repo ID is not set. Cannot create dataset.")
+    if data_config.libero_plus_index is not None:
+        return LiberoPlusDataset(data_config.libero_plus_index)
     if repo_id == "fake":
         return FakeDataset(model_config, num_samples=1024)
 

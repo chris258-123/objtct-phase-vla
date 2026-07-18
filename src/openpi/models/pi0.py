@@ -11,6 +11,7 @@ from openpi.models import model as _model
 from openpi.models import pi0_config
 import openpi.models.gemma as _gemma
 import openpi.models.siglip as _siglip
+import openpi.models.torfa as _torfa
 from openpi.shared import array_typing as at
 
 logger = logging.getLogger("openpi")
@@ -89,6 +90,18 @@ class Pi0(_model.BaseModel):
         )
         img.lazy_init(next(iter(config.fake_obs().images.values())), train=False, rngs=rngs)
         self.PaliGemma = nnx.Dict(llm=llm, img=img)
+        self.torfa = (
+            _torfa.TorfaPrefix(
+                paligemma_config.width,
+                num_slots=config.torfa_num_slots,
+                num_relations=config.torfa_num_relations,
+                rngs=rngs,
+            )
+            if config.torfa
+            else None
+        )
+        self.torfa_teacher_weight = config.torfa_teacher_weight
+        self.torfa_history_frames = config.torfa_history_frames
         self.action_in_proj = nnx.Linear(config.action_dim, action_expert_config.width, rngs=rngs)
         if config.pi05:
             self.time_mlp_in = nnx.Linear(action_expert_config.width, action_expert_config.width, rngs=rngs)
@@ -102,18 +115,35 @@ class Pi0(_model.BaseModel):
         # This attribute gets automatically set by model.train() and model.eval().
         self.deterministic = True
 
-    @at.typecheck
-    def embed_prefix(
-        self, obs: _model.Observation
-    ) -> tuple[at.Float[at.Array, "b s emb"], at.Bool[at.Array, "b s"], at.Bool[at.Array, " s"]]:
+    def _embed_prefix_with_aux(self, obs: _model.Observation):
         input_mask = []
         ar_mask = []
         tokens = []
+        temporal_tokens_by_view = {}
         # embed images
         for name in obs.images:
             image_tokens, _ = self.PaliGemma.img(obs.images[name], train=False)
 
             tokens.append(image_tokens)
+            if self.torfa is not None:
+                if obs.image_history is not None and name in obs.image_history:
+                    history = obs.image_history[name]
+                    batch_size, num_frames = history.shape[:2]
+                    if num_frames != self.torfa_history_frames:
+                        raise ValueError(
+                            f"TORFA expects {self.torfa_history_frames} history frames, got {num_frames} for {name}"
+                        )
+                    history_tokens, _ = self.PaliGemma.img(
+                        history.reshape((batch_size * num_frames, *history.shape[2:])), train=False
+                    )
+                    history_tokens = history_tokens.reshape((batch_size, num_frames, -1, history_tokens.shape[-1]))
+                    # The current view may include augmentation; use it as the
+                    # final state while retaining earlier on-disk frames.
+                    temporal_tokens_by_view[name] = history_tokens.at[:, -1].set(image_tokens)
+                else:
+                    temporal_tokens_by_view[name] = jnp.repeat(
+                        image_tokens[:, None, ...], self.torfa_history_frames, axis=1
+                    )
             input_mask.append(
                 einops.repeat(
                     obs.image_masks[name],
@@ -125,15 +155,37 @@ class Pi0(_model.BaseModel):
             ar_mask += [False] * image_tokens.shape[1]
 
         # add language (aka tokenized inputs)
+        language_tokens = None
         if obs.tokenized_prompt is not None:
-            tokenized_inputs = self.PaliGemma.llm(obs.tokenized_prompt, method="embed")
-            tokens.append(tokenized_inputs)
+            language_tokens = self.PaliGemma.llm(obs.tokenized_prompt, method="embed")
+            tokens.append(language_tokens)
             input_mask.append(obs.tokenized_prompt_mask)
             # full attention between image and language inputs
-            ar_mask += [False] * tokenized_inputs.shape[1]
+            ar_mask += [False] * language_tokens.shape[1]
         tokens = jnp.concatenate(tokens, axis=1)
         input_mask = jnp.concatenate(input_mask, axis=1)
         ar_mask = jnp.array(ar_mask)
+        torfa_output = None
+        if self.torfa is not None:
+            temporal_visual_tokens = jnp.concatenate(list(temporal_tokens_by_view.values()), axis=2)
+            torfa_output = self.torfa(
+                temporal_visual_tokens,
+                language_tokens,
+                obs.tokenized_prompt_mask,
+                object_boxes=obs.object_boxes,
+                object_masks=obs.object_masks,
+                object_ids=obs.object_ids,
+            )
+            # Inject into existing dense image tokens. This keeps sequence
+            # length, attention masks, and positions identical to pi0.5.
+            tokens = tokens.at[:, : torfa_output.residual.shape[1], :].add(torfa_output.residual)
+        return tokens, input_mask, ar_mask, torfa_output
+
+    @at.typecheck
+    def embed_prefix(
+        self, obs: _model.Observation
+    ) -> tuple[at.Float[at.Array, "b s emb"], at.Bool[at.Array, "b s"], at.Bool[at.Array, " s"]]:
+        tokens, input_mask, ar_mask, _ = self._embed_prefix_with_aux(obs)
         return tokens, input_mask, ar_mask
 
     @at.typecheck
@@ -200,7 +252,7 @@ class Pi0(_model.BaseModel):
         u_t = noise - actions
 
         # one big forward pass of prefix + suffix at once
-        prefix_tokens, prefix_mask, prefix_ar_mask = self.embed_prefix(observation)
+        prefix_tokens, prefix_mask, prefix_ar_mask, torfa_output = self._embed_prefix_with_aux(observation)
         suffix_tokens, suffix_mask, suffix_ar_mask, adarms_cond = self.embed_suffix(observation, x_t, time)
         input_mask = jnp.concatenate([prefix_mask, suffix_mask], axis=1)
         ar_mask = jnp.concatenate([prefix_ar_mask, suffix_ar_mask], axis=0)
@@ -211,7 +263,18 @@ class Pi0(_model.BaseModel):
         )
         v_t = self.action_out_proj(suffix_out[:, -self.action_horizon :])
 
-        return jnp.mean(jnp.square(v_t - u_t), axis=-1)
+        flow_loss = jnp.mean(jnp.square(v_t - u_t), axis=-1)
+        if self.torfa is not None:
+            assert torfa_output is not None
+            residual_loss = jnp.mean(jnp.square(torfa_output.residual.astype(jnp.float32)))
+            annotation_loss = self.torfa.annotation_loss(
+                torfa_output.slots,
+                observation.object_boxes,
+                observation.object_masks,
+            )
+            temporal_loss = self.torfa.temporal_consistency_loss(torfa_output.temporal_slots)
+            flow_loss = flow_loss + self.torfa_teacher_weight * (residual_loss + annotation_loss + temporal_loss)
+        return flow_loss
 
     @override
     def sample_actions(
@@ -231,7 +294,7 @@ class Pi0(_model.BaseModel):
             noise = jax.random.normal(rng, (batch_size, self.action_horizon, self.action_dim))
 
         # first fill KV cache with a forward pass of the prefix
-        prefix_tokens, prefix_mask, prefix_ar_mask = self.embed_prefix(observation)
+        prefix_tokens, prefix_mask, prefix_ar_mask, _ = self._embed_prefix_with_aux(observation)
         prefix_attn_mask = make_attn_mask(prefix_mask, prefix_ar_mask)
         positions = jnp.cumsum(prefix_mask, axis=1) - 1
         _, kv_cache = self.PaliGemma.llm([prefix_tokens, None], mask=prefix_attn_mask, positions=positions)

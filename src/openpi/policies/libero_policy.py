@@ -69,6 +69,13 @@ class LiberoInputs(transforms.DataTransformFn):
             },
         }
 
+        # LIBERO+ training samples may carry trusted auxiliary supervision and
+        # temporal frames. The official inference observation does not contain
+        # these keys, so evaluation never reads gold metainfo annotations.
+        for key in ("object_boxes", "object_masks", "object_ids", "segmentations", "image_history"):
+            if key in data:
+                inputs[key] = data[key]
+
         # Pad actions to the model action dimension. Keep this for your own dataset.
         # Actions are only available during training.
         if "actions" in data:

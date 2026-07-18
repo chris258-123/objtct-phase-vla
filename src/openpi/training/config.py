@@ -23,6 +23,7 @@ import openpi.policies.libero_policy as libero_policy
 import openpi.shared.download as _download
 import openpi.shared.normalize as _normalize
 import openpi.training.droid_rlds_dataset as droid_rlds_dataset
+import openpi.training.libero_plus as libero_plus_dataset
 import openpi.training.misc.polaris_config as polaris_config
 import openpi.training.misc.roboarena_config as roboarena_config
 import openpi.training.optimizer as _optimizer
@@ -96,6 +97,13 @@ class DataConfig:
     action_space: droid_rlds_dataset.DroidActionSpace | None = None
     # List of datasets to sample from: name, version, weight, and optionally filter_dict_path
     datasets: Sequence[droid_rlds_dataset.RLDSDataset] = ()
+
+    # Optional native LIBERO+ HDF5 source. When set, the data loader uses the
+    # lazy indexed dataset instead of LeRobot.
+    libero_plus_root: str | None = None
+    libero_plus_index: str | None = None
+    libero_plus_max_objects: int = 8
+    libero_plus_history_frames: int = 3
 
 
 class GroupFactory(Protocol):
@@ -352,6 +360,56 @@ class LeRobotLiberoDataConfig(DataConfigFactory):
             repack_transforms=repack_transform,
             data_transforms=data_transforms,
             model_transforms=model_transforms,
+        )
+
+
+@dataclasses.dataclass(frozen=True)
+class LiberoPlusDataConfig(DataConfigFactory):
+    """Native lazy LIBERO+ HDF5 data with boxes, segmentation, and object IDs."""
+
+    repo_id: str = "libero_plus"
+    root: str = "/root/autodl-tmp/slotvla_project/datasets/libero-plus"
+    index_path: str = "/root/autodl-tmp/slotvla_project/openpi/assets/libero_plus/index.json"
+    max_objects: int = 8
+    history_frames: int = 3
+
+    @override
+    def create(self, assets_dirs: pathlib.Path, model_config: _model.BaseModelConfig) -> DataConfig:
+        index_path = pathlib.Path(self.index_path).expanduser()
+        if not index_path.exists():
+            raise FileNotFoundError(
+                f"LIBERO+ index not found at {index_path}; run scripts/index_libero_plus.py before training."
+            )
+        repack_transform = _transforms.Group(
+            inputs=[
+                _transforms.RepackTransform(
+                    {
+                        "observation/image": "observation/image",
+                        "observation/wrist_image": "observation/wrist_image",
+                        "observation/state": "observation/state",
+                        "actions": "actions",
+                        "prompt": "prompt",
+                        "object_boxes": "object_boxes",
+                        "object_masks": "object_masks",
+                        "object_ids": "object_ids",
+                        "segmentations": "segmentations",
+                        "image_history": "image_history",
+                    }
+                )
+            ]
+        )
+        return dataclasses.replace(
+            self.create_base_config(assets_dirs, model_config),
+            repack_transforms=repack_transform,
+            data_transforms=_transforms.Group(
+                inputs=[libero_policy.LiberoInputs(model_type=model_config.model_type)],
+                outputs=[libero_policy.LiberoOutputs()],
+            ),
+            model_transforms=ModelTransformFactory()(model_config),
+            libero_plus_root=self.root,
+            libero_plus_index=str(index_path),
+            libero_plus_max_objects=self.max_objects,
+            libero_plus_history_frames=self.history_frames,
         )
 
 
@@ -760,6 +818,38 @@ _CONFIGS = [
         weight_loader=weight_loaders.CheckpointWeightLoader("gs://openpi-assets/checkpoints/pi05_base/params"),
         pytorch_weight_path="/path/to/your/pytorch_weight_path",
         num_train_steps=30_000,
+    ),
+    TrainConfig(
+        name="torfa_pi05_libero",
+        model=pi0_config.Pi0Config(
+            pi05=True,
+            action_horizon=10,
+            discrete_state_input=False,
+            torfa=True,
+            torfa_num_slots=8,
+            torfa_num_relations=8,
+            torfa_history_frames=3,
+        ),
+        data=LiberoPlusDataConfig(
+            assets=AssetsConfig(
+                assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
+                asset_id="physical-intelligence/libero",
+            )
+        ),
+        batch_size=8,
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=100,
+            peak_lr=5e-5,
+            decay_steps=1_000,
+            decay_lr=5e-6,
+        ),
+        optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
+        ema_decay=0.999,
+        weight_loader=weight_loaders.CheckpointWeightLoader(
+            "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params",
+            missing_regex=".*(lora|torfa).*",
+        ),
+        num_train_steps=1_000,
     ),
     #
     # Fine-tuning Aloha configs.

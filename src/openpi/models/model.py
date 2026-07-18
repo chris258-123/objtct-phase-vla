@@ -94,6 +94,14 @@ class Observation(Generic[ArrayT]):
     # Low-dimensional robot state.
     state: at.Float[ArrayT, "*b s"]
 
+    # Optional temporal object-relation supervision. These fields are absent on
+    # the official baseline path and are consumed only by TORFA-enabled models.
+    object_boxes: ArrayT | None = None
+    object_masks: ArrayT | None = None
+    object_ids: ArrayT | None = None
+    segmentations: dict[str, ArrayT] | None = None
+    image_history: dict[str, ArrayT] | None = None
+
     # Tokenized prompt.
     tokenized_prompt: at.Int[ArrayT, "*b l"] | None = None
     # Tokenized prompt mask.
@@ -118,10 +126,19 @@ class Observation(Generic[ArrayT]):
                 data["image"][key] = data["image"][key].astype(np.float32) / 255.0 * 2.0 - 1.0
             elif hasattr(data["image"][key], "dtype") and data["image"][key].dtype == torch.uint8:
                 data["image"][key] = data["image"][key].to(torch.float32).permute(0, 3, 1, 2) / 255.0 * 2.0 - 1.0
+        if data.get("image_history") is not None:
+            for key, history in data["image_history"].items():
+                if history.dtype == np.uint8:
+                    data["image_history"][key] = history.astype(np.float32) / 255.0 * 2.0 - 1.0
         return cls(
             images=data["image"],
             image_masks=data["image_mask"],
             state=data["state"],
+            object_boxes=data.get("object_boxes"),
+            object_masks=data.get("object_masks"),
+            object_ids=data.get("object_ids"),
+            segmentations=data.get("segmentations"),
+            image_history=data.get("image_history"),
             tokenized_prompt=data.get("tokenized_prompt"),
             tokenized_prompt_mask=data.get("tokenized_prompt_mask"),
             token_ar_mask=data.get("token_ar_mask"),
@@ -188,6 +205,20 @@ def preprocess_observation(
 
         out_images[key] = image
 
+    out_history = None
+    if observation.image_history is not None:
+        out_history = {}
+        for key, history in observation.image_history.items():
+            if key not in image_keys:
+                continue
+            # History is [batch, frames, height, width, channels]. Resize each
+            # frame with the same deterministic pad operation as current views.
+            batch, frames = history.shape[:2]
+            flat_history = history.reshape((batch * frames, *history.shape[2:]))
+            if flat_history.shape[1:3] != image_resolution:
+                flat_history = image_tools.resize_with_pad(flat_history, *image_resolution)
+            out_history[key] = flat_history.reshape((batch, frames, *flat_history.shape[1:]))
+
     # obtain mask
     out_masks = {}
     for key in out_images:
@@ -201,6 +232,11 @@ def preprocess_observation(
         images=out_images,
         image_masks=out_masks,
         state=observation.state,
+        object_boxes=observation.object_boxes,
+        object_masks=observation.object_masks,
+        object_ids=observation.object_ids,
+        segmentations=observation.segmentations,
+        image_history=out_history,
         tokenized_prompt=observation.tokenized_prompt,
         tokenized_prompt_mask=observation.tokenized_prompt_mask,
         token_ar_mask=observation.token_ar_mask,
