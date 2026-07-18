@@ -27,6 +27,7 @@ class Args:
     port: int = 8000
     resize_size: int = 224
     replan_steps: int = 5
+    history_frames: int = 3
 
     #################################################################################################################
     # LIBERO environment-specific parameters
@@ -92,6 +93,8 @@ def eval_libero(args: Args) -> None:
             # Reset environment
             env.reset()
             action_plan = collections.deque()
+            base_history = collections.deque(maxlen=args.history_frames)
+            wrist_history = collections.deque(maxlen=args.history_frames)
 
             # Set initial states
             obs = env.set_init_state(initial_states[episode_idx])
@@ -100,7 +103,7 @@ def eval_libero(args: Args) -> None:
             t = 0
             replay_images = []
 
-            logging.info(f"Starting episode {task_episodes+1}...")
+            logging.info(f"Starting episode {task_episodes + 1}...")
             while t < max_steps + args.num_steps_wait:
                 try:
                     # IMPORTANT: Do nothing for the first few timesteps because the simulator drops objects
@@ -123,6 +126,11 @@ def eval_libero(args: Args) -> None:
 
                     # Save preprocessed image for replay video
                     replay_images.append(img)
+                    base_history.append(img)
+                    wrist_history.append(wrist_img)
+                    while len(base_history) < args.history_frames:
+                        base_history.appendleft(img)
+                        wrist_history.appendleft(wrist_img)
 
                     if not action_plan:
                         # Finished executing previous action chunk -- compute new chunk
@@ -138,13 +146,20 @@ def eval_libero(args: Args) -> None:
                                 )
                             ),
                             "prompt": str(task_description),
+                            # Keep temporal context within the episode. The
+                            # first observation is repeated to fill the fixed
+                            # window; reset creates fresh deques above.
+                            "image_history": {
+                                "base_0_rgb": np.stack(tuple(base_history), axis=0),
+                                "left_wrist_0_rgb": np.stack(tuple(wrist_history), axis=0),
+                            },
                         }
 
                         # Query model to get action
                         action_chunk = client.infer(element)["actions"]
-                        assert (
-                            len(action_chunk) >= args.replan_steps
-                        ), f"We want to replan every {args.replan_steps} steps, but policy only predicts {len(action_chunk)} steps."
+                        assert len(action_chunk) >= args.replan_steps, (
+                            f"We want to replan every {args.replan_steps} steps, but policy only predicts {len(action_chunk)} steps."
+                        )
                         action_plan.extend(action_chunk[: args.replan_steps])
 
                     action = action_plan.popleft()
