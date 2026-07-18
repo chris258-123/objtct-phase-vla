@@ -1,0 +1,39 @@
+project: torfa-pi05-libero
+status: protocol_committed
+branch: research/slotvla-pi05
+objective: >-
+  Implement a native JAX/NNX temporal object-relation flow adapter for pi0.5
+  and establish whether it beats the matched LIBERO baseline.
+gates:
+  G0: pending
+  G1: pending
+  G2: pending
+  G3: pending
+  G4: pending
+baseline:
+  model: pi05_libero
+  objective: flow_matching_mse
+  backend: jax_nnx
+  matched_seeds: [0]
+data:
+  libero_plus_root: /root/autodl-tmp/slotvla_project/LIBERO+
+  lazy_index: pending
+  manifest_hash: pending
+  schema: pending
+implementation:
+  name: TORFA
+  object_slots: 4
+  relation_tokens: 16
+  history_frames: 2
+  residual_init: zero
+  status: pending
+environment:
+  dirty_user_files:
+    - uv.lock
+  protocol_commit: pending
+  result_commits: []
+  dependencies: pending
+experiments: []
+open_risks:
+  - LIBERO+ may not expose a single canonical HDF5 schema across shards.
+  - Full 1k-step and rollout gates depend on available GPU/checkpoint assets.
