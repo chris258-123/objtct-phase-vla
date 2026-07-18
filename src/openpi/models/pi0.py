@@ -95,6 +95,7 @@ class Pi0(_model.BaseModel):
                 paligemma_config.width,
                 num_slots=config.torfa_num_slots,
                 num_relations=config.torfa_num_relations,
+                gate_temperature=config.torfa_gate_temperature,
                 rngs=rngs,
             )
             if config.torfa
@@ -237,10 +238,9 @@ class Pi0(_model.BaseModel):
         ar_mask = jnp.array(ar_mask)
         return tokens, input_mask, ar_mask, adarms_cond
 
-    @override
-    def compute_loss(
+    def _compute_loss_impl(
         self, rng: at.KeyArrayLike, observation: _model.Observation, actions: _model.Actions, *, train: bool = False
-    ) -> at.Float[at.Array, "*b ah"]:
+    ) -> tuple[at.Float[at.Array, "*b ah"], dict[str, at.Array]]:
         preprocess_rng, noise_rng, time_rng = jax.random.split(rng, 3)
         observation = _model.preprocess_observation(preprocess_rng, observation, train=train)
 
@@ -264,6 +264,7 @@ class Pi0(_model.BaseModel):
         v_t = self.action_out_proj(suffix_out[:, -self.action_horizon :])
 
         flow_loss = jnp.mean(jnp.square(v_t - u_t), axis=-1)
+        diagnostics: dict[str, at.Array] = {}
         if self.torfa is not None:
             assert torfa_output is not None
             residual_loss = jnp.mean(jnp.square(torfa_output.residual.astype(jnp.float32)))
@@ -273,12 +274,29 @@ class Pi0(_model.BaseModel):
                 observation.object_masks,
             )
             temporal_loss = self.torfa.temporal_consistency_loss(torfa_output.temporal_slots)
-            gate = jnp.tanh(self.torfa.residual_gate.value)
+            gate = self.torfa.gate_value()
             auxiliary_loss = residual_loss + annotation_loss + temporal_loss
             # Auxiliary supervision follows the same homotopy as the action
             # residual, preserving exact vanilla flow-loss parity at gate zero.
             flow_loss = flow_loss + self.torfa_teacher_weight * jnp.square(gate) * auxiliary_loss
+            diagnostics = {
+                "torfa_gate": gate,
+                "torfa_residual_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.residual.astype(jnp.float32)))),
+                "torfa_structured_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.structured.astype(jnp.float32)))),
+            }
+        return flow_loss, diagnostics
+
+    @override
+    def compute_loss(
+        self, rng: at.KeyArrayLike, observation: _model.Observation, actions: _model.Actions, *, train: bool = False
+    ) -> at.Float[at.Array, "*b ah"]:
+        flow_loss, _ = self._compute_loss_impl(rng, observation, actions, train=train)
         return flow_loss
+
+    def compute_loss_with_diagnostics(
+        self, rng: at.KeyArrayLike, observation: _model.Observation, actions: _model.Actions, *, train: bool = False
+    ) -> tuple[at.Float[at.Array, "*b ah"], dict[str, at.Array]]:
+        return self._compute_loss_impl(rng, observation, actions, train=train)
 
     @override
     def sample_actions(

@@ -263,6 +263,12 @@ def _merge_missing_torfa_params(reference: at.Params, params: at.Params) -> at.P
     return traverse_util.unflatten_dict(flat_params, sep="/")
 
 
+def _has_missing_torfa_params(reference: at.Params, params: at.Params) -> bool:
+    flat_reference = traverse_util.flatten_dict(reference, sep="/")
+    flat_params = traverse_util.flatten_dict(params, sep="/")
+    return any(key.startswith("torfa/") for key in flat_reference.keys() - flat_params.keys())
+
+
 @dataclasses.dataclass(frozen=True)
 class BaseModelConfig(abc.ABC):
     """Configuration shared by all models. Specific models should inherit from this class, and implement the `create`
@@ -292,7 +298,14 @@ class BaseModelConfig(abc.ABC):
         reference_params = state.to_pure_dict()
         if remove_extra_params:
             params = ocp.transform_utils.intersect_trees(reference_params, params)
-        params = _merge_missing_torfa_params(reference_params, params)
+        if _has_missing_torfa_params(reference_params, params):
+            # ``eval_shape`` supplies the tree contract but not values. Only
+            # materialize a concrete model when a newly added TORFA leaf is
+            # absent; ordinary checkpoint loads retain the memory-efficient
+            # abstract initialization path.
+            initialized_model = self.create(jax.random.key(0))
+            _, initialized_state = nnx.split(initialized_model)
+            params = _merge_missing_torfa_params(initialized_state.to_pure_dict(), params)
         at.check_pytree_equality(expected=reference_params, got=params, check_shapes=True, check_dtypes=False)
         state.replace_by_pure_dict(params)
         return nnx.merge(graphdef, state)

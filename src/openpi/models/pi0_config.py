@@ -38,6 +38,7 @@ class Pi0Config(_model.BaseModelConfig):
     torfa_num_slots: int = 8
     torfa_num_relations: int = 8
     torfa_history_frames: int = 3
+    torfa_gate_temperature: float = 100.0
     torfa_teacher_weight: float = 1e-3
 
     pytorch_compile_mode: str | None = "max-autotune"

@@ -50,15 +50,19 @@ class TorfaPrefix(nnx.Module):
         *,
         num_slots: int = 8,
         num_relations: int = 8,
+        gate_temperature: float = 100.0,
         rngs: nnx.Rngs,
     ):
         if num_slots < 2:
             raise ValueError("TORFA needs at least two object slots for relations")
         if num_relations < 1:
             raise ValueError("TORFA needs at least one relation token")
+        if gate_temperature <= 0:
+            raise ValueError("TORFA gate temperature must be positive")
         self.embedding_dim = embedding_dim
         self.num_slots = num_slots
         self.num_relations = num_relations
+        self.gate_temperature = float(gate_temperature)
         self.slot_queries = nnx.Param(self._make_queries(num_slots, embedding_dim, phase=0.0))
         self.relation_queries = nnx.Param(self._make_queries(num_relations, embedding_dim, phase=0.5))
         self.task_query = nnx.Linear(embedding_dim, embedding_dim, rngs=rngs)
@@ -141,7 +145,7 @@ class TorfaPrefix(nnx.Module):
         relations = rms_normalize(relations)
         structured = jnp.concatenate([slots, relations], axis=1)
         structured = rms_normalize(structured)
-        residual = jnp.tanh(self.residual_gate.value) * self.residual_proj(structured)
+        residual = self.gate_value() * self.residual_proj(structured)
         residual = residual.astype(visual_tokens.dtype)
         return TorfaOutput(
             structured=structured.astype(visual_tokens.dtype),
@@ -151,6 +155,10 @@ class TorfaPrefix(nnx.Module):
             relation_attention=relation_attention,
             temporal_slots=jnp.stack(temporal_slots, axis=1),
         )
+
+    def gate_value(self) -> jax.Array:
+        """Return the bounded residual scale for the current raw gate."""
+        return jnp.tanh(self.residual_gate.value * self.gate_temperature)
 
     def annotation_loss(
         self,

@@ -26,6 +26,8 @@ def test_torfa_temporal_jit_grad_and_label_independence():
     module.residual_gate.value = jnp.asarray(1.0, dtype=jnp.float32)
     gated = module(visual, language, language_mask)
     assert jnp.all(jnp.isfinite(gated.residual))
+    module.residual_gate.value = jnp.asarray(0.01, dtype=jnp.float32)
+    assert jnp.allclose(module.gate_value(), jnp.tanh(jnp.asarray(1.0)), atol=1e-6)
     jitted = jax.jit(lambda x: module(x, language, language_mask).structured)(visual)
     assert jnp.all(jnp.isfinite(jitted))
 

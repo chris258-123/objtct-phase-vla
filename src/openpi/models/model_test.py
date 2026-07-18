@@ -53,6 +53,7 @@ def test_model_load_accepts_checkpoint_missing_torfa_gate():
     gate = loaded_state["torfa"]["residual_gate"]
     assert gate.shape == ()
     assert gate.dtype == jnp.float32
+    assert jnp.array_equal(gate, jnp.asarray(0.0, dtype=jnp.float32))
 
 
 def test_pi0_model():
