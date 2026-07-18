@@ -26,6 +26,13 @@ class TorfaOutput:
     temporal_slots: jax.Array
 
 
+def rms_normalize(values: jax.Array, *, eps: float = 1e-6) -> jax.Array:
+    """Normalize each feature vector to RMS ``sqrt(feature_dim)`` in float32."""
+    values = values.astype(jnp.float32)
+    scale = jnp.sqrt(jnp.mean(jnp.square(values), axis=-1, keepdims=True) + eps)
+    return values / scale * math.sqrt(values.shape[-1])
+
+
 def _masked_mean(values: jax.Array, mask: jax.Array | None) -> jax.Array:
     if mask is None:
         return jnp.mean(values, axis=1)
@@ -92,12 +99,13 @@ class TorfaPrefix(nnx.Module):
         del object_boxes, object_masks, object_ids
         temporal_tokens = visual_tokens[:, None, ...] if visual_tokens.ndim == 3 else visual_tokens
         batch_size, _, _, _ = temporal_tokens.shape
-        x = temporal_tokens.astype(jnp.float32)
+        x = rms_normalize(temporal_tokens)
         if language_tokens is None:
             task_context = jnp.mean(x, axis=(1, 2))
         else:
-            task_context = _masked_mean(language_tokens.astype(jnp.float32), language_mask)
-        task_query = self.task_query(task_context)
+            task_context = _masked_mean(rms_normalize(language_tokens), language_mask)
+        task_context = rms_normalize(task_context)
+        task_query = rms_normalize(self.task_query(task_context))
 
         # One recurrent slot state is carried from old to new frames. Language
         # reweights dense patches at every frame before cross-attention.
@@ -107,12 +115,13 @@ class TorfaPrefix(nnx.Module):
         for frame_tokens in jnp.moveaxis(x, 1, 0):
             relevance_logits = jnp.einsum("bnd,bd->bn", frame_tokens, task_query) / math.sqrt(self.embedding_dim)
             relevance = jax.nn.softmax(relevance_logits, axis=-1)
-            relevant_tokens = frame_tokens * (1.0 + relevance[..., None] * frame_tokens.shape[1])
-            keys = self.key_proj(relevant_tokens)
-            values = self.value_proj(relevant_tokens)
-            carry_context = self.carry_proj(jnp.mean(carry, axis=1))[:, None, :]
+            relevant_tokens = rms_normalize(frame_tokens * (1.0 + relevance[..., None] * frame_tokens.shape[1]))
+            keys = rms_normalize(self.key_proj(relevant_tokens))
+            values = rms_normalize(self.value_proj(relevant_tokens))
+            carry_context = self.carry_proj(rms_normalize(jnp.mean(carry, axis=1)))[:, None, :]
             queries = self.slot_queries.value[None, :, :] + task_query[:, None, :] + carry_context
             carry, frame_attention = self._cross_attention(queries, keys, values)
+            carry = rms_normalize(carry)
             temporal_slots.append(carry)
         slots = carry
         assert frame_attention is not None
@@ -123,10 +132,14 @@ class TorfaPrefix(nnx.Module):
         pair_features = jnp.concatenate(
             [slots[:, left, :], slots[:, right, :], slots[:, left, :] - slots[:, right, :]], axis=-1
         )
-        pair_features = self.relation_proj(pair_features)
-        relation_queries = self.relation_queries.value[None, :, :] + self.relation_query(task_context)[:, None, :]
+        pair_features = rms_normalize(self.relation_proj(rms_normalize(pair_features)))
+        relation_queries = (
+            self.relation_queries.value[None, :, :] + rms_normalize(self.relation_query(task_context))[:, None, :]
+        )
         relations, relation_attention = self._cross_attention(relation_queries, pair_features, pair_features)
+        relations = rms_normalize(relations)
         structured = jnp.concatenate([slots, relations], axis=1)
+        structured = rms_normalize(structured)
         residual = self.residual_proj(structured).astype(visual_tokens.dtype)
         return TorfaOutput(
             structured=structured.astype(visual_tokens.dtype),
@@ -163,7 +176,7 @@ class TorfaPrefix(nnx.Module):
             if masks is not None:
                 masks = jnp.pad(masks, ((0, 0), (0, pad)))
         target_mask = jnp.ones(boxes.shape[:2], dtype=jnp.float32) if masks is None else masks
-        prediction = jax.nn.sigmoid(self.box_head(slots)).astype(jnp.float32)
+        prediction = jax.nn.sigmoid(self.box_head(rms_normalize(slots))).astype(jnp.float32)
         error = jnp.abs(prediction - boxes)
         denominator = jnp.maximum(jnp.sum(target_mask), 1.0) * boxes.shape[-1]
         return jnp.sum(error * target_mask[..., None]) / denominator
@@ -172,4 +185,5 @@ class TorfaPrefix(nnx.Module):
     def temporal_consistency_loss(temporal_slots: jax.Array) -> jax.Array:
         if temporal_slots.shape[1] < 2:
             return jnp.asarray(0.0, dtype=temporal_slots.dtype)
-        return jnp.mean(jnp.square(temporal_slots[:, 1:] - temporal_slots[:, :-1]))
+        normalized = rms_normalize(temporal_slots)
+        return jnp.mean(jnp.square(normalized[:, 1:] - normalized[:, :-1]))

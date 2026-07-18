@@ -3,6 +3,7 @@ import jax
 import jax.numpy as jnp
 
 from openpi.models.torfa import TorfaPrefix
+from openpi.models.torfa import rms_normalize
 
 
 def test_torfa_temporal_jit_grad_and_label_independence():
@@ -18,6 +19,9 @@ def test_torfa_temporal_jit_grad_and_label_independence():
     assert jnp.all(out.residual == 0)
     no_labels = module(visual, language, language_mask)
     assert jnp.array_equal(out.structured, no_labels.structured)
+    scaled = module(visual * 17.0, language * 17.0, language_mask)
+    assert jnp.allclose(out.structured, scaled.structured, rtol=2e-3, atol=2e-3)
+    assert jnp.allclose(jnp.sqrt(jnp.mean(rms_normalize(visual) ** 2, axis=-1)), jnp.sqrt(32.0), atol=1e-3)
     jitted = jax.jit(lambda x: module(x, language, language_mask).structured)(visual)
     assert jnp.all(jnp.isfinite(jitted))
 
