@@ -2,6 +2,7 @@ import dataclasses
 import functools
 import logging
 import platform
+import subprocess
 
 import etils.epath as epath
 import flax.nnx as nnx
@@ -20,11 +21,56 @@ import openpi.shared.nnx_utils as nnx_utils
 import openpi.training.checkpoints as _checkpoints
 import openpi.training.config as _config
 import openpi.training.data_loader as _data_loader
+import openpi.training.evidence as _evidence
+from openpi.training.libero_plus import LiberoPlusSplitManifest
 import openpi.training.sharding as sharding
 import openpi.training.train_state as _train_state
 import openpi.training.utils as training_utils
 
 init_train_state = _train_state.init_train_state
+
+
+def _evidence_record(record: str, **fields: object) -> dict[str, object]:
+    return {
+        "schema": _evidence.TRAINING_EVIDENCE_SCHEMA,
+        "version": 1,
+        "record": record,
+        **fields,
+    }
+
+
+def _run_evidence_record(config: _config.TrainConfig) -> dict[str, object]:
+    if not isinstance(config.data, _config.LiberoPlusDataConfig):
+        raise TypeError("Training evidence requires LiberoPlusDataConfig")
+    manifest = LiberoPlusSplitManifest.load(config.data.split_manifest_path)
+    return _evidence_record(
+        "run",
+        config=config.name,
+        exp_name=config.exp_name,
+        git_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        seed=config.seed,
+        batch_size=config.batch_size,
+        log_interval=config.log_interval,
+        num_train_steps=config.num_train_steps,
+        start_step=0,
+        manifest_fingerprint=manifest.manifest_fingerprint,
+        evaluation_fingerprint=manifest.evaluation_fingerprint,
+        index_sha256=manifest.index_sha256,
+    )
+
+
+def _params_evidence_record(
+    config: _config.TrainConfig,
+    train_state: training_utils.TrainState,
+    state_step: int,
+    milestones: list[str],
+) -> dict[str, object]:
+    return _evidence_record(
+        "params",
+        state_step=state_step,
+        milestones=milestones,
+        trainable_params=_evidence.fingerprint_trainable_params(train_state.params, config.trainable_filter),
+    )
 
 
 def init_logging():
@@ -184,6 +230,20 @@ def main(config: _config.TrainConfig):
     if resuming:
         train_state = _checkpoints.restore_state(checkpoint_manager, train_state, data_loader)
 
+    start_step = int(train_state.step)
+    evidence_writer = None
+    evidence_metric_count = 0
+    evidence_param_steps: list[int] = []
+    final_trainable_params = None
+    if config.evidence_path is not None:
+        if resuming or start_step != 0:
+            raise ValueError("Training evidence requires a fresh run from state step 0")
+        evidence_writer = _evidence.JsonlEvidenceWriter(config.evidence_path)
+        evidence_writer.write(_run_evidence_record(config))
+        state0_record = _params_evidence_record(config, train_state, 0, ["state0"])
+        evidence_writer.write(state0_record)
+        evidence_param_steps.append(0)
+
     ptrain_step = jax.jit(
         functools.partial(train_step, config),
         in_shardings=(replicated_sharding, train_state_sharding, data_sharding),
@@ -191,7 +251,6 @@ def main(config: _config.TrainConfig):
         donate_argnums=(1,),
     )
 
-    start_step = int(train_state.step)
     pbar = tqdm.tqdm(
         range(start_step, config.num_train_steps),
         initial=start_step,
@@ -200,24 +259,59 @@ def main(config: _config.TrainConfig):
     )
 
     infos = []
-    for step in pbar:
-        with sharding.set_mesh(mesh):
-            train_state, info = ptrain_step(train_rng, train_state, batch)
-        infos.append(info)
-        if step % config.log_interval == 0:
-            stacked_infos = common_utils.stack_forest(infos)
-            reduced_info = jax.device_get(jax.tree.map(jnp.mean, stacked_infos))
-            info_str = ", ".join(f"{k}={v:.4f}" for k, v in reduced_info.items())
-            pbar.write(f"Step {step}: {info_str}")
-            wandb.log(reduced_info, step=step)
-            infos = []
-        batch = next(data_iter)
+    try:
+        for step in pbar:
+            with sharding.set_mesh(mesh):
+                train_state, info = ptrain_step(train_rng, train_state, batch)
+            infos.append(info)
 
-        if (step % config.save_interval == 0 and step > start_step) or step == config.num_train_steps - 1:
-            _checkpoints.save_state(checkpoint_manager, train_state, data_loader, step)
+            if evidence_writer is not None:
+                state_step = int(train_state.step)
+                raw_metrics = _evidence.finite_scalar_metrics(info)
+                evidence_writer.write(
+                    _evidence_record("metrics", step=state_step - 1, state_step=state_step, metrics=raw_metrics)
+                )
+                evidence_metric_count += 1
 
-    logging.info("Waiting for checkpoint manager to finish")
-    checkpoint_manager.wait_until_finished()
+                milestones = []
+                if state_step == 100:
+                    milestones.append("state100")
+                if state_step == config.num_train_steps:
+                    milestones.append("final")
+                if milestones:
+                    params_record = _params_evidence_record(config, train_state, state_step, milestones)
+                    evidence_writer.write(params_record)
+                    evidence_param_steps.append(state_step)
+                    if "final" in milestones:
+                        final_trainable_params = params_record["trainable_params"]
+
+            if step % config.log_interval == 0:
+                stacked_infos = common_utils.stack_forest(infos)
+                reduced_info = jax.device_get(jax.tree.map(jnp.mean, stacked_infos))
+                info_str = ", ".join(f"{k}={v:.4f}" for k, v in reduced_info.items())
+                pbar.write(f"Step {step}: {info_str}")
+                wandb.log(reduced_info, step=step)
+                infos = []
+            batch = next(data_iter)
+
+            if (step % config.save_interval == 0 and step > start_step) or step == config.num_train_steps - 1:
+                _checkpoints.save_state(checkpoint_manager, train_state, data_loader, step)
+
+        logging.info("Waiting for checkpoint manager to finish")
+        checkpoint_manager.wait_until_finished()
+        if evidence_writer is not None:
+            evidence_writer.write(
+                _evidence_record(
+                    "complete",
+                    state_step=int(train_state.step),
+                    metric_count=evidence_metric_count,
+                    params_state_steps=evidence_param_steps,
+                    final_trainable_params=final_trainable_params,
+                )
+            )
+    finally:
+        if evidence_writer is not None:
+            evidence_writer.close()
 
 
 if __name__ == "__main__":

@@ -604,6 +604,9 @@ class TrainConfig:
     # If true, will enable wandb logging.
     wandb_enabled: bool = True
 
+    # Optional append-only JSONL evidence emitted directly by the JAX training loop.
+    evidence_path: str | None = None
+
     # Used to pass metadata to the policy server.
     policy_metadata: dict[str, Any] | None = None
 

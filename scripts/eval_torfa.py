@@ -17,6 +17,7 @@ import openpi.models.pi0_config as pi0_config
 import openpi.shared.nnx_utils as nnx_utils
 from openpi.training import config as _config
 from openpi.training import data_loader as _data_loader
+from openpi.training import evidence as _evidence
 from openpi.training import sharding
 from openpi.training import train_state as _train_state
 from openpi.training.libero_plus import LiberoPlusDataset
@@ -106,8 +107,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
     parser.add_argument("--checkpoint", required=True, help="Checkpoint directory or 'init' for the seed-42 anchor")
+    parser.add_argument("--state-step", required=True, type=int)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
+
+    if args.state_step < 0:
+        raise ValueError("--state-step must be non-negative")
+    if (args.checkpoint == "init") != (args.state_step == 0):
+        raise ValueError("checkpoint 'init' requires state step 0, and trained checkpoints require a positive step")
 
     config = _config.get_config(args.config)
     if not isinstance(config.data, _config.LiberoPlusDataConfig):
@@ -139,6 +146,7 @@ def main() -> None:
         raise ValueError("Evaluation dataset order does not match the split manifest")
 
     model = load_model(config, args.checkpoint)
+    trainable_params = _evidence.fingerprint_trainable_params(nnx.state(model), config.trainable_filter)
     model.eval()
     evaluate = nnx_utils.module_jit(model.compute_loss_with_diagnostics, static_argnames=("train",))
     runtime_data_config = data_factory.create(config.assets_dirs, config.model)
@@ -210,9 +218,11 @@ def main() -> None:
             raise ValueError("Structural evaluation produced a non-finite value")
 
     result = {
-        "version": 1,
+        "version": 2,
         "config": config.name,
         "checkpoint": args.checkpoint,
+        "state_step": args.state_step,
+        "trainable_params": trainable_params,
         "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         "seed": config.seed,
         "batch_size": _BATCH_SIZE,
