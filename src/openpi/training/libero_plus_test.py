@@ -139,6 +139,10 @@ def test_demo_split_is_deterministic_disjoint_and_stratified_to_512(tmp_path):
     assert len(train) == 40 * 9 * 21
     assert len(validation) == 40 * 2 * 21
     assert len(evaluation) == 512
+    assert (
+        tuple(f"{entry.suite}/{entry.task}/{entry.demo}/{entry.frame}" for entry in evaluation.entries)
+        == first.evaluation_sample_ids
+    )
 
     selected_per_demo = {}
     for sample_id in first.evaluation_sample_ids:

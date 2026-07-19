@@ -49,9 +49,12 @@ def test_init_anchor_matches_train_initialization_exactly():
     train_params = flax.traverse_util.flatten_dict(train_state.params.to_pure_dict(), sep="/")
 
     assert eval_params.keys() == train_params.keys()
-    torfa_paths = [path for path in eval_params if path.startswith("torfa/")]
-    assert torfa_paths
-    assert all(jnp.array_equal(eval_params[path], train_params[path]) for path in torfa_paths)
+    for path in eval_params:
+        if not jnp.array_equal(eval_params[path], train_params[path]):
+            maximum_difference = jnp.max(
+                jnp.abs(eval_params[path].astype(jnp.float32) - train_params[path].astype(jnp.float32))
+            )
+            raise AssertionError(f"{path}: max_diff={maximum_difference}")
 
 
 def test_ordinal_noise_and_time_are_repeatable():
@@ -62,3 +65,17 @@ def test_ordinal_noise_and_time_are_repeatable():
     assert jnp.array_equal(first_noise, second_noise)
     assert jnp.array_equal(first_time, second_time)
     assert not jnp.array_equal(first_noise[0], first_noise[1])
+
+
+def test_rms_summary_retains_batches_mean_and_max():
+    summary = eval_torfa.summarize_rms(
+        {
+            "residual_rms": [0.0, 0.0],
+            "structured_rms": [0.98, 1.02],
+        }
+    )
+
+    assert summary["residual_rms"] == {"batches": [0.0, 0.0], "mean": 0.0, "max": 0.0}
+    assert summary["structured_rms"]["batches"] == [0.98, 1.02]
+    assert summary["structured_rms"]["mean"] == 1.0
+    assert summary["structured_rms"]["max"] == 1.02

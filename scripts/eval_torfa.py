@@ -14,10 +14,12 @@ import numpy as np
 
 from openpi.models import model as _model
 import openpi.models.pi0_config as pi0_config
-import openpi.shared.array_typing as at
 import openpi.shared.nnx_utils as nnx_utils
 from openpi.training import config as _config
 from openpi.training import data_loader as _data_loader
+from openpi.training import sharding
+from openpi.training import train_state as _train_state
+from openpi.training.libero_plus import LiberoPlusDataset
 from openpi.training.libero_plus import LiberoPlusSplitManifest
 
 _BATCH_SIZE = 8
@@ -49,6 +51,7 @@ _LOSS_NAMES = (
     "relevance",
     "structural",
 )
+_SCALAR_DIAGNOSTICS = ("residual_rms", "structured_rms")
 
 
 def load_model(config: _config.TrainConfig, checkpoint: str):
@@ -57,17 +60,13 @@ def load_model(config: _config.TrainConfig, checkpoint: str):
         return config.model.load(params)
 
     _, init_rng = jax.random.split(jax.random.key(config.seed))
-    _, model_rng = jax.random.split(init_rng)
-    model = config.model.create(model_rng)
-    graphdef, state = nnx.split(model)
-    state = nnx_utils.state_map(
-        state, config.freeze_filter, lambda param: param.replace(param.value.astype(jnp.bfloat16))
+    train_state, _ = _train_state.init_train_state(
+        config,
+        init_rng,
+        sharding.make_mesh(config.fsdp_devices),
+        resume=False,
     )
-    reference = state.to_pure_dict()
-    params = config.weight_loader.load(reference)
-    at.check_pytree_equality(expected=reference, got=params, check_shapes=True, check_dtypes=True)
-    state.replace_by_pure_dict(params)
-    return nnx.merge(graphdef, state)
+    return nnx.merge(train_state.model_def, train_state.params)
 
 
 def paired_noise_and_time(seed: int, ordinals: jax.Array, action_shape: tuple[int, int]):
@@ -92,6 +91,17 @@ def _finalize_metrics(totals: dict[str, float]) -> dict[str, float]:
     }
 
 
+def summarize_rms(batches: dict[str, list[float]]) -> dict[str, dict[str, float | list[float]]]:
+    return {
+        name: {
+            "batches": values,
+            "mean": float(np.mean(values)),
+            "max": float(np.max(values)),
+        }
+        for name, values in batches.items()
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
@@ -105,29 +115,48 @@ def main() -> None:
     model_config = config.model
     if isinstance(model_config, pi0_config.Pi0Config) and model_config.torfa:
         model_config = dataclasses.replace(model_config, torfa_flow_weight=1.0)
-    data_config = dataclasses.replace(config.data, split="evaluation")
+    data_factory = dataclasses.replace(config.data, split="evaluation")
     config = dataclasses.replace(
         config,
         model=model_config,
-        data=data_config,
+        data=data_factory,
         batch_size=_BATCH_SIZE,
         num_workers=0,
     )
-    manifest = LiberoPlusSplitManifest.load(data_config.split_manifest_path)
+    manifest = LiberoPlusSplitManifest.load(data_factory.split_manifest_path)
     if manifest.evaluation_window_count != _EVALUATION_WINDOWS:
         raise ValueError(f"Expected {_EVALUATION_WINDOWS} evaluation windows, got {manifest.evaluation_window_count}")
+    evaluation_dataset = LiberoPlusDataset(
+        data_factory.index_path,
+        max_objects=data_factory.max_objects,
+        split_manifest=manifest,
+        split="evaluation",
+    )
+    dataset_sample_ids = tuple(
+        f"{entry.suite}/{entry.task}/{entry.demo}/{entry.frame}" for entry in evaluation_dataset.entries
+    )
+    if dataset_sample_ids != manifest.evaluation_sample_ids:
+        raise ValueError("Evaluation dataset order does not match the split manifest")
 
     model = load_model(config, args.checkpoint)
     model.eval()
     evaluate = nnx_utils.module_jit(model.compute_loss_with_diagnostics, static_argnames=("train",))
-    loader = _data_loader.create_data_loader(
-        config,
+    runtime_data_config = data_factory.create(config.assets_dirs, config.model)
+    loader = _data_loader.create_torch_data_loader(
+        runtime_data_config,
+        model_config=config.model,
+        action_horizon=config.model.action_horizon,
+        batch_size=_BATCH_SIZE,
         shuffle=False,
         num_batches=_EVALUATION_WINDOWS // _BATCH_SIZE,
+        num_workers=0,
+        seed=config.seed,
+        dataset=evaluation_dataset,
     )
 
     windows = []
     loss_batches = {name: [] for name in _LOSS_NAMES}
+    diagnostic_batches = {name: [] for name in _SCALAR_DIAGNOSTICS}
     metric_totals = dict.fromkeys(_METRIC_TOTALS, 0.0)
     for batch_index, (observation, actions) in enumerate(loader):
         first_ordinal = batch_index * _BATCH_SIZE
@@ -145,6 +174,8 @@ def main() -> None:
             flow_per_window = np.asarray(diagnostics["torfa_flow_loss_per_window"], dtype=np.float64)
             for name in _LOSS_NAMES:
                 loss_batches[name].append(float(np.asarray(diagnostics[f"torfa_{name}_loss"])))
+            for name in _SCALAR_DIAGNOSTICS:
+                diagnostic_batches[name].append(float(np.asarray(diagnostics[f"torfa_{name}"])))
             for name in _METRIC_TOTALS:
                 metric_totals[name] += float(np.asarray(diagnostics[f"torfa_{name}"]))
         else:
@@ -165,12 +196,17 @@ def main() -> None:
         raise ValueError("Evaluation did not produce 512 finite per-window flow losses")
     structure = None
     if model_config.torfa:
+        rms = summarize_rms(diagnostic_batches)
         structure = {
             "losses": {name: float(np.mean(values)) for name, values in loss_batches.items()},
             "metrics": _finalize_metrics(metric_totals),
+            "rms": rms,
             "totals": metric_totals,
         }
-        if not all(np.isfinite(value) for section in structure.values() for value in section.values()):
+        scalar_values = [*structure["losses"].values(), *structure["metrics"].values(), *metric_totals.values()]
+        scalar_values.extend(value for summary in rms.values() for value in (summary["mean"], summary["max"]))
+        scalar_values.extend(value for summary in rms.values() for value in summary["batches"])
+        if not all(np.isfinite(value) for value in scalar_values):
             raise ValueError("Structural evaluation produced a non-finite value")
 
     result = {
