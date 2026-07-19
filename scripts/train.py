@@ -1,6 +1,7 @@
 import dataclasses
 import functools
 import logging
+import pathlib
 import platform
 import subprocess
 
@@ -28,26 +29,35 @@ import openpi.training.train_state as _train_state
 import openpi.training.utils as training_utils
 
 init_train_state = _train_state.init_train_state
+_REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 def _evidence_record(record: str, **fields: object) -> dict[str, object]:
     return {
         "schema": _evidence.TRAINING_EVIDENCE_SCHEMA,
-        "version": 1,
+        "version": 2,
         "record": record,
         **fields,
     }
 
 
-def _run_evidence_record(config: _config.TrainConfig) -> dict[str, object]:
+def _run_evidence_record(
+    config: _config.TrainConfig,
+    evidence_path: pathlib.Path,
+    dirty_files: list[str],
+    dirty_file_sha256: dict[str, str],
+) -> dict[str, object]:
     if not isinstance(config.data, _config.LiberoPlusDataConfig):
         raise TypeError("Training evidence requires LiberoPlusDataConfig")
     manifest = LiberoPlusSplitManifest.load(config.data.split_manifest_path)
+    resolved_config, resolved_config_sha256 = _evidence.resolved_train_config(
+        dataclasses.replace(config, evidence_path=str(evidence_path))
+    )
     return _evidence_record(
         "run",
         config=config.name,
         exp_name=config.exp_name,
-        git_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        git_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=_REPO_ROOT, text=True).strip(),
         seed=config.seed,
         batch_size=config.batch_size,
         log_interval=config.log_interval,
@@ -56,6 +66,12 @@ def _run_evidence_record(config: _config.TrainConfig) -> dict[str, object]:
         manifest_fingerprint=manifest.manifest_fingerprint,
         evaluation_fingerprint=manifest.evaluation_fingerprint,
         index_sha256=manifest.index_sha256,
+        evidence_path=str(evidence_path),
+        resolved_config=resolved_config,
+        resolved_config_sha256=resolved_config_sha256,
+        dirty_files=dirty_files,
+        dirty_file_sha256=dirty_file_sha256,
+        norm_stats_sha256=_evidence.config_norm_stats_sha256(config),
     )
 
 
@@ -64,13 +80,19 @@ def _params_evidence_record(
     train_state: training_utils.TrainState,
     state_step: int,
     milestones: list[str],
+    *,
+    include_full: bool,
 ) -> dict[str, object]:
-    return _evidence_record(
+    record = _evidence_record(
         "params",
         state_step=state_step,
         milestones=milestones,
         trainable_params=_evidence.fingerprint_trainable_params(train_state.params, config.trainable_filter),
     )
+    if include_full:
+        record["frozen_params"] = _evidence.fingerprint_frozen_params(train_state.params, config.freeze_filter)
+        record["full_params"] = _evidence.fingerprint_full_params(train_state.params)
+    return record
 
 
 def init_logging():
@@ -184,6 +206,7 @@ def train_step(
 def main(config: _config.TrainConfig):
     init_logging()
     logging.info(f"Running on: {platform.node()}")
+    provenance = _evidence.require_provenance_worktree(_REPO_ROOT) if config.evidence_path is not None else None
 
     if config.batch_size % jax.device_count() != 0:
         raise ValueError(
@@ -235,12 +258,16 @@ def main(config: _config.TrainConfig):
     evidence_metric_count = 0
     evidence_param_steps: list[int] = []
     final_trainable_params = None
+    final_frozen_params = None
+    final_full_params = None
     if config.evidence_path is not None:
         if resuming or start_step != 0:
             raise ValueError("Training evidence requires a fresh run from state step 0")
         evidence_writer = _evidence.JsonlEvidenceWriter(config.evidence_path)
-        evidence_writer.write(_run_evidence_record(config))
-        state0_record = _params_evidence_record(config, train_state, 0, ["state0"])
+        assert provenance is not None
+        dirty_files, dirty_file_sha256 = provenance
+        evidence_writer.write(_run_evidence_record(config, evidence_writer.path, dirty_files, dirty_file_sha256))
+        state0_record = _params_evidence_record(config, train_state, 0, ["state0"], include_full=True)
         evidence_writer.write(state0_record)
         evidence_param_steps.append(0)
 
@@ -279,11 +306,15 @@ def main(config: _config.TrainConfig):
                 if state_step == config.num_train_steps:
                     milestones.append("final")
                 if milestones:
-                    params_record = _params_evidence_record(config, train_state, state_step, milestones)
+                    params_record = _params_evidence_record(
+                        config, train_state, state_step, milestones, include_full="final" in milestones
+                    )
                     evidence_writer.write(params_record)
                     evidence_param_steps.append(state_step)
                     if "final" in milestones:
                         final_trainable_params = params_record["trainable_params"]
+                        final_frozen_params = params_record["frozen_params"]
+                        final_full_params = params_record["full_params"]
 
             if step % config.log_interval == 0:
                 stacked_infos = common_utils.stack_forest(infos)
@@ -307,6 +338,8 @@ def main(config: _config.TrainConfig):
                     metric_count=evidence_metric_count,
                     params_state_steps=evidence_param_steps,
                     final_trainable_params=final_trainable_params,
+                    final_frozen_params=final_frozen_params,
+                    final_full_params=final_full_params,
                 )
             )
     finally:

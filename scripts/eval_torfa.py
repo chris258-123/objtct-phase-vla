@@ -53,6 +53,7 @@ _LOSS_NAMES = (
     "structural",
 )
 _SCALAR_DIAGNOSTICS = ("residual_rms", "structured_rms")
+_REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 def load_model(config: _config.TrainConfig, checkpoint: str):
@@ -115,6 +116,7 @@ def main() -> None:
         raise ValueError("--state-step must be non-negative")
     if (args.checkpoint == "init") != (args.state_step == 0):
         raise ValueError("checkpoint 'init' requires state step 0, and trained checkpoints require a positive step")
+    dirty_files, dirty_file_sha256 = _evidence.require_provenance_worktree(_REPO_ROOT)
 
     config = _config.get_config(args.config)
     if not isinstance(config.data, _config.LiberoPlusDataConfig):
@@ -146,7 +148,10 @@ def main() -> None:
         raise ValueError("Evaluation dataset order does not match the split manifest")
 
     model = load_model(config, args.checkpoint)
-    trainable_params = _evidence.fingerprint_trainable_params(nnx.state(model), config.trainable_filter)
+    model_state = nnx.state(model)
+    trainable_params = _evidence.fingerprint_trainable_params(model_state, config.trainable_filter)
+    frozen_params = _evidence.fingerprint_frozen_params(model_state, config.freeze_filter)
+    full_params = _evidence.fingerprint_full_params(model_state)
     model.eval()
     evaluate = nnx_utils.module_jit(model.compute_loss_with_diagnostics, static_argnames=("train",))
     runtime_data_config = data_factory.create(config.assets_dirs, config.model)
@@ -205,8 +210,10 @@ def main() -> None:
     structure = None
     if model_config.torfa:
         rms = summarize_rms(diagnostic_batches)
+        loss_summaries = summarize_rms(loss_batches)
         structure = {
-            "losses": {name: float(np.mean(values)) for name, values in loss_batches.items()},
+            "losses": {name: summary["mean"] for name, summary in loss_summaries.items()},
+            "loss_batches": loss_summaries,
             "metrics": _finalize_metrics(metric_totals),
             "rms": rms,
             "totals": metric_totals,
@@ -214,16 +221,25 @@ def main() -> None:
         scalar_values = [*structure["losses"].values(), *structure["metrics"].values(), *metric_totals.values()]
         scalar_values.extend(value for summary in rms.values() for value in (summary["mean"], summary["max"]))
         scalar_values.extend(value for summary in rms.values() for value in summary["batches"])
+        scalar_values.extend(
+            value for summary in loss_summaries.values() for value in (summary["mean"], summary["max"])
+        )
+        scalar_values.extend(value for summary in loss_summaries.values() for value in summary["batches"])
         if not all(np.isfinite(value) for value in scalar_values):
             raise ValueError("Structural evaluation produced a non-finite value")
 
     result = {
-        "version": 2,
+        "version": 3,
         "config": config.name,
         "checkpoint": args.checkpoint,
         "state_step": args.state_step,
         "trainable_params": trainable_params,
-        "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        "frozen_params": frozen_params,
+        "full_params": full_params,
+        "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=_REPO_ROOT, text=True).strip(),
+        "dirty_files": dirty_files,
+        "dirty_file_sha256": dirty_file_sha256,
+        "norm_stats_sha256": _evidence.config_norm_stats_sha256(config),
         "seed": config.seed,
         "batch_size": _BATCH_SIZE,
         "manifest_fingerprint": manifest.manifest_fingerprint,
