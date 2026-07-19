@@ -98,3 +98,73 @@ No performance claim is made until G3/G4 matched experiments complete.
 - Action-aligned 3D is justified only if failure stratification identifies
   depth ambiguity or precise-placement errors.
 - These are follow-up hypotheses, not reasons to alter the frozen current run.
+
+## 2026-07-19: formal Stage 1 100-step gate
+
+### Evidence
+
+- The fresh seed-42 run and both evaluations use Git HEAD
+  `ea2371677d7acbd1790d3e10f868c9781a949ed5`. Artifact SHA256 values are
+  `bb190542...49f4` (anchor), `44ce9d14...c4dd` (100-step training JSONL),
+  `d15242bd...ad92` (candidate evaluation), and `b2841fd2...57a9` (gate).
+- Gate v2 evaluated 11 frozen checks: 8 passed and 3 failed. The exact failed
+  IDs are `structural_loss`, `mean_giou`, and `mask_dice`; status is `FAIL`
+  and promotion eligibility is false.
+
+| Offline quantity | Anchor | Step 100 | Frozen Stage-100 criterion | Result |
+|---|---:|---:|---:|---|
+| Flow MSE | 0.055942563 | 0.055936971 | none in Stage 1 | measured only |
+| Structural loss | 11.038236812 | 9.285610095 | <= 8.22 | FAIL |
+| Mean GIoU | -0.189506039 | -0.046522408 | >= 0 | FAIL |
+| Box L1 metric | 0.359656870 | 0.141368668 | <= 0.35 | pass |
+| Mask Dice metric | 0.079207566 | 0.107638434 | >= 0.15 | FAIL |
+| Objectness F1 | 0.577508488 | 0.493453129 | >= 0.40 | pass |
+| Top-8 relevance recall | 0.286624204 | 0.837869137 | >= 0.75 | pass |
+| Temporal retrieval | 0.127100840 | 0.234907121 | margin >= 0.10 | pass |
+| Temporal chance | 0.113092604 | 0.113092604 | used in margin | measured only |
+| Retrieval margin | 0.014008236 | 0.121814517 | >= 0.10 | pass |
+| ID-switch rate | 0.858359133 | 0.630362671 | none at Stage 100 | measured only |
+
+| Offline loss | Anchor | Step 100 | Relative change |
+|---|---:|---:|---:|
+| Box L1 | 0.358223619 | 0.140812468 | -60.69% |
+| Box GIoU | 1.184396472 | 1.041670967 | -12.05% |
+| Objectness | 0.798964938 | 0.620694414 | -22.31% |
+| Mask BCE | 0.210634735 | 0.224236445 | +6.46% |
+| Mask Dice | 0.920232513 | 0.892532423 | -3.01% |
+| Tracking | 4.188395754 | 4.151397657 | -0.88% |
+| Relevance | 0.760097732 | 0.609344853 | -19.83% |
+| Weighted structural | 11.038236812 | 9.285610095 | -15.88% |
+
+- Six of seven component losses improved; mask BCE worsened by 6.46%, below
+  the frozen 10% no-worse limit. Residual RMS remained exactly zero and
+  structured RMS mean remained 0.999999528 at anchor and Step 100.
+- Across 100 raw training records, structural/total loss moved from 11.098704
+  to 9.308593 (range 9.028158..11.149843). Gradient norm moved from 39.319504
+  to 25.821896 (range 12.079797..48.094868); first-20 median was 34.842413,
+  last-20 median was 26.166630, and last-20 p95 was 42.114927. Both frozen
+  gradient checks passed. Flow loss and residual RMS were exactly zero, as
+  required by Stage 1.
+- Structural loss exceeded its threshold by 12.96%, outside the frozen 10%
+  extension window. Therefore extension, the 1,000-step run, and Stage 2 are
+  NO-GO. Thresholds were not changed after observing the result.
+
+### Mechanism inference
+
+- The joint pattern is consistent with learning coarse localization, task
+  relevance, and adjacent-frame retrieval faster than overlap quality and mask
+  quality: box L1, relevance recall, and retrieval margin passed while mean
+  GIoU and mask Dice failed. This is an interpretation of correlated metrics,
+  not a causal identification of the failure mechanism.
+- Passing gradient criteria, bounded observed gradients, invariant structured
+  RMS, and exact zero residual make gross numerical divergence less consistent
+  with this run than insufficient structural learning. They do not distinguish
+  architecture, supervision, optimization schedule, or data quality as causes.
+- Objectness F1 decreased from its anchor while remaining above threshold, and
+  ID-switch rate remained 0.630 despite improving. Assignment/identity quality
+  is therefore a plausible residual weakness, but ID-switch had no Stage-100
+  promotion threshold and this run cannot establish that it caused the gate
+  failure.
+- Nearly unchanged flow MSE is expected because Stage 1 flow weight is zero.
+  It is not evidence about action quality. No matched baseline or rollout was
+  run, so no pi0.5 superiority claim is supported.

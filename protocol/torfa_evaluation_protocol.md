@@ -125,8 +125,13 @@ must hash-bind the exact 100-step training evidence, evaluation, and
 promotion-eligible gate result, then independently rerun the complete Stage
 100 checks. Initial training evidence, evaluation, and gate-result files are
 written outside the repository and are archived only after gating without
-changing their bytes. As of this contract revision, no formal 100-step or
-1,000-step Stage 1 run has been launched and no promotion result exists.
+changing their bytes. The formal seed-42 100-step run at Git HEAD `ea23716`
+completed on 2026-07-19. Gate v2 returned `FAIL` for `structural_loss`
+(9.285610095 > 8.22), `mean_giou` (-0.046522408 < 0), and `mask_dice`
+(0.107638434 < 0.15); the exact gate artifact SHA256 is
+`b2841fd296bca391e5593d484f5f6d999680751b54e31bc5e83670b63c5e57a9`.
+All thresholds remain frozen. This is a NO-GO for extension, the 1,000-step
+run, and Stage 2; none of those runs was launched.
 
 ## Stage 1 Promotion
 

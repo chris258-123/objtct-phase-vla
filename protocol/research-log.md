@@ -141,3 +141,23 @@
 - These are implementation and verification facts, not model-performance
   evidence. No formal 100-step or 1,000-step Stage 1 training run was launched,
   no matched baseline result exists, and G4 remains pending.
+
+## 2026-07-19 - formal Stage 1 100-step falsification
+
+- A fresh formal seed-42 Stage 1 run completed at Git HEAD
+  `ea2371677d7acbd1790d3e10f868c9781a949ed5`. Its external artifacts are:
+  `anchor_eval.json` SHA256 `bb190542...49f4`, `stage1_100_train.jsonl`
+  SHA256 `44ce9d14...c4dd`, `stage1_100_eval.json` SHA256
+  `d15242bd...ad92`, and `stage1_100_gate.json` SHA256
+  `b2841fd2...57a9`, all under
+  `/root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/`.
+- Formal gate command:
+  `cd /root/autodl-tmp/slotvla_project/openpi && PYTHONPATH=src /root/autodl-tmp/bin/uv run --frozen scripts/check_stage1_gate.py --gate-step 100 --anchor-eval /root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/anchor_eval.json --candidate-eval /root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/stage1_100_eval.json --training-evidence /root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/stage1_100_train.jsonl --output /root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/stage1_100_gate.json > /root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/stage1_100_gate.log 2>&1`.
+- The command returned exit `1`, the expected scientific-failure code. Gate
+  status is `FAIL`; failed IDs are `structural_loss` (9.285610095 > 8.22),
+  `mean_giou` (-0.046522408 < 0), and `mask_dice` (0.107638434 < 0.15).
+  Eight other checks passed.
+- Structural loss missed by 12.96%, outside the frozen 10% extension window.
+  The result is a NO-GO for extension, the 1,000-step run, and Stage 2. No
+  matched baseline or rollout was run, G4 remains pending, and no superiority
+  claim is made. Artifact bytes and preregistered thresholds remain unchanged.

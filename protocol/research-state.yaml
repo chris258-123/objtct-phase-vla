@@ -1,5 +1,5 @@
 project: torfa-pi05-libero
-status: g3_pilot_complete
+status: stage1_100_failed
 branch: research/slotvla-pi05
 objective: >-
   Implement a native JAX/NNX temporal object-relation flow adapter for pi0.5
@@ -99,8 +99,35 @@ evidence_provenance:
     ruff: pass
     diff_check: pass
     reviewer: go_no_remaining_p0_p1
-  formal_stage1_training_run: false
+  formal_stage1_training_run: true
   formal_promotion_artifact: false
+  formal_runs:
+    - id: stage1_100_seed42
+      git_head: ea2371677d7acbd1790d3e10f868c9781a949ed5
+      state_steps: 100
+      artifacts:
+        anchor_evaluation:
+          path: /root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/anchor_eval.json
+          sha256: bb190542fb0b6492a8b3360ea3382ca53495900612bfaf7005aa8b22f6d849f4
+        training_evidence:
+          path: /root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/stage1_100_train.jsonl
+          sha256: 44ce9d140de735d18d3f26bdb9fe065fe1c4569ec23a3ce11404b2f538b3c4dd
+        candidate_evaluation:
+          path: /root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/stage1_100_eval.json
+          sha256: d15242bd8fb4f67c88563a141473227fe960100a251955a3e00e81318a4ead92
+        gate_result:
+          path: /root/autodl-tmp/slotvla_project/torfa_results/ea23716/stage1/stage1_100_gate.json
+          sha256: b2841fd296bca391e5593d484f5f6d999680751b54e31bc5e83670b63c5e57a9
+      gate:
+        status: FAIL
+        process_exit_code: 1
+        failed_check_ids: [structural_loss, mean_giou, mask_dice]
+        passed_checks: 8
+        total_checks: 11
+      decisions:
+        extension: no_go
+        stage1_1000: no_go
+        stage2: no_go
 experiments:
   - id: G1-schema
     result: 272136 indexed frames; ds[0] and transformed schema passed.
@@ -116,8 +143,14 @@ experiments:
     result: >-
       Ten real steps at batch_size=2 and peak_lr=1e-5 stayed finite with losses
       0.1299..0.3980; one unclipped grad_norm spike was 475.21.
+  - id: stage1-100-formal
+    result: >-
+      The preregistered seed-42 100-step run at Git HEAD ea23716 completed,
+      but gate v2 returned FAIL: structural_loss=9.285610095 > 8.22,
+      mean_giou=-0.046522408 < 0, and mask_dice=0.107638434 < 0.15.
+      The 1,000-step run, extension, and Stage 2 are NO-GO.
 open_risks:
   - Batch-size-8 transformed loader exceeded 180s in one smoke; small-batch throughput remains a risk.
   - One gradient spike remained in the RMS pilot; longer-run stability is unresolved.
-  - Matched pi05 baseline pilot and full 1k-step/rollout gates remain pending.
-  - The preregistered Stage 1 promotion gates and matched seed-42 continuation have not run.
+  - Matched pi05 baseline and rollout evidence do not exist; no superiority claim is available.
+  - Stage 1 failed its frozen 100-step promotion gate; 1k, extension, Stage 2, and rollout were not run.
