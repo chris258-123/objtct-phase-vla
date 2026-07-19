@@ -16,9 +16,9 @@
 - HDF5 schema: `data/demo_i/obs/{agentview,eye_in_hand}_{rgb,depth,seg}` plus
   actions and robot state arrays. `metainfo.json` stores task text, success,
   and per-frame-view `exo_boxes`/`ego_boxes` as `{name: [object_id, xywh]}`.
-- Revised TORFA allocation: `K=8`, `R=8`, `H=3`, fixed 16 structured tokens.
-  This covers the observed multi-object scenes without increasing the prefix
-  length beyond the planned budget.
+- Revised TORFA allocation: `Kperc=16`, `Kact=8`, `R=8`, `H=3`; the selected
+  action slots and relation tokens form a fixed 16-token structured
+  representation.
 
 ## 2026-07-19 - G0-G2 execution
 
@@ -56,3 +56,20 @@
 - Command used: `... scripts/train.py torfa_pi05_libero --exp-name=g3_rms10_b2 --batch-size=2 --num-workers=0 --num-train-steps=10 --lr-schedule.peak-lr=1e-5 --lr-schedule.decay-lr=1e-6`.
 - Result: finite 10-step run, no loss explosion; gradient spike and matched
   baseline comparison remain open.
+
+## 2026-07-19 - split and evaluation preregistration
+
+- Global experiment seed is 42. Demo membership is hashed independently per
+  `(suite, task)`; held-out count is `max(1, ceil(0.10*n_eligible))` because the
+  actual 40-task corpus contains a variable number of index-eligible demos.
+- Training uses only train demos. Validation uses every held-out-demo window;
+  evaluation is a fixed 512-window stratified canonical subset of validation.
+- Stage 1 promotion thresholds are frozen at 100 and 1,000 steps. Failure can
+  falsify the structural-learning hypothesis; thresholds cannot be revised
+  after measurement.
+- Stage 2 TORFA is compared with a native `torfa=False` flow-only continuation
+  under matched seed, data/order, batch, learning-rate schedule, shared action
+  leaves, and step count.
+- Rollouts must be persisted per episode as JSONL. G4 requires TORFA aggregate
+  success above 96.85% and a positive lower bound of the paired 95% confidence
+  interval against flow-only.

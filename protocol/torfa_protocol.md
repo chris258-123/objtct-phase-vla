@@ -14,20 +14,22 @@ Object identity and pairwise geometry are low-dimensional state variables that
 should persist across frames. TORFA therefore computes a fixed-width structured
 prefix from real visual evidence before the PaliGemma prefix, and lets the
 action expert attend to that prefix through the existing flow-matching path.
-The adapter is zero initialized, so the initial function is exactly the pi0.5
-baseline; optimization follows a continuous homotopy instead of replacing the
-action objective.
+The dense-fusion output projection is zero initialized, so the initial function
+is exactly the pi0.5 baseline while gradients can open the structured path. The
+action objective remains the official flow-matching objective.
 
 ## Model contract
 
 - Backend: native JAX + Flax NNX only; no JAX/Torch checkpoint conversion.
-- Prefix: `K=8` object slots plus `R=8` directed relation tokens (`16` fixed
-  structured tokens), with `H=3` temporal frames; shapes are static for JIT and
-  checkpoint compatibility.
+- Structure: `Kperc=16` perception slots, task-conditioned selection of
+  `Kact=8` action slots, and `R=8` relation tokens over `H=3` temporal frames.
+  The selected slots and relations form 16 fixed structured tokens; shapes are
+  static for JIT and checkpoint compatibility.
 - Inputs: current and optional history/multi-view images, language tokens, and
   LIBERO+ object boxes, masks, and IDs when available.
-- Loss: official pi0.5 flow-matching MSE, plus a teacher-preserving residual
-  penalty during warmup. No action-token or discrete-CE substitution.
+- Loss: official pi0.5 flow-matching MSE plus the explicitly weighted
+  structural terms in `torfa_stage_design.md`. No teacher residual penalty,
+  action-token objective, or discrete-CE substitution is part of the method.
 - Baseline path: disabled by default and behaviorally preserved.
 
 ## Gates
@@ -53,18 +55,22 @@ On synthetic tensors and one real indexed sample, require finite outputs and
 gradients for eager, `jax.jit`, and checkpoint load. Assert TORFA disabled is
 baseline-compatible and zero-initialized residual is zero at initialization.
 
-### G3: pilot experiment
+### G3: staged training and matched continuation
 
-Run a deterministic 1k-step pilot when resources permit. Log train loss,
-validation flow loss, adapter norm, throughput, and checkpoint path. Compare
-against a matched pi0.5 baseline pilot before making claims.
+Use seed 42 and the frozen split/evaluation manifest in
+`torfa_evaluation_protocol.md`. Stage 1 is promoted only by the preregistered
+100-step and 1,000-step held-out gates. Stage 2 TORFA and the flow-only pi0.5
+continuation use identical training demos, sample order, batch size, learning
+rate schedule, shared trainable leaves, and number of steps. A failed gate is a
+falsification signal, not a reason to change the metric after observing it.
 
 ### G4: LIBERO evaluation
 
-Evaluate the same checkpoint protocol and seeds on LIBERO-Goal, Object, Spatial,
-and Long. Report per-task success, aggregate mean, confidence intervals, and
-compute cost. A claim of improvement requires a matched baseline and a positive
-aggregate difference; otherwise report the gate as unresolved.
+Evaluate matched checkpoints on LIBERO-Goal, Object, Spatial, and Long. Persist
+one JSONL record per rollout before aggregation. Superiority requires both an
+aggregate TORFA success rate strictly above 96.85% and a strictly positive lower
+bound of the paired 95% confidence interval against the matched flow-only
+continuation. Otherwise report the gate as unresolved.
 
 ## Reproducibility
 

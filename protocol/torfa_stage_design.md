@@ -15,9 +15,10 @@ results are accepted. It does not make a performance claim.
 - A box target receives mask supervision only when its metadata object ID has
   at least one pixel in that frame and view (`object_mask_valid`). Empty direct
   ID masks are missing supervision, not negative masks.
-- The default perception capacity is 16 slots because the full corpus contains
-  at most 11 semantic boxes in one frame. Capacities 24 and 32 remain explicit
-  ablations; action and relation capacities remain 8 each.
+- The default perception capacity is `Kperc=16` because the full corpus
+  contains at most 11 semantic boxes in one frame. Capacities 24 and 32 remain
+  explicit ablations; `Kact=8` action slots and `R=8` relation tokens remain
+  fixed.
 
 ## Model Contract
 
@@ -60,6 +61,19 @@ results are accepted. It does not make a performance claim.
   projections, and time MLPs while freezing SigLIP and the language backbone.
   It combines flow loss with low-weight structural supervision.
 
+## Frozen Measurement Contract
+
+- Seed, demo-level split, fixed evaluation windows, Stage 1 promotion gates,
+  matched flow-only continuation, and final rollout criteria are frozen in
+  `torfa_evaluation_protocol.md`.
+- The held-out split is defined per task from demos represented in the source
+  index. Training and held-out demos never overlap; no short demo is padded to
+  satisfy a nominal count.
+- Stage 1 gates at 100 and 1,000 steps are preregistered falsification tests.
+  Stage 2 cannot begin from a checkpoint that fails promotion.
+- The matched vanilla arm is a native `torfa=False` tree loaded from official
+  pi0.5 LIBERO weights, not a TORFA tree disabled by a command-line override.
+
 ## Mandatory Gates
 
 - Dataset schema and direct-ID mask-valid tests pass at early frames.
@@ -68,7 +82,7 @@ results are accepted. It does not make a performance claim.
 - Labels cannot change forward outputs; changing labels changes only matching
   and structural losses.
 - All structural terms and gradients are finite; active shapes are
-  `Kperc -> Kact=8 -> R=8`, and relation attention covers 56 directed pairs.
+  `Kperc=16 -> Kact=8 -> R=8`, and relation attention covers 56 directed pairs.
 - Zero-projection TORFA and vanilla pi0.5 actions match exactly for identical
   inputs and noise. Dense fusion affects all valid image-token positions after
   the output projection opens and never affects padded views or language.

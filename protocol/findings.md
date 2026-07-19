@@ -14,9 +14,10 @@
 - LIBERO+ is stored at `/root/autodl-tmp/slotvla_project/datasets/libero-plus`.
   HDF5 files contain lazy RGB/depth/segmentation/actions/state arrays; the
   adjacent `metainfo.json` contains per-demo `exo_boxes`/`ego_boxes` with
-  semantic names and integer object IDs. The protocol therefore uses `K=8`
-  object slots, `R=8` relation tokens, and three temporal frames while keeping
-  a fixed 16-token structured prefix.
+  semantic names and integer object IDs. The protocol therefore uses
+  `Kperc=16` perception slots, selects `Kact=8` action slots, and creates
+  `R=8` relation tokens over three temporal frames. The selected objects and
+  relations form the fixed 16-token structured representation.
 
 ## Evidence status
 

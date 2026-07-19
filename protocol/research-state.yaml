@@ -14,17 +14,22 @@ baseline:
   model: pi05_libero
   objective: flow_matching_mse
   backend: jax_nnx
-  matched_seeds: [0]
+  matched_seeds: [42]
 data:
   libero_plus_root: /root/autodl-tmp/slotvla_project/datasets/libero-plus
   lazy_index: assets/libero_plus/index.json
   manifest_hash: d9c4bfaa8db82788f98c80108b957c32867654638a32bd126ea774bbffc1df67
+  split_seed: 42
+  split_unit: suite_task_demo
+  validation_fraction: 0.10_ceiling_per_task
+  evaluation_windows: 512
   schema: >-
     HDF5 RGB/depth/segmentation/actions/ee_states/gripper_states; metainfo
     task/demo exo_boxes and ego_boxes with normalized xywh and integer IDs.
 implementation:
   name: TORFA
-  object_slots: 8
+  perception_slots: 16
+  action_slots: 8
   relation_tokens: 8
   history_frames: 3
   structured_tokens: 16
@@ -64,3 +69,4 @@ open_risks:
   - Batch-size-8 transformed loader exceeded 180s in one smoke; small-batch throughput remains a risk.
   - One gradient spike remained in the RMS pilot; longer-run stability is unresolved.
   - Matched pi05 baseline pilot and full 1k-step/rollout gates remain pending.
+  - The preregistered Stage 1 promotion gates and matched seed-42 continuation have not run.
