@@ -78,6 +78,56 @@ Framewise Hungarian, retrieval, F1, recall, and metric totals are evaluation
 only. Training computes only the existing shared assignment, seven losses, and
 RMS diagnostics.
 
+## Evidence Provenance Contract
+
+Formal Stage 1 artifacts use training evidence schema
+`openpi.stage1-training-evidence-v2`, evaluation document version `3`, and gate
+result schema `openpi.stage1-gate-result-v2`. No older schema is accepted. The
+training run record contains a canonical typed serialization of every one of
+the 27 resolved `TrainConfig` dataclass fields and its SHA256. The gate rebuilds
+the frozen config and permits only `exp_name`, `checkpoint_base_dir`, and
+`evidence_path` to vary as output locators. Gate-specific `num_train_steps` and
+`save_interval` must equal 100 or 1,000. Seed, batch size, workers, logging,
+checkpoint retention, FSDP, overwrite/resume/W&B flags, data split, model,
+data, loader, freeze filter, LR schedule, optimizer, and EMA are all bound.
+
+The evidence-producing worktree must have exactly one dirty path, `uv.lock`,
+whose raw bytes have SHA256
+`4f70e5e921c973ca3160c769fce446ebe9ddd3d5497bc0bcfe7978fa74ac246c`.
+Training and evaluation reject any other path or content before creating an
+artifact. Every artifact records that path/hash mapping and the Git HEAD. The
+canonical `norm_stats.json` SHA256 is
+`b3a44bb2810436fb62917decaea58bd4d9110255df527dea21e8fd40c960bd84`.
+
+The official seed-42 initialization is frozen by three independent canonical
+parameter fingerprints:
+
+- trainable: SHA256
+  `1e605939e03558e15f28f4a210dc4e2d6f2f7634390197414efbfc6fa6d36e94`,
+  19 leaves, 25,235,468 elements, 100,941,872 bytes;
+- frozen: SHA256
+  `73f4d57ea6d00f130197c5e4fa113f9c50b691f9e397c5c0283efa13918efd35`,
+  66 leaves, 3,387,031,312 elements, 6,774,062,624 bytes;
+- full: SHA256
+  `aed89724abec7be93d9c4dc6b0a4b8d054ba0c0eb0e08fccb578ca8666991728`,
+  85 leaves, 3,412,266,780 elements, 6,875,004,496 bytes.
+
+Evaluation v3 records all 512 per-window flow MSE values and all 64 raw batch
+values for each of the seven component losses and weighted structural loss.
+The gate recomputes flow and loss means, RMS means/maxima, and every structural
+metric from the complete raw totals. It rejects negative flow/loss/RMS values,
+non-integral or negative event counts, and totals outside their physical
+domains before applying promotion thresholds.
+
+The 100-step and 1,000-step runs, anchor evaluation, and all reference
+artifacts must use the same Git HEAD and frozen identities. A 1,000-step gate
+must hash-bind the exact 100-step training evidence, evaluation, and
+promotion-eligible gate result, then independently rerun the complete Stage
+100 checks. Initial training evidence, evaluation, and gate-result files are
+written outside the repository and are archived only after gating without
+changing their bytes. As of this contract revision, no formal 100-step or
+1,000-step Stage 1 run has been launched and no promotion result exists.
+
 ## Stage 1 Promotion
 
 The untrained anchor exactly reproduces `train.py`: split `key(42)` into

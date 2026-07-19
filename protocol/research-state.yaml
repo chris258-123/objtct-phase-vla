@@ -46,6 +46,8 @@ implementation:
 environment:
   dirty_user_files:
     - uv.lock
+  dirty_user_file_sha256:
+    uv.lock: 4f70e5e921c973ca3160c769fce446ebe9ddd3d5497bc0bcfe7978fa74ac246c
   protocol_commit: bc783d2b861f7c767f58b4038208475b75da8525
   result_commits:
     - e7a319d21c97cb379c7ec95ea499f3434cc99b49
@@ -58,6 +60,47 @@ environment:
   dependencies: >-
     Python 3.11.15, JAX 0.5.3, Flax 0.10.2, Torch 2.7.1+cu126,
     h5py 3.13.0, websockets 15.0.1.
+evidence_provenance:
+  commits:
+    - 5628f877632e3384e9d71129d6757b202df5a2cf
+    - 34549ebf9c24accc48b617550aa5cba79e4b83b8
+    - 3c8e2465850446b9ea87f75147151eb42b0bf3d6
+    - ea474e4565612b04617d5095ff0a05bdbb313584
+  schemas:
+    training: openpi.stage1-training-evidence-v2
+    evaluation_version: 3
+    gate: openpi.stage1-gate-result-v2
+  resolved_config: all_27_train_config_fields_canonicalized_and_sha256_bound
+  allowed_output_locator_fields: [exp_name, checkpoint_base_dir, evidence_path]
+  norm_stats_sha256: b3a44bb2810436fb62917decaea58bd4d9110255df527dea21e8fd40c960bd84
+  initial_parameter_fingerprints:
+    trainable:
+      sha256: 1e605939e03558e15f28f4a210dc4e2d6f2f7634390197414efbfc6fa6d36e94
+      leaves: 19
+      elements: 25235468
+      bytes: 100941872
+    frozen:
+      sha256: 73f4d57ea6d00f130197c5e4fa113f9c50b691f9e397c5c0283efa13918efd35
+      leaves: 66
+      elements: 3387031312
+      bytes: 6774062624
+    full:
+      sha256: aed89724abec7be93d9c4dc6b0a4b8d054ba0c0eb0e08fccb578ca8666991728
+      leaves: 85
+      elements: 3412266780
+      bytes: 6875004496
+  evaluation_raw_evidence: 512_flow_windows_and_64_batches_per_loss_with_totals_recomputation
+  artifact_location: outside_repository_until_gate_then_byte_preserving_archive
+  stage100_and_stage1000_same_git_head: true
+  verification:
+    evidence_and_gate_tests_passed: 56
+    evaluation_and_config_tests_passed: 4
+    focused_tests_passed: 60
+    ruff: pass
+    diff_check: pass
+    reviewer: go_no_remaining_p0_p1
+  formal_stage1_training_run: false
+  formal_promotion_artifact: false
 experiments:
   - id: G1-schema
     result: 272136 indexed frames; ds[0] and transformed schema passed.

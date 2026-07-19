@@ -120,3 +120,24 @@
 - No external paper number was promoted into TORFA evidence. The frozen split,
   Stage-1 gates, fixed-step checkpoints, and paired rollout statistics remain
   unchanged.
+
+## 2026-07-19 - auditable Stage 1 evidence contract
+
+- Commit `5628f877632e3384e9d71129d6757b202df5a2cf` closed the evaluator's
+  preregistered P0 gaps. Commit `34549ebf9c24accc48b617550aa5cba79e4b83b8`
+  added the append-only Stage 1 evidence/gate chain. Commit
+  `3c8e2465850446b9ea87f75147151eb42b0bf3d6` records the primary-source
+  SlotVLA and related-method audit. Commit
+  `ea474e4565612b04617d5095ff0a05bdbb313584` hardened full config, parameter,
+  normalization, raw-aggregate, reference-gate, and worktree provenance.
+- The frozen schemas are training evidence v2, evaluation v3, and gate result
+  v2. The contract binds all resolved `TrainConfig` fields, the sole dirty
+  `uv.lock` path and raw SHA256 `4f70e5e...246c`, norm-stats SHA256
+  `b3a44bb...bd84`, and the official trainable/frozen/full initialization
+  fingerprints.
+- Focused verification passed 60 tests: 56 evidence/gate tests and 4 exact
+  initialization/evaluation/config tests. Ruff and `git diff --check` passed.
+  The independent final reviewer reported GO with no remaining P0/P1 finding.
+- These are implementation and verification facts, not model-performance
+  evidence. No formal 100-step or 1,000-step Stage 1 training run was launched,
+  no matched baseline result exists, and G4 remains pending.
