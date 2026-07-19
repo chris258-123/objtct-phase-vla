@@ -102,3 +102,21 @@
   windows. Raw and eligible demos both equal 1,683; short-demo count is zero.
 - Manifest fingerprint is `fa91f0cf...a10f`; ordered evaluation fingerprint is
   `d5acbfca...9c73`. Quotas are 13 windows for 32 tasks and 12 for 8 tasks.
+
+## 2026-07-19 - primary-source literature audit
+
+- Read the complete SlotVLA v3 paper, not only its abstract:
+  https://arxiv.org/abs/2511.06754v3. Recorded its Stage-1 supervised slot/
+  filter losses, frozen-Stage-1 Stage-2 action training, Table-I LIBERO+
+  statistics, training/evaluation setup, and stated coverage/supervision/
+  relation-grounding limits in `literature/slotvla.md`.
+- Checked primary records for TriRelVLA, Oat-VLA, TFP, HAMLET, muVLA,
+  MemoryVLA, Present but Not Remembered, and Sparse2Act. Detailed source facts,
+  repository status, and non-comparability boundaries are recorded in
+  `literature/related_methods.md`.
+- Resolved a naming collision: TFP's `LIBERO-plus` means a visual-perturbation
+  robustness benchmark, whereas SlotVLA's `LIBERO+` is an annotation-enriched
+  dataset. Their numerical results are not interchangeable.
+- No external paper number was promoted into TORFA evidence. The frozen split,
+  Stage-1 gates, fixed-step checkpoints, and paired rollout statistics remain
+  unchanged.

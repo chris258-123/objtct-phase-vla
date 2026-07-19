@@ -63,3 +63,38 @@ No performance claim is made until G3/G4 matched experiments complete.
   0.2689`. No loss explosion occurred; one logged unclipped gradient norm was
   `475.21` at step 7 and was bounded by the configured optimizer clip.
 - Checkpoint: `/root/autodl-tmp/slotvla_project/checkpoints/torfa_runs/torfa_pi05_libero/g3_rms10_b2/9`.
+
+## 2026-07-19: literature findings
+
+### Verified facts
+
+- SlotVLA's original Stage 1 supervises boxes, objectness, masks, temporal
+  identity, and task relevance; Stage 2 freezes that encoder and trains the
+  relation encoder plus an autoregressive LoRA action decoder. It is related in
+  structure but not equivalent to TORFA's native pi0.5 flow objective.
+- SlotVLA reports 258,991 frames, 1,943,338 boxes, and 895,299 task-relevant
+  boxes across 40 LIBERO+ tasks. These are paper statistics, separate from the
+  local 1,683-demo canonical split already frozen in the protocol.
+- TriRelVLA and Oat-VLA isolate two missing design variables: typed
+  object-hand-task relations and a high-resolution gripper channel. TFP,
+  HAMLET, muVLA, and MemoryVLA study distinct forms of episode memory. Present
+  but Not Remembered shows that decodable history can still contain almost no
+  information unique to the past. Sparse2Act studies action-aligned sparse 3D
+  pretraining rather than VLA tokenization.
+- None of their headline numbers is a matched TORFA result. Backbones, action
+  heads, datasets, checkpoint selection, rollout pairing, or statistical tests
+  differ; Present but Not Remembered is an open-loop mechanistic audit and
+  Sparse2Act is not a VLA.
+
+### Unverified hypotheses
+
+- Typed hand/task relations are justified only if current object-object
+  relations learn while contact or cross-task failures persist.
+- Event-sensitive episode memory is justified only if matched Long/occlusion
+  failures remain after the current TORFA gates; an equal-capacity fixed carry
+  is the required control.
+- Temporal slots should be called action memory only after a residualized
+  unique-history probe and donor-history intervention both succeed.
+- Action-aligned 3D is justified only if failure stratification identifies
+  depth ambiguity or precise-placement errors.
+- These are follow-up hypotheses, not reasons to alter the frozen current run.
