@@ -17,7 +17,9 @@ search below establishes adjacent components, but found no exact verified prior
 in its fixed corpus that derives all five functions from one explicit
 background-plus-object categorical field. This is a bounded-search statement,
 not a universal priority claim. The source-by-source comparison and limitations
-are in [sif_foundations.md](sif_foundations.md).
+are in [sif_foundations.md](sif_foundations.md). A 2026-07-20 Phase-2 refresh
+covering eight newer object-centric, temporal, and relational VLA records is in
+[sif_refresh_2026-07-20.md](sif_refresh_2026-07-20.md).
 
 ## Verified source map
 
