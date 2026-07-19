@@ -35,11 +35,21 @@ class Pi0Config(_model.BaseModelConfig):
     # Native temporal object-relation flow adapter. Disabled by default so the
     # released pi0/pi0.5 configurations retain their exact parameter tree.
     torfa: bool = False
-    torfa_num_slots: int = 8
+    torfa_num_perception_slots: int = 16
+    torfa_num_action_slots: int = 8
     torfa_num_relations: int = 8
     torfa_history_frames: int = 3
-    torfa_gate_temperature: float = 100.0
-    torfa_teacher_weight: float = 1e-3
+    torfa_slot_iterations: int = 3
+    torfa_flow_weight: float = 1.0
+    torfa_structural_weight: float = 0.05
+    torfa_box_l1_weight: float = 5.0
+    torfa_box_giou_weight: float = 2.0
+    torfa_objectness_weight: float = 1.0
+    torfa_mask_bce_weight: float = 1.0
+    torfa_mask_dice_weight: float = 1.0
+    torfa_tracking_weight: float = 1.0
+    torfa_relevance_weight: float = 1.0
+    torfa_track_temperature: float = 0.1
 
     pytorch_compile_mode: str | None = "max-autotune"
 

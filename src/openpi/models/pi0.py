@@ -93,16 +93,26 @@ class Pi0(_model.BaseModel):
         self.torfa = (
             _torfa.TorfaPrefix(
                 paligemma_config.width,
-                num_slots=config.torfa_num_slots,
+                num_perception_slots=config.torfa_num_perception_slots,
+                num_action_slots=config.torfa_num_action_slots,
                 num_relations=config.torfa_num_relations,
-                gate_temperature=config.torfa_gate_temperature,
+                slot_iterations=config.torfa_slot_iterations,
                 rngs=rngs,
             )
             if config.torfa
             else None
         )
-        self.torfa_teacher_weight = config.torfa_teacher_weight
         self.torfa_history_frames = config.torfa_history_frames
+        self.torfa_flow_weight = config.torfa_flow_weight
+        self.torfa_structural_weight = config.torfa_structural_weight
+        self.torfa_box_l1_weight = config.torfa_box_l1_weight
+        self.torfa_box_giou_weight = config.torfa_box_giou_weight
+        self.torfa_objectness_weight = config.torfa_objectness_weight
+        self.torfa_mask_bce_weight = config.torfa_mask_bce_weight
+        self.torfa_mask_dice_weight = config.torfa_mask_dice_weight
+        self.torfa_tracking_weight = config.torfa_tracking_weight
+        self.torfa_relevance_weight = config.torfa_relevance_weight
+        self.torfa_track_temperature = config.torfa_track_temperature
         self.action_in_proj = nnx.Linear(config.action_dim, action_expert_config.width, rngs=rngs)
         if config.pi05:
             self.time_mlp_in = nnx.Linear(action_expert_config.width, action_expert_config.width, rngs=rngs)
@@ -121,12 +131,22 @@ class Pi0(_model.BaseModel):
         ar_mask = []
         tokens = []
         temporal_tokens_by_view = {}
+        dense_image_tokens = []
+        dense_image_masks = []
+        torfa_view_names = ("base_0_rgb", "left_wrist_0_rgb")
         # embed images
         for name in obs.images:
             image_tokens, _ = self.PaliGemma.img(obs.images[name], train=False)
 
             tokens.append(image_tokens)
-            if self.torfa is not None:
+            dense_image_tokens.append(image_tokens)
+            image_token_mask = einops.repeat(
+                obs.image_masks[name],
+                "b -> b s",
+                s=image_tokens.shape[1],
+            )
+            dense_image_masks.append(image_token_mask)
+            if self.torfa is not None and name in torfa_view_names:
                 if obs.image_history is not None and name in obs.image_history:
                     history = obs.image_history[name]
                     batch_size, num_frames = history.shape[:2]
@@ -134,24 +154,20 @@ class Pi0(_model.BaseModel):
                         raise ValueError(
                             f"TORFA expects {self.torfa_history_frames} history frames, got {num_frames} for {name}"
                         )
-                    history_tokens, _ = self.PaliGemma.img(
-                        history.reshape((batch_size * num_frames, *history.shape[2:])), train=False
-                    )
-                    history_tokens = history_tokens.reshape((batch_size, num_frames, -1, history_tokens.shape[-1]))
-                    # The current view may include augmentation; use it as the
-                    # final state while retaining earlier on-disk frames.
-                    temporal_tokens_by_view[name] = history_tokens.at[:, -1].set(image_tokens)
+                    if num_frames > 1:
+                        past = history[:, :-1]
+                        past_tokens, _ = self.PaliGemma.img(
+                            past.reshape((batch_size * (num_frames - 1), *past.shape[2:])), train=False
+                        )
+                        past_tokens = past_tokens.reshape((batch_size, num_frames - 1, -1, past_tokens.shape[-1]))
+                        temporal_tokens_by_view[name] = jnp.concatenate([past_tokens, image_tokens[:, None]], axis=1)
+                    else:
+                        temporal_tokens_by_view[name] = image_tokens[:, None]
                 else:
                     temporal_tokens_by_view[name] = jnp.repeat(
                         image_tokens[:, None, ...], self.torfa_history_frames, axis=1
                     )
-            input_mask.append(
-                einops.repeat(
-                    obs.image_masks[name],
-                    "b -> b s",
-                    s=image_tokens.shape[1],
-                )
-            )
+            input_mask.append(image_token_mask)
             # image tokens attend to each other
             ar_mask += [False] * image_tokens.shape[1]
 
@@ -168,17 +184,18 @@ class Pi0(_model.BaseModel):
         ar_mask = jnp.array(ar_mask)
         torfa_output = None
         if self.torfa is not None:
-            temporal_visual_tokens = jnp.concatenate(list(temporal_tokens_by_view.values()), axis=2)
+            temporal_visual_tokens = jnp.concatenate(
+                [temporal_tokens_by_view[name] for name in torfa_view_names], axis=2
+            )
             torfa_output = self.torfa(
                 temporal_visual_tokens,
                 language_tokens,
                 obs.tokenized_prompt_mask,
-                object_boxes=obs.object_boxes,
-                object_masks=obs.object_masks,
-                object_ids=obs.object_ids,
+                fusion_tokens=jnp.concatenate(dense_image_tokens, axis=1),
+                fusion_mask=jnp.concatenate(dense_image_masks, axis=1),
             )
-            # Inject into existing dense image tokens. This keeps sequence
-            # length, attention masks, and positions identical to pi0.5.
+            # Dense image tokens query the 16 structured tokens. Prefix length,
+            # attention topology, language tokens, and positions stay intact.
             tokens = tokens.at[:, : torfa_output.residual.shape[1], :].add(torfa_output.residual)
         return tokens, input_mask, ar_mask, torfa_output
 
@@ -242,9 +259,66 @@ class Pi0(_model.BaseModel):
         self, rng: at.KeyArrayLike, observation: _model.Observation, actions: _model.Actions, *, train: bool = False
     ) -> tuple[at.Float[at.Array, "*b ah"], dict[str, at.Array]]:
         preprocess_rng, noise_rng, time_rng = jax.random.split(rng, 3)
-        observation = _model.preprocess_observation(preprocess_rng, observation, train=train)
+        # TORFA labels are defined in the unaugmented camera geometry. Spatial
+        # augmentation is disabled until boxes and masks share one transform.
+        observation = _model.preprocess_observation(preprocess_rng, observation, train=train and self.torfa is None)
+
+        prefix_tokens, prefix_mask, prefix_ar_mask, torfa_output = self._embed_prefix_with_aux(observation)
+        structural_loss = jnp.asarray(0.0, dtype=jnp.float32)
+        diagnostics: dict[str, at.Array] = {}
+        if self.torfa is not None:
+            assert torfa_output is not None
+            if self.torfa_structural_weight > 0.0:
+                required_labels = {
+                    "object_boxes": observation.object_boxes,
+                    "object_masks": observation.object_masks,
+                    "object_ids": observation.object_ids,
+                    "object_relevance": observation.object_relevance,
+                    "object_mask_valid": observation.object_mask_valid,
+                    "segmentation_history": observation.segmentation_history,
+                }
+                missing_labels = [name for name, value in required_labels.items() if value is None]
+                if missing_labels:
+                    raise ValueError(f"TORFA Stage 1 requires structural labels: {', '.join(missing_labels)}")
+            structural_losses = self.torfa.structural_losses(
+                torfa_output,
+                object_boxes=observation.object_boxes,
+                object_masks=observation.object_masks,
+                object_ids=observation.object_ids,
+                object_relevance=observation.object_relevance,
+                object_mask_valid=observation.object_mask_valid,
+                segmentation_history=observation.segmentation_history,
+                track_temperature=self.torfa_track_temperature,
+            )
+            structural_loss = (
+                self.torfa_box_l1_weight * structural_losses["box_l1"]
+                + self.torfa_box_giou_weight * structural_losses["box_giou"]
+                + self.torfa_objectness_weight * structural_losses["objectness"]
+                + self.torfa_mask_bce_weight * structural_losses["mask_bce"]
+                + self.torfa_mask_dice_weight * structural_losses["mask_dice"]
+                + self.torfa_tracking_weight * structural_losses["tracking"]
+                + self.torfa_relevance_weight * structural_losses["relevance"]
+            )
+            diagnostics = {f"torfa_{name}_loss": value for name, value in structural_losses.items()}
+            diagnostics.update(
+                {
+                    "torfa_structural_loss": structural_loss,
+                    "torfa_residual_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.residual.astype(jnp.float32)))),
+                    "torfa_structured_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.structured.astype(jnp.float32)))),
+                }
+            )
 
         batch_shape = actions.shape[:-2]
+        if self.torfa is not None and self.torfa_flow_weight == 0.0:
+            total_loss = self.torfa_structural_weight * structural_loss
+            diagnostics.update(
+                {
+                    "torfa_flow_loss": jnp.asarray(0.0, dtype=jnp.float32),
+                    "torfa_total_loss": total_loss,
+                }
+            )
+            return jnp.broadcast_to(total_loss, (*batch_shape, self.action_horizon)), diagnostics
+
         noise = jax.random.normal(noise_rng, actions.shape)
         time = jax.random.beta(time_rng, 1.5, 1, batch_shape) * 0.999 + 0.001
         time_expanded = time[..., None, None]
@@ -252,7 +326,6 @@ class Pi0(_model.BaseModel):
         u_t = noise - actions
 
         # one big forward pass of prefix + suffix at once
-        prefix_tokens, prefix_mask, prefix_ar_mask, torfa_output = self._embed_prefix_with_aux(observation)
         suffix_tokens, suffix_mask, suffix_ar_mask, adarms_cond = self.embed_suffix(observation, x_t, time)
         input_mask = jnp.concatenate([prefix_mask, suffix_mask], axis=1)
         ar_mask = jnp.concatenate([prefix_ar_mask, suffix_ar_mask], axis=0)
@@ -265,29 +338,14 @@ class Pi0(_model.BaseModel):
 
         flow_loss = jnp.mean(jnp.square(v_t - u_t), axis=-1)
         pure_flow_loss = jnp.mean(flow_loss)
-        diagnostics: dict[str, at.Array] = {}
         if self.torfa is not None:
-            assert torfa_output is not None
-            residual_loss = jnp.mean(jnp.square(torfa_output.residual.astype(jnp.float32)))
-            annotation_loss = self.torfa.annotation_loss(
-                torfa_output.slots,
-                observation.object_boxes,
-                observation.object_masks,
+            flow_loss = self.torfa_flow_weight * flow_loss + self.torfa_structural_weight * structural_loss
+            diagnostics.update(
+                {
+                    "torfa_flow_loss": pure_flow_loss,
+                    "torfa_total_loss": jnp.mean(flow_loss),
+                }
             )
-            temporal_loss = self.torfa.temporal_consistency_loss(torfa_output.temporal_slots)
-            gate = self.torfa.gate_value()
-            auxiliary_loss = residual_loss + annotation_loss + temporal_loss
-            # Auxiliary supervision follows the same homotopy as the action
-            # residual, preserving exact vanilla flow-loss parity at gate zero.
-            flow_loss = flow_loss + self.torfa_teacher_weight * jnp.square(gate) * auxiliary_loss
-            diagnostics = {
-                "torfa_flow_loss": pure_flow_loss,
-                "torfa_auxiliary_loss": auxiliary_loss,
-                "torfa_total_loss": jnp.mean(flow_loss),
-                "torfa_gate": gate,
-                "torfa_residual_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.residual.astype(jnp.float32)))),
-                "torfa_structured_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.structured.astype(jnp.float32)))),
-            }
         return flow_loss, diagnostics
 
     @override

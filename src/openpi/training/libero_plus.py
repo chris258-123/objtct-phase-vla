@@ -96,7 +96,7 @@ def build_index(
     *,
     action_horizon: int = 10,
     history_frames: int = 3,
-    max_objects: int = 8,
+    max_objects: int = 32,
     stride: int = 1,
 ) -> LiberoPlusIndex:
     """Build a deterministic frame index without loading image arrays."""
@@ -166,11 +166,16 @@ def _annotation_objects(annotation: dict[str, Any]) -> list[tuple[int, str]]:
     return sorted(objects)
 
 
+def _is_task_relevant(name: str, task_nouns: list[str]) -> bool:
+    return name in task_nouns
+
+
 class LiberoPlusDataset(torch.utils.data.Dataset):
     """Frame dataset backed by a prebuilt :class:`LiberoPlusIndex`."""
 
-    def __init__(self, index: LiberoPlusIndex | str | pathlib.Path):
+    def __init__(self, index: LiberoPlusIndex | str | pathlib.Path, *, max_objects: int | None = None):
         self.index = LiberoPlusIndex.load(index) if not isinstance(index, LiberoPlusIndex) else index
+        self.max_objects = self.index.max_objects if max_objects is None else max_objects
         self._handles: dict[str, h5py.File] = {}
         self._metainfo: dict[str, dict[str, Any]] = {}
 
@@ -211,9 +216,22 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
             [np.asarray(demo["obs/ee_states"][frame]), np.asarray(demo["obs/gripper_states"][frame])], axis=-1
         ).astype(np.float32)
         actions = np.asarray(demo["actions"][frame : frame + self.index.action_horizon], dtype=np.float32)
+        segmentation_history = np.stack(
+            [
+                np.stack(
+                    [
+                        np.asarray(demo["obs/agentview_seg"][int(i)]),
+                        np.asarray(demo["obs/eye_in_hand_seg"][int(i)]),
+                    ],
+                    axis=0,
+                )
+                for i in history_indices
+            ],
+            axis=0,
+        )
         segmentations = {
-            "base_0_rgb": np.asarray(demo["obs/agentview_seg"][frame]),
-            "left_wrist_0_rgb": np.asarray(demo["obs/eye_in_hand_seg"][frame]),
+            "base_0_rgb": segmentation_history[-1, 0],
+            "left_wrist_0_rgb": segmentation_history[-1, 1],
         }
 
         view_annotations = (task_info["exo_boxes"], task_info["ego_boxes"])
@@ -221,10 +239,16 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         for history_index in history_indices:
             for view in view_annotations:
                 object_names.extend(_annotation_objects(view[int(history_index)]))
-        object_names = sorted(set(object_names))[: self.index.max_objects]
-        boxes = np.zeros((self.index.history_frames, 2, self.index.max_objects, 4), dtype=np.float32)
-        masks = np.zeros((self.index.history_frames, 2, self.index.max_objects), dtype=np.bool_)
-        object_ids = np.zeros((self.index.history_frames, 2, self.index.max_objects), dtype=np.int32)
+        task_nouns = [str(noun) for noun in task_info.get("task_nouns", [])]
+        object_names = sorted(
+            set(object_names),
+            key=lambda item: (not _is_task_relevant(item[1], task_nouns), item[0], item[1]),
+        )[: self.max_objects]
+        boxes = np.zeros((self.index.history_frames, 2, self.max_objects, 4), dtype=np.float32)
+        masks = np.zeros((self.index.history_frames, 2, self.max_objects), dtype=np.bool_)
+        object_ids = np.zeros((self.index.history_frames, 2, self.max_objects), dtype=np.int32)
+        object_relevance = np.zeros((self.index.history_frames, 2, self.max_objects), dtype=np.bool_)
+        object_mask_valid = np.zeros((self.index.history_frames, 2, self.max_objects), dtype=np.bool_)
         for history_offset, history_index in enumerate(history_indices):
             for view_index, view in enumerate(view_annotations):
                 annotation = view[int(history_index)]
@@ -234,6 +258,10 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
                     boxes[history_offset, view_index, object_index] = np.asarray(annotation[name][1], dtype=np.float32)
                     masks[history_offset, view_index, object_index] = True
                     object_ids[history_offset, view_index, object_index] = object_id
+                    object_relevance[history_offset, view_index, object_index] = _is_task_relevant(name, task_nouns)
+                    object_mask_valid[history_offset, view_index, object_index] = np.any(
+                        segmentation_history[history_offset, view_index] == object_id
+                    )
 
         return {
             "observation/image": base,
@@ -244,7 +272,10 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
             "object_boxes": boxes,
             "object_masks": masks,
             "object_ids": object_ids,
+            "object_relevance": object_relevance,
+            "object_mask_valid": object_mask_valid,
             "segmentations": segmentations,
+            "segmentation_history": segmentation_history,
             "image_history": {
                 "base_0_rgb": base_history,
                 "left_wrist_0_rgb": wrist_history,

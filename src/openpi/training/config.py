@@ -102,7 +102,7 @@ class DataConfig:
     # lazy indexed dataset instead of LeRobot.
     libero_plus_root: str | None = None
     libero_plus_index: str | None = None
-    libero_plus_max_objects: int = 8
+    libero_plus_max_objects: int = 32
     libero_plus_history_frames: int = 3
 
 
@@ -370,7 +370,7 @@ class LiberoPlusDataConfig(DataConfigFactory):
     repo_id: str = "libero_plus"
     root: str = "/root/autodl-tmp/slotvla_project/datasets/libero-plus"
     index_path: str = "/root/autodl-tmp/slotvla_project/openpi/assets/libero_plus/index.json"
-    max_objects: int = 8
+    max_objects: int = 32
     history_frames: int = 3
 
     @override
@@ -392,10 +392,13 @@ class LiberoPlusDataConfig(DataConfigFactory):
                         "object_boxes": "object_boxes",
                         "object_masks": "object_masks",
                         "object_ids": "object_ids",
+                        "object_relevance": "object_relevance",
+                        "object_mask_valid": "object_mask_valid",
                         "segmentations": {
                             "base_0_rgb": "segmentations/base_0_rgb",
                             "left_wrist_0_rgb": "segmentations/left_wrist_0_rgb",
                         },
+                        "segmentation_history": "segmentation_history",
                         "image_history": {
                             "base_0_rgb": "image_history/base_0_rgb",
                             "left_wrist_0_rgb": "image_history/left_wrist_0_rgb",
@@ -826,15 +829,18 @@ _CONFIGS = [
         num_train_steps=30_000,
     ),
     TrainConfig(
-        name="torfa_pi05_libero",
+        name="torfa_pi05_libero_stage1",
         model=pi0_config.Pi0Config(
             pi05=True,
             action_horizon=10,
             discrete_state_input=False,
             torfa=True,
-            torfa_num_slots=8,
+            torfa_num_perception_slots=16,
+            torfa_num_action_slots=8,
             torfa_num_relations=8,
             torfa_history_frames=3,
+            torfa_flow_weight=0.0,
+            torfa_structural_weight=1.0,
         ),
         data=LiberoPlusDataConfig(
             assets=AssetsConfig(
@@ -844,19 +850,61 @@ _CONFIGS = [
         ),
         batch_size=8,
         lr_schedule=_optimizer.CosineDecaySchedule(
-            warmup_steps=100,
-            peak_lr=5e-5,
-            decay_steps=1_000,
-            decay_lr=5e-6,
+            warmup_steps=500,
+            peak_lr=1e-4,
+            decay_steps=10_000,
+            decay_lr=1e-5,
         ),
         optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
-        ema_decay=0.999,
-        freeze_filter=nnx.Not(nnx_utils.PathRegex(".*torfa.*")),
+        ema_decay=None,
+        freeze_filter=nnx.Not(
+            nnx_utils.PathRegex(
+                ".*torfa/(slot_queries|task_query|key_proj|value_proj|slot_query_proj|slot_update_proj|carry_proj|box_head|objectness_head|relevance_head).*"
+            )
+        ),
         weight_loader=weight_loaders.CheckpointWeightLoader(
             "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params",
             missing_regex=".*(lora|torfa).*",
         ),
-        num_train_steps=1_000,
+        num_train_steps=10_000,
+    ),
+    TrainConfig(
+        name="torfa_pi05_libero_stage2",
+        model=pi0_config.Pi0Config(
+            pi05=True,
+            action_horizon=10,
+            discrete_state_input=False,
+            torfa=True,
+            torfa_num_perception_slots=16,
+            torfa_num_action_slots=8,
+            torfa_num_relations=8,
+            torfa_history_frames=3,
+            torfa_flow_weight=1.0,
+            torfa_structural_weight=0.05,
+        ),
+        data=LiberoPlusDataConfig(
+            assets=AssetsConfig(
+                assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
+                asset_id="physical-intelligence/libero",
+            )
+        ),
+        batch_size=8,
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=500,
+            peak_lr=1e-5,
+            decay_steps=30_000,
+            decay_lr=1e-6,
+        ),
+        optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
+        ema_decay=0.999,
+        freeze_filter=nnx.Not(
+            nnx_utils.PathRegex(".*(torfa|action_in_proj|action_out_proj|time_mlp|PaliGemma/llm.*_1).*")
+        ),
+        weight_loader=weight_loaders.CheckpointWeightLoader(
+            tyro.MISSING,
+            missing_regex=".*lora.*",
+        ),
+        num_train_steps=30_000,
     ),
     #
     # Fine-tuning Aloha configs.

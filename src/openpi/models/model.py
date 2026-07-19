@@ -99,7 +99,10 @@ class Observation(Generic[ArrayT]):
     object_boxes: ArrayT | None = None
     object_masks: ArrayT | None = None
     object_ids: ArrayT | None = None
+    object_relevance: ArrayT | None = None
+    object_mask_valid: ArrayT | None = None
     segmentations: dict[str, ArrayT] | None = None
+    segmentation_history: ArrayT | None = None
     image_history: dict[str, ArrayT] | None = None
 
     # Tokenized prompt.
@@ -137,7 +140,10 @@ class Observation(Generic[ArrayT]):
             object_boxes=data.get("object_boxes"),
             object_masks=data.get("object_masks"),
             object_ids=data.get("object_ids"),
+            object_relevance=data.get("object_relevance"),
+            object_mask_valid=data.get("object_mask_valid"),
             segmentations=data.get("segmentations"),
+            segmentation_history=data.get("segmentation_history"),
             image_history=data.get("image_history"),
             tokenized_prompt=data.get("tokenized_prompt"),
             tokenized_prompt_mask=data.get("tokenized_prompt_mask"),
@@ -219,6 +225,10 @@ def preprocess_observation(
                 flat_history = image_tools.resize_with_pad(flat_history, *image_resolution)
             out_history[key] = flat_history.reshape((batch, frames, *flat_history.shape[1:]))
 
+    out_segmentation_history = None
+    if observation.segmentation_history is not None:
+        out_segmentation_history = jnp.asarray(observation.segmentation_history)
+
     # obtain mask
     out_masks = {}
     for key in out_images:
@@ -235,7 +245,10 @@ def preprocess_observation(
         object_boxes=observation.object_boxes,
         object_masks=observation.object_masks,
         object_ids=observation.object_ids,
+        object_relevance=observation.object_relevance,
+        object_mask_valid=observation.object_mask_valid,
         segmentations=observation.segmentations,
+        segmentation_history=out_segmentation_history,
         image_history=out_history,
         tokenized_prompt=observation.tokenized_prompt,
         tokenized_prompt_mask=observation.tokenized_prompt_mask,
@@ -253,11 +266,7 @@ def _merge_missing_torfa_params(reference: at.Params, params: at.Params) -> at.P
     """
     flat_reference = traverse_util.flatten_dict(reference, sep="/")
     flat_params = traverse_util.flatten_dict(params, sep="/")
-    missing_torfa = {
-        key
-        for key in flat_reference.keys() - flat_params.keys()
-        if key.startswith("torfa/")
-    }
+    missing_torfa = {key for key in flat_reference.keys() - flat_params.keys() if key.startswith("torfa/")}
     if missing_torfa:
         flat_params.update({key: flat_reference[key] for key in missing_torfa})
     return traverse_util.unflatten_dict(flat_params, sep="/")

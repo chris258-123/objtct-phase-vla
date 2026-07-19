@@ -16,8 +16,20 @@ def _write_fixture(root):
             "demo_0": {
                 "task_description": "pick the red cube",
                 "task_nouns": ["robot", "red cube"],
-                "exo_boxes": [{"red cube": [10, [0.25, 0.25, 0.25, 0.25]]} for _ in range(4)],
-                "ego_boxes": [{"red cube": [10, [0.5, 0.5, 0.25, 0.25]]} for _ in range(4)],
+                "exo_boxes": [
+                    {
+                        "blue cube": [5, [0.1, 0.1, 0.2, 0.2]],
+                        "red cube": [10, [0.25, 0.25, 0.25, 0.25]],
+                    }
+                    for _ in range(4)
+                ],
+                "ego_boxes": [
+                    {
+                        "blue cube": [5, [0.2, 0.2, 0.2, 0.2]],
+                        "red cube": [10, [0.5, 0.5, 0.25, 0.25]],
+                    }
+                    for _ in range(4)
+                ],
             }
         }
     }
@@ -28,8 +40,10 @@ def _write_fixture(root):
         shape = (4, 4, 4, 3)
         for name in ("agentview_rgb", "eye_in_hand_rgb"):
             obs.create_dataset(name, data=np.arange(np.prod(shape), dtype=np.uint8).reshape(shape))
+        segmentation = np.zeros((4, 4, 4), dtype=np.uint8)
+        segmentation[:, :2, :2] = 10
         for name in ("agentview_seg", "eye_in_hand_seg"):
-            obs.create_dataset(name, data=np.zeros((4, 4, 4), dtype=np.uint8))
+            obs.create_dataset(name, data=segmentation)
         obs.create_dataset("ee_states", data=np.ones((4, 6), dtype=np.float64))
         obs.create_dataset("gripper_states", data=np.ones((4, 2), dtype=np.float64))
         demo.create_dataset("actions", data=np.ones((4, 7), dtype=np.float64))
@@ -49,5 +63,11 @@ def test_index_join_and_early_history(tmp_path):
     assert sample["object_boxes"].shape == (3, 2, 2, 4)
     assert sample["object_masks"].shape == (3, 2, 2)
     assert sample["object_ids"].dtype == np.int32
+    assert np.all(sample["object_ids"][:, :, 0] == 10)
+    assert np.all(sample["object_relevance"][:, :, 0])
+    assert not np.any(sample["object_relevance"][:, :, 1])
+    assert np.all(sample["object_mask_valid"][:, :, 0])
+    assert not np.any(sample["object_mask_valid"][:, :, 1])
+    assert sample["segmentation_history"].shape == (3, 2, 4, 4)
     assert sample["image_history"]["base_0_rgb"].shape == (3, 4, 4, 3)
     assert np.all((sample["object_boxes"] >= 0.0) & (sample["object_boxes"] <= 1.0))

@@ -136,7 +136,10 @@ def create_torch_dataset(
     if repo_id is None:
         raise ValueError("Repo ID is not set. Cannot create dataset.")
     if data_config.libero_plus_index is not None:
-        return LiberoPlusDataset(data_config.libero_plus_index)
+        return LiberoPlusDataset(
+            data_config.libero_plus_index,
+            max_objects=data_config.libero_plus_max_objects,
+        )
     if repo_id == "fake":
         return FakeDataset(model_config, num_samples=1024)
 

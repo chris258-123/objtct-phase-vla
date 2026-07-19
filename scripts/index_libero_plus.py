@@ -13,7 +13,7 @@ def main() -> None:
     parser.add_argument("--output", required=True)
     parser.add_argument("--action-horizon", type=int, default=10)
     parser.add_argument("--history-frames", type=int, default=3)
-    parser.add_argument("--max-objects", type=int, default=8)
+    parser.add_argument("--max-objects", type=int, default=32)
     parser.add_argument("--stride", type=int, default=1)
     args = parser.parse_args()
     index = build_index(
