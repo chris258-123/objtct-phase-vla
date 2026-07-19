@@ -161,3 +161,25 @@
   The result is a NO-GO for extension, the 1,000-step run, and Stage 2. No
   matched baseline or rollout was run, G4 remains pending, and no superiority
   claim is made. Artifact bytes and preregistered thresholds remain unchanged.
+
+## 2026-07-20 - SIF v1 paired Stage-100 preregistration
+
+- Preregistered `protocol/sif_v1_preregistration.md` as a child of
+  `5ae13d521b002407abee8ca2186c32d3e11fcb98`, before production SIF code,
+  anchors, training, or paired evaluation. The protocol file intentionally
+  does not self-record its future commit or blob hash.
+- Bound the full-512 evaluation audit (`99011cfc...60226`, source `67d4016`)
+  and full-242,058-train capacity audit (`1c5229df...04dd1`, source
+  `49b4332`), their sidecars/scripts, canonical data/order fingerprints,
+  metainfo files, norm statistics, and the sole dirty `uv.lock` hash.
+- Froze the categorical SIF operator, stable float32 noisy-OR/tight box,
+  field pooling, causal field-only identity MLP, production ignore precedence,
+  SIF-only label-availability-normalized Hungarian cost, unmodified legacy
+  assignment/losses, and seven SIF losses.
+- Froze exact common-path manifests for fresh `legacy_v1`/`sif_v1` arms,
+  paired 100-step settings, exclusive-create evidence schemas, residual/action/
+  flow invariants, 12 absolute global-micro checks, and seven paired task-macro
+  CI checks using 10,000 deterministic hierarchical bootstrap replicates.
+- `ea23716` remains failure motivation and threshold provenance only. It is
+  not the fresh control. SIF v1 now awaits implementation; no new training was
+  run and no performance claim is available.

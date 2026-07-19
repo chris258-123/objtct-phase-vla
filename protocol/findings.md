@@ -168,3 +168,39 @@ No performance claim is made until G3/G4 matched experiments complete.
 - Nearly unchanged flow MSE is expected because Stage 1 flow weight is zero.
   It is not evidence about action quality. No matched baseline or rollout was
   run, so no pi0.5 superiority claim is supported.
+
+## 2026-07-20: SIF v1 paired Stage-100 preregistration
+
+### Frozen method
+
+- SIF uses one per-patch 17-way categorical field (`background + K=16`) as
+  the sole source for masks, stable noisy-OR presence, differentiable tight
+  boxes, two-view mass-normalized pools, and a causal identity descriptor.
+- The identity MLP receives only the field pool, two-view boxes, and past-only
+  box deltas. Background is initialized by an all-zero query plus trainable
+  `ln(256)` bias and is excluded from carry, selection, and relations.
+- Production partial labels do not inherit the audit partition's orphan-to-
+  background convention. Same-ID assigned positives map to object channels;
+  orphan/unassigned positives and missing-mask box regions are ignored; only
+  remaining zero-ID pixels are background.
+- SIF optimization has exactly seven losses: box L1, box GIoU, presence BCE,
+  categorical field CE, matched field Dice, identity InfoNCE, and relevance
+  BCE. Binary mask BCE is allowed only inside SIF's pairwise Hungarian cost.
+
+### Frozen comparison
+
+- `legacy_v1` and `sif_v1` are fresh seed-42 100-step arms. Their declared
+  common `torfa` parameter records must match exactly in path, shape, dtype,
+  value, SHA256, and counts before either anchor is measured.
+- Legacy remains the complete unmodified current TORFA method. SIF alone uses
+  availability-rescaled 5/2/1/1 matching, so this is a frozen method-bundle
+  comparison rather than an architecture-only ablation.
+- Absolute SIF checks retain the previous 64-batch/global-micro estimands.
+  Paired effects are separate 40-task-equal macro estimands with 10,000
+  suite/task/demo/window hierarchical paired bootstrap replicates.
+- Passing requires every validity prerequisite, all 12 absolute SIF checks,
+  both GIoU/Dice co-primary superiority intervals, and all five
+  non-inferiority intervals. Any failed strict-boundary equality fails.
+- The complete definition and immutable evidence lifecycle are in
+  `protocol/sif_v1_preregistration.md`. No implementation, training result,
+  action improvement, or superiority claim exists at preregistration time.

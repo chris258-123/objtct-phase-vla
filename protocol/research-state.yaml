@@ -1,5 +1,5 @@
 project: torfa-pi05-libero
-status: stage1_100_failed
+status: sif_v1_preregistered
 branch: research/slotvla-pi05
 objective: >-
   Implement a native JAX/NNX temporal object-relation flow adapter for pi0.5
@@ -43,6 +43,41 @@ implementation:
   structured_tokens: 16
   residual_init: zero
   status: g2_complete
+sif_v1:
+  status: preregistered_before_implementation
+  protocol: protocol/sif_v1_preregistration.md
+  protocol_parent: 5ae13d521b002407abee8ca2186c32d3e11fcb98
+  stage: paired_stage100
+  arms: [legacy_v1, sif_v1]
+  representation:
+    history_frames: 3
+    views: 2
+    object_channels: 16
+    background_channels: 1
+    field_shape: [16, 16]
+    action_slots: 8
+  evidence_schemas:
+    training: openpi.sif-v1-training-evidence-v1
+    evaluation: openpi.sif-v1-evaluation-v1
+    paired_gate: openpi.sif-v1-stage100-paired-gate-v1
+    common_paths: openpi.sif-v1-common-path-manifest-v1
+  audit_artifacts:
+    evaluation:
+      source_head: 67d4016a0c6aa3309fc14266acdf5be5ba198697
+      artifact_sha256: 99011cfc808c6d6642477e6292302c6c6a79f9a506cb6137392aa960c8560226
+      sidecar_sha256: 9515d52209b76c00361aa3b2e580c4a246086253484a15db5971cc7eb46b4957
+      script_sha256: c6c7fa02ebeed2ec44ec1782f65fa2832feb5aece101628aa93b09766883569f
+    train_capacity:
+      source_head: 49b433260898ba89533691448b6b64fe71ecb4dc
+      artifact_sha256: 1c5229df9cab60f1c6366104d7c253a545f22edc7a3adcdf1a4951051b304dd1
+      sidecar_sha256: 0b06d60c13a5575ed8276204abe6556ebedea76fd63f9895e0daf290c1811693
+      script_sha256: 61409fafb457c42627ff9b85ca17c0796c7a3e9012e2292778ad795b2015b2ba
+  decisions:
+    implementation: pending
+    paired_stage100: pending
+    stage1000: blocked_until_new_preregistration
+    stage2: blocked_until_new_preregistration
+    rollout: blocked_until_new_preregistration
 environment:
   dirty_user_files:
     - uv.lock
@@ -154,3 +189,4 @@ open_risks:
   - One gradient spike remained in the RMS pilot; longer-run stability is unresolved.
   - Matched pi05 baseline and rollout evidence do not exist; no superiority claim is available.
   - Stage 1 failed its frozen 100-step promotion gate; 1k, extension, Stage 2, and rollout were not run.
+  - SIF v1 is preregistered but has no implementation, anchor, training, paired gate, or rollout evidence.
