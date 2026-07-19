@@ -3,6 +3,8 @@ import jax
 import jax.numpy as jnp
 
 from openpi.models.torfa import TorfaPrefix
+from openpi.models.torfa import _aggregate_pair_geometry
+from openpi.models.torfa import _joint_active_scores
 from openpi.models.torfa import rms_normalize
 
 
@@ -87,3 +89,35 @@ def test_structural_losses_are_finite_and_differentiable():
     gradient_leaves = jax.tree.leaves(gradients)
     assert all(jnp.all(jnp.isfinite(leaf)) for leaf in gradient_leaves)
     assert sum(float(jnp.sum(jnp.abs(leaf))) for leaf in gradient_leaves) > 0
+
+
+def test_joint_evidence_keeps_historically_visible_slot_active():
+    objectness = jnp.full((1, 3, 2, 9), -20.0)
+    relevance = jnp.full((1, 3, 2, 9), -20.0)
+    objectness = objectness.at[:, :2, :, 0].set(12.0)
+    relevance = relevance.at[:, :2, :, 0].set(12.0)
+    objectness = objectness.at[..., 1:8].set(12.0)
+    relevance = relevance.at[..., 1:8].set(12.0)
+    objectness = objectness.at[..., 8].set(-2.0)
+    relevance = relevance.at[..., 8].set(-2.0)
+
+    scores = jax.jit(_joint_active_scores)(objectness, relevance)
+    _, active_indices = jax.lax.top_k(scores, 8)
+    assert 0 in set(map(int, active_indices[0]))
+    assert scores[0, 0] > scores[0, 8]
+
+
+def test_invisible_view_boxes_do_not_change_aggregated_geometry():
+    boxes = jnp.zeros((1, 3, 2, 2, 4), dtype=jnp.float32)
+    boxes = boxes.at[..., 0, :].set(jnp.asarray([0.1, 0.1, 0.2, 0.2]))
+    boxes = boxes.at[..., 1, :].set(jnp.asarray([0.6, 0.6, 0.2, 0.2]))
+    objectness = jnp.full((1, 3, 2, 2), 20.0)
+    objectness = objectness.at[:, :, 1].set(-1e6)
+    active_indices = jnp.asarray([[0, 1]], dtype=jnp.int32)
+    pair_indices = jnp.asarray([[0, 1], [1, 0]], dtype=jnp.int32)
+
+    aggregate = jax.jit(_aggregate_pair_geometry)(boxes, objectness, active_indices, pair_indices)
+    perturbed = boxes.at[:, :, 1, 0].set(jnp.asarray([0.8, 0.05, 0.1, 0.7]))
+    perturbed = perturbed.at[:, :, 1, 1].set(jnp.asarray([0.05, 0.8, 0.7, 0.1]))
+    perturbed_aggregate = jax.jit(_aggregate_pair_geometry)(perturbed, objectness, active_indices, pair_indices)
+    assert jnp.array_equal(aggregate, perturbed_aggregate)

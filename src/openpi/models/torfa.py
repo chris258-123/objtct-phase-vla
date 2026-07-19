@@ -99,6 +99,40 @@ def _relative_geometry(left: jax.Array, right: jax.Array) -> jax.Array:
     return jnp.concatenate([delta, log_scale, iou[..., None], distance[..., None]], axis=-1)
 
 
+def _joint_active_scores(objectness_logits: jax.Array, relevance_logits: jax.Array) -> jax.Array:
+    """Aggregate object evidence across every frame and valid camera view."""
+    evidence = jax.nn.sigmoid(objectness_logits) * jax.nn.sigmoid(relevance_logits)
+    return 1.0 - jnp.prod(1.0 - evidence, axis=(1, 2))
+
+
+def _aggregate_pair_geometry(
+    boxes: jax.Array,
+    objectness_logits: jax.Array,
+    active_indices: jax.Array,
+    pair_indices: jax.Array,
+) -> jax.Array:
+    """Aggregate view-specific pair geometry with visibility and recency."""
+    batch_size, num_frames, num_views, _, _ = boxes.shape
+    num_active = active_indices.shape[-1]
+    box_indices = jnp.broadcast_to(
+        active_indices[:, None, None, :, None],
+        (batch_size, num_frames, num_views, num_active, 4),
+    )
+    active_boxes = jnp.take_along_axis(boxes, box_indices, axis=3)
+    objectness_indices = jnp.broadcast_to(
+        active_indices[:, None, None],
+        (batch_size, num_frames, num_views, num_active),
+    )
+    active_objectness = jax.nn.sigmoid(jnp.take_along_axis(objectness_logits, objectness_indices, axis=3))
+    left_indices, right_indices = pair_indices[:, 0], pair_indices[:, 1]
+    geometry = _relative_geometry(active_boxes[..., left_indices, :], active_boxes[..., right_indices, :])
+    endpoint_visibility = active_objectness[..., left_indices] * active_objectness[..., right_indices]
+    recency = jnp.linspace(1.0 / num_frames, 1.0, num_frames, dtype=jnp.float32)[None, :, None, None]
+    weights = endpoint_visibility.astype(jnp.float32) * recency
+    denominator = jnp.maximum(jnp.sum(weights, axis=(1, 2)), 1e-6)
+    return jnp.sum(geometry.astype(jnp.float32) * weights[..., None], axis=(1, 2)) / denominator[..., None]
+
+
 def _temporal_info_nce(
     embeddings: jax.Array,
     object_ids: jax.Array,
@@ -300,28 +334,17 @@ class TorfaPrefix(nnx.Module):
         )
         objectness_logits = self.objectness_head(rms_normalize(perception_slots)).transpose(0, 1, 3, 2)
         relevance_logits = self.relevance_head(rms_normalize(perception_slots)).transpose(0, 1, 3, 2)
-        active_scores = jnp.mean(
-            jax.nn.sigmoid(objectness_logits[:, -1]) * jax.nn.sigmoid(relevance_logits[:, -1]),
-            axis=1,
-        )
+        active_scores = _joint_active_scores(objectness_logits, relevance_logits)
         _, active_indices = jax.lax.top_k(active_scores, self.num_action_slots)
         active_temporal_slots = self._gather_temporal(perception_slots, active_indices)
         active_slots = active_temporal_slots[:, -1]
 
-        final_boxes = boxes[:, -1]
-        active_box_indices = jnp.broadcast_to(
-            active_indices[:, None, :, None],
-            (batch_size, self.num_views, self.num_action_slots, 4),
-        )
-        active_boxes = jnp.take_along_axis(final_boxes, active_box_indices, axis=2)
         pair_indices = jnp.asarray(self._pair_indices, dtype=jnp.int32)
         left_indices, right_indices = pair_indices[:, 0], pair_indices[:, 1]
         left_slots, right_slots = active_slots[:, left_indices], active_slots[:, right_indices]
         pair_content = jnp.concatenate([left_slots, right_slots, left_slots - right_slots], axis=-1)
-        geometry = _relative_geometry(active_boxes[:, :, left_indices], active_boxes[:, :, right_indices])
-        pair_features = rms_normalize(
-            self.relation_proj(rms_normalize(pair_content)) + jnp.mean(self.geometry_proj(geometry), axis=1)
-        )
+        geometry = _aggregate_pair_geometry(boxes, objectness_logits, active_indices, pair_indices)
+        pair_features = rms_normalize(self.relation_proj(rms_normalize(pair_content)) + self.geometry_proj(geometry))
 
         relation_seeds = self.relation_queries.value[None] + rms_normalize(self.relation_query(task_context))[:, None]
         grounded_relations, _ = self._cross_attention(relation_seeds, final_keys, final_values)
