@@ -102,6 +102,8 @@ class DataConfig:
     # lazy indexed dataset instead of LeRobot.
     libero_plus_root: str | None = None
     libero_plus_index: str | None = None
+    libero_plus_split_manifest: str | None = None
+    libero_plus_split: Literal["train", "validation", "evaluation"] | None = None
     libero_plus_max_objects: int = 32
     libero_plus_history_frames: int = 3
 
@@ -370,6 +372,8 @@ class LiberoPlusDataConfig(DataConfigFactory):
     repo_id: str = "libero_plus"
     root: str = "/root/autodl-tmp/slotvla_project/datasets/libero-plus"
     index_path: str = "/root/autodl-tmp/slotvla_project/openpi/assets/libero_plus/index.json"
+    split_manifest_path: str = "/root/autodl-tmp/slotvla_project/openpi/protocol/manifests/libero_plus_seed42.json"
+    split: Literal["train", "validation", "evaluation"] = "train"
     max_objects: int = 32
     history_frames: int = 3
 
@@ -379,6 +383,12 @@ class LiberoPlusDataConfig(DataConfigFactory):
         if not index_path.exists():
             raise FileNotFoundError(
                 f"LIBERO+ index not found at {index_path}; run scripts/index_libero_plus.py before training."
+            )
+        split_manifest_path = pathlib.Path(self.split_manifest_path).expanduser()
+        if not split_manifest_path.exists():
+            raise FileNotFoundError(
+                f"LIBERO+ split manifest not found at {split_manifest_path}; "
+                "run scripts/build_libero_plus_split.py before training."
             )
         repack_transform = _transforms.Group(
             inputs=[
@@ -417,6 +427,8 @@ class LiberoPlusDataConfig(DataConfigFactory):
             model_transforms=ModelTransformFactory()(model_config),
             libero_plus_root=self.root,
             libero_plus_index=str(index_path),
+            libero_plus_split_manifest=str(split_manifest_path),
+            libero_plus_split=self.split,
             libero_plus_max_objects=self.max_objects,
             libero_plus_history_frames=self.history_frames,
         )
@@ -835,6 +847,7 @@ _CONFIGS = [
             action_horizon=10,
             discrete_state_input=False,
             torfa=True,
+            train_spatial_augmentation=False,
             torfa_num_perception_slots=16,
             torfa_num_action_slots=8,
             torfa_num_relations=8,
@@ -846,8 +859,10 @@ _CONFIGS = [
             assets=AssetsConfig(
                 assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
                 asset_id="physical-intelligence/libero",
-            )
+            ),
+            split="train",
         ),
+        seed=42,
         batch_size=8,
         lr_schedule=_optimizer.CosineDecaySchedule(
             warmup_steps=500,
@@ -875,6 +890,7 @@ _CONFIGS = [
             action_horizon=10,
             discrete_state_input=False,
             torfa=True,
+            train_spatial_augmentation=False,
             torfa_num_perception_slots=16,
             torfa_num_action_slots=8,
             torfa_num_relations=8,
@@ -886,8 +902,10 @@ _CONFIGS = [
             assets=AssetsConfig(
                 assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
                 asset_id="physical-intelligence/libero",
-            )
+            ),
+            split="train",
         ),
+        seed=42,
         batch_size=8,
         lr_schedule=_optimizer.CosineDecaySchedule(
             warmup_steps=500,
@@ -903,6 +921,38 @@ _CONFIGS = [
         weight_loader=weight_loaders.CheckpointWeightLoader(
             tyro.MISSING,
             missing_regex=".*lora.*",
+        ),
+        num_train_steps=30_000,
+    ),
+    TrainConfig(
+        name="pi05_libero_matched_flow",
+        model=pi0_config.Pi0Config(
+            pi05=True,
+            action_horizon=10,
+            discrete_state_input=False,
+            torfa=False,
+            train_spatial_augmentation=False,
+        ),
+        data=LiberoPlusDataConfig(
+            assets=AssetsConfig(
+                assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
+                asset_id="physical-intelligence/libero",
+            ),
+            split="train",
+        ),
+        seed=42,
+        batch_size=8,
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=500,
+            peak_lr=1e-5,
+            decay_steps=30_000,
+            decay_lr=1e-6,
+        ),
+        optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
+        ema_decay=0.999,
+        freeze_filter=nnx.Not(nnx_utils.PathRegex(".*(action_in_proj|action_out_proj|time_mlp|PaliGemma/llm.*_1).*")),
+        weight_loader=weight_loaders.CheckpointWeightLoader(
+            "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params"
         ),
         num_train_steps=30_000,
     ),

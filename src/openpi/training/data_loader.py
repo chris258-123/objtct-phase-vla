@@ -139,6 +139,8 @@ def create_torch_dataset(
         return LiberoPlusDataset(
             data_config.libero_plus_index,
             max_objects=data_config.libero_plus_max_objects,
+            split_manifest=data_config.libero_plus_split_manifest,
+            split=data_config.libero_plus_split,
         )
     if repo_id == "fake":
         return FakeDataset(model_config, num_samples=1024)

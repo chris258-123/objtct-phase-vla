@@ -190,6 +190,85 @@ def _temporal_info_nce(
     return jnp.mean(jnp.stack(losses))
 
 
+def _arrange_assignment(
+    row_indices: jax.Array,
+    column_indices: jax.Array,
+    valid_pairs: jax.Array,
+    num_predictions: int,
+) -> tuple[jax.Array, jax.Array]:
+    targets_by_prediction = jnp.zeros((num_predictions,), dtype=jnp.int32).at[row_indices].set(column_indices)
+    valid_by_prediction = jnp.zeros((num_predictions,), dtype=jnp.bool_).at[row_indices].set(valid_pairs)
+    return targets_by_prediction, valid_by_prediction
+
+
+def _adjacent_tracking_metric_totals(
+    embeddings: jax.Array,
+    frame_ids: jax.Array,
+    frame_valid: jax.Array,
+    target_slots: jax.Array,
+    target_matched: jax.Array,
+    target_ids: jax.Array,
+    target_visible: jax.Array,
+) -> dict[str, jax.Array]:
+    """Measure identity retrieval and framewise assignment switches."""
+    embeddings = embeddings.astype(jnp.float32)
+    embeddings /= jnp.maximum(jnp.linalg.norm(embeddings, axis=-1, keepdims=True), 1e-6)
+    retrieval_correct = jnp.asarray(0.0, dtype=jnp.float32)
+    retrieval_count = jnp.asarray(0.0, dtype=jnp.float32)
+    retrieval_chance_sum = jnp.asarray(0.0, dtype=jnp.float32)
+    id_switches = jnp.asarray(0.0, dtype=jnp.float32)
+    id_switch_count = jnp.asarray(0.0, dtype=jnp.float32)
+
+    def directional(query_embeddings, query_ids, query_valid, gallery_embeddings, gallery_ids, gallery_valid):
+        similarity = jnp.einsum("bkd,bqd->bkq", query_embeddings, gallery_embeddings)
+        nearest = jnp.argmax(jnp.where(gallery_valid[:, None, :], similarity, -1e9), axis=-1)
+        retrieved_ids = jnp.take_along_axis(gallery_ids, nearest, axis=-1)
+        correct_candidates = (query_ids[:, :, None] == gallery_ids[:, None, :]) & gallery_valid[:, None, :]
+        eligible = query_valid & jnp.any(correct_candidates, axis=-1)
+        correct = eligible & (retrieved_ids == query_ids)
+        gallery_count = jnp.sum(gallery_valid, axis=-1, keepdims=True)
+        chance = jnp.sum(correct_candidates, axis=-1) / jnp.maximum(gallery_count, 1)
+        return (
+            jnp.sum(correct.astype(jnp.float32)),
+            jnp.sum(eligible.astype(jnp.float32)),
+            jnp.sum(jnp.where(eligible, chance, 0.0)),
+        )
+
+    for frame in range(embeddings.shape[1] - 1):
+        for query_frame, gallery_frame in ((frame, frame + 1), (frame + 1, frame)):
+            correct, count, chance_sum = directional(
+                embeddings[:, query_frame],
+                frame_ids[:, query_frame],
+                frame_valid[:, query_frame],
+                embeddings[:, gallery_frame],
+                frame_ids[:, gallery_frame],
+                frame_valid[:, gallery_frame],
+            )
+            retrieval_correct += correct
+            retrieval_count += count
+            retrieval_chance_sum += chance_sum
+
+        same_identity = (
+            target_matched[:, frame]
+            & target_matched[:, frame + 1]
+            & target_visible[:, frame]
+            & target_visible[:, frame + 1]
+            & (target_ids[:, frame] == target_ids[:, frame + 1])
+        )
+        id_switches += jnp.sum(
+            (same_identity & (target_slots[:, frame] != target_slots[:, frame + 1])).astype(jnp.float32)
+        )
+        id_switch_count += jnp.sum(same_identity.astype(jnp.float32))
+
+    return {
+        "temporal_retrieval_correct": retrieval_correct,
+        "temporal_retrieval_count": retrieval_count,
+        "temporal_retrieval_chance_sum": retrieval_chance_sum,
+        "id_switches": id_switches,
+        "id_switch_count": id_switch_count,
+    }
+
+
 class TorfaPrefix(nnx.Module):
     """Task-conditioned competitive slots with temporal carry and relations."""
 
@@ -376,7 +455,7 @@ class TorfaPrefix(nnx.Module):
             active_indices=active_indices,
         )
 
-    def structural_losses(
+    def structural_losses_and_metrics(
         self,
         output: TorfaOutput,
         *,
@@ -387,7 +466,8 @@ class TorfaPrefix(nnx.Module):
         object_mask_valid: jax.Array | None,
         segmentation_history: jax.Array | None,
         track_temperature: float,
-    ) -> dict[str, jax.Array]:
+        include_metrics: bool = True,
+    ) -> tuple[dict[str, jax.Array], dict[str, jax.Array]]:
         zero = jnp.asarray(0.0, dtype=jnp.float32)
         losses = {
             "box_l1": zero,
@@ -398,8 +478,32 @@ class TorfaPrefix(nnx.Module):
             "tracking": zero,
             "relevance": zero,
         }
+        metrics = {
+            "box_l1_sum": zero,
+            "box_count": zero,
+            "giou_sum": zero,
+            "mask_dice_sum": zero,
+            "mask_count": zero,
+            "objectness_tp": zero,
+            "objectness_fp": zero,
+            "objectness_fn": zero,
+            "relevance_recalled": zero,
+            "relevance_count": zero,
+            "temporal_retrieval_correct": zero,
+            "temporal_retrieval_count": zero,
+            "temporal_retrieval_chance_sum": zero,
+            "id_switches": zero,
+            "id_switch_count": zero,
+            "mean_giou": zero,
+            "mask_dice": zero,
+            "objectness_f1": zero,
+            "top8_relevance_recall": zero,
+            "temporal_retrieval": zero,
+            "temporal_retrieval_chance": zero,
+            "id_switch_rate": zero,
+        }
         if object_boxes is None or object_masks is None:
-            return losses
+            return losses, metrics
 
         predicted_boxes = output.boxes.astype(jnp.float32)
         target_boxes = jnp.asarray(object_boxes, dtype=jnp.float32)
@@ -414,12 +518,9 @@ class TorfaPrefix(nnx.Module):
         window_valid = jnp.any(target_valid, axis=(1, 2))
         rows, columns, pair_valid = jax.vmap(match_padded)(window_cost, window_valid)
 
-        def arrange(row_indices, column_indices, valid_pairs):
-            targets_by_prediction = jnp.zeros((num_predictions,), dtype=jnp.int32).at[row_indices].set(column_indices)
-            valid_by_prediction = jnp.zeros((num_predictions,), dtype=jnp.bool_).at[row_indices].set(valid_pairs)
-            return targets_by_prediction, valid_by_prediction
-
-        window_target_indices, window_matched_valid = jax.vmap(arrange)(rows, columns, pair_valid)
+        window_target_indices, window_matched_valid = jax.vmap(
+            lambda row, column, valid: _arrange_assignment(row, column, valid, num_predictions)
+        )(rows, columns, pair_valid)
         target_indices = jnp.broadcast_to(
             window_target_indices[:, None, None],
             (*predicted_boxes.shape[:3], num_predictions),
@@ -432,15 +533,28 @@ class TorfaPrefix(nnx.Module):
         matched_view_valid = matched_valid & target_visibility
         box_indices = jnp.broadcast_to(target_indices[..., None], (*target_indices.shape, 4))
         matched_boxes = jnp.take_along_axis(target_boxes, box_indices, axis=-2)
-        losses["box_l1"] = _masked_average(
-            jnp.mean(jnp.abs(predicted_boxes - matched_boxes), axis=-1), matched_view_valid
-        )
-        losses["box_giou"] = _masked_average(
-            1.0 - _aligned_generalized_iou(predicted_boxes, matched_boxes), matched_view_valid
-        )
+        aligned_giou = _aligned_generalized_iou(predicted_boxes, matched_boxes)
+        box_l1_values = jnp.mean(jnp.abs(predicted_boxes - matched_boxes), axis=-1)
+        box_l1_sum = jnp.sum(jnp.where(matched_view_valid, box_l1_values, 0.0))
+        box_count = jnp.sum(matched_view_valid.astype(jnp.float32))
+        losses["box_l1"] = box_l1_sum / jnp.maximum(box_count, 1.0)
+        losses["box_giou"] = _masked_average(1.0 - aligned_giou, matched_view_valid)
+        if include_metrics:
+            metrics["box_l1_sum"] = box_l1_sum
+            metrics["box_count"] = box_count
+            metrics["giou_sum"] = jnp.sum(jnp.where(matched_view_valid, aligned_giou, 0.0))
+            metrics["mean_giou"] = metrics["giou_sum"] / jnp.maximum(box_count, 1.0)
         losses["objectness"] = jnp.mean(
             _sigmoid_bce(output.objectness_logits.astype(jnp.float32), matched_view_valid.astype(jnp.float32))
         )
+        if include_metrics:
+            objectness_prediction = jax.nn.sigmoid(output.objectness_logits.astype(jnp.float32)) >= 0.5
+            metrics["objectness_tp"] = jnp.sum((objectness_prediction & matched_view_valid).astype(jnp.float32))
+            metrics["objectness_fp"] = jnp.sum((objectness_prediction & ~matched_view_valid).astype(jnp.float32))
+            metrics["objectness_fn"] = jnp.sum((~objectness_prediction & matched_view_valid).astype(jnp.float32))
+            metrics["objectness_f1"] = (2.0 * metrics["objectness_tp"]) / jnp.maximum(
+                2.0 * metrics["objectness_tp"] + metrics["objectness_fp"] + metrics["objectness_fn"], 1.0
+            )
 
         if object_relevance is not None:
             relevance_targets = jnp.take_along_axis(
@@ -449,6 +563,14 @@ class TorfaPrefix(nnx.Module):
             losses["relevance"] = _masked_average(
                 _sigmoid_bce(output.relevance_logits.astype(jnp.float32), relevance_targets), matched_view_valid
             )
+            if include_metrics:
+                slot_relevant = jnp.any((relevance_targets > 0.5) & matched_view_valid, axis=(1, 2))
+                active_relevant = jnp.take_along_axis(slot_relevant, output.active_indices, axis=-1)
+                metrics["relevance_recalled"] = jnp.sum(active_relevant.astype(jnp.float32))
+                metrics["relevance_count"] = jnp.sum(slot_relevant.astype(jnp.float32))
+                metrics["top8_relevance_recall"] = metrics["relevance_recalled"] / jnp.maximum(
+                    metrics["relevance_count"], 1.0
+                )
 
         matched_ids = None
         if object_ids is not None:
@@ -461,6 +583,62 @@ class TorfaPrefix(nnx.Module):
                 frame_valid,
                 track_temperature,
             )
+
+            if include_metrics:
+                frame_visibility = target_valid[:, :, :, None, :].astype(jnp.float32)
+                frame_cost = jnp.sum(matching_cost * frame_visibility, axis=2)
+                frame_cost /= jnp.maximum(jnp.sum(frame_visibility, axis=2), 1.0)
+                frame_target_valid = jnp.any(target_valid, axis=2)
+                flat_cost = frame_cost.reshape((-1, num_predictions, target_boxes.shape[-2]))
+                flat_valid = frame_target_valid.reshape((-1, target_boxes.shape[-2]))
+                frame_rows, frame_columns, frame_pair_valid = jax.vmap(match_padded)(flat_cost, flat_valid)
+                flat_target_indices, flat_matched_valid = jax.vmap(
+                    lambda row, column, valid: _arrange_assignment(row, column, valid, num_predictions)
+                )(frame_rows, frame_columns, frame_pair_valid)
+                frame_target_indices = flat_target_indices.reshape((*predicted_boxes.shape[:2], num_predictions))
+                frame_matched_valid = flat_matched_valid.reshape((*predicted_boxes.shape[:2], num_predictions))
+                frame_view_indices = jnp.broadcast_to(
+                    frame_target_indices[:, :, None, :],
+                    (*predicted_boxes.shape[:3], num_predictions),
+                )
+                frame_matched_ids = jnp.take_along_axis(
+                    jnp.asarray(object_ids, dtype=jnp.int32), frame_view_indices, axis=-1
+                )
+                frame_matched_visibility = frame_matched_valid[:, :, None, :] & jnp.take_along_axis(
+                    target_valid, frame_view_indices, axis=-1
+                )
+                frame_ids = jnp.max(jnp.where(frame_matched_visibility, frame_matched_ids, 0), axis=2)
+                frame_valid = jnp.any(frame_matched_visibility, axis=2) & (frame_ids > 0)
+
+                target_numbers = jnp.arange(target_boxes.shape[-2])
+                prediction_matches_target = (
+                    frame_target_indices[..., :, None] == target_numbers[None, None, None, :]
+                ) & frame_matched_valid[..., :, None]
+                target_slots = jnp.argmax(prediction_matches_target, axis=-2)
+                target_matched = jnp.any(prediction_matches_target, axis=-2)
+                target_ids = jnp.max(
+                    jnp.where(target_valid, jnp.asarray(object_ids, dtype=jnp.int32), 0),
+                    axis=2,
+                )
+                target_visible = jnp.any(target_valid, axis=2) & (target_ids > 0)
+                metrics.update(
+                    _adjacent_tracking_metric_totals(
+                        output.perception_slots,
+                        frame_ids,
+                        frame_valid,
+                        target_slots,
+                        target_matched,
+                        target_ids,
+                        target_visible,
+                    )
+                )
+                metrics["temporal_retrieval"] = metrics["temporal_retrieval_correct"] / jnp.maximum(
+                    metrics["temporal_retrieval_count"], 1.0
+                )
+                metrics["temporal_retrieval_chance"] = metrics["temporal_retrieval_chance_sum"] / jnp.maximum(
+                    metrics["temporal_retrieval_count"], 1.0
+                )
+                metrics["id_switch_rate"] = metrics["id_switches"] / jnp.maximum(metrics["id_switch_count"], 1.0)
 
         if segmentation_history is not None and object_mask_valid is not None and matched_ids is not None:
             segmentation = jnp.asarray(segmentation_history)
@@ -492,8 +670,36 @@ class TorfaPrefix(nnx.Module):
             losses["mask_bce"] = _masked_average(jnp.mean(pixel_bce, axis=(-2, -1)), valid_mask_targets)
             intersection = jnp.sum(predicted_segmentation * target_segmentation, axis=(-2, -1))
             denominator = jnp.sum(predicted_segmentation, axis=(-2, -1)) + jnp.sum(target_segmentation, axis=(-2, -1))
-            losses["mask_dice"] = _masked_average(
-                1.0 - (2.0 * intersection + 1.0) / (denominator + 1.0), valid_mask_targets
-            )
+            dice = (2.0 * intersection + 1.0) / (denominator + 1.0)
+            losses["mask_dice"] = _masked_average(1.0 - dice, valid_mask_targets)
+            if include_metrics:
+                metrics["mask_dice_sum"] = jnp.sum(jnp.where(valid_mask_targets, dice, 0.0))
+                metrics["mask_count"] = jnp.sum(valid_mask_targets.astype(jnp.float32))
+                metrics["mask_dice"] = metrics["mask_dice_sum"] / jnp.maximum(metrics["mask_count"], 1.0)
 
+        return losses, metrics
+
+    def structural_losses(
+        self,
+        output: TorfaOutput,
+        *,
+        object_boxes: jax.Array | None,
+        object_masks: jax.Array | None,
+        object_ids: jax.Array | None,
+        object_relevance: jax.Array | None,
+        object_mask_valid: jax.Array | None,
+        segmentation_history: jax.Array | None,
+        track_temperature: float,
+    ) -> dict[str, jax.Array]:
+        losses, _ = self.structural_losses_and_metrics(
+            output,
+            object_boxes=object_boxes,
+            object_masks=object_masks,
+            object_ids=object_ids,
+            object_relevance=object_relevance,
+            object_mask_valid=object_mask_valid,
+            segmentation_history=segmentation_history,
+            track_temperature=track_temperature,
+            include_metrics=False,
+        )
         return losses

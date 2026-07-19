@@ -19,10 +19,18 @@ data:
   libero_plus_root: /root/autodl-tmp/slotvla_project/datasets/libero-plus
   lazy_index: assets/libero_plus/index.json
   manifest_hash: d9c4bfaa8db82788f98c80108b957c32867654638a32bd126ea774bbffc1df67
+  index_sha256: 1aeed04a1926d8bc3b29e2a181f76594e224a80b4299cb34c75c936ffc2b0698
+  split_manifest: protocol/manifests/libero_plus_seed42.json
+  split_manifest_fingerprint: fa91f0cff76fde4247f2a63a919f731900b4f747e4240128e8a761d7c220a10f
+  evaluation_fingerprint: d5acbfca866ff1d713ce544f044394d3ece63e19db41c45fd28abb924eac9c73
   split_seed: 42
   split_unit: suite_task_demo
   validation_fraction: 0.10_ceiling_per_task
   evaluation_windows: 512
+  train_demos: 1496
+  train_windows: 242058
+  validation_demos: 187
+  validation_windows: 30078
   schema: >-
     HDF5 RGB/depth/segmentation/actions/ee_states/gripper_states; metainfo
     task/demo exo_boxes and ego_boxes with normalized xywh and integer IDs.

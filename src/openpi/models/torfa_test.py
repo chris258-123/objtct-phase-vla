@@ -3,6 +3,7 @@ import jax
 import jax.numpy as jnp
 
 from openpi.models.torfa import TorfaPrefix
+from openpi.models.torfa import _adjacent_tracking_metric_totals
 from openpi.models.torfa import _aggregate_pair_geometry
 from openpi.models.torfa import _joint_active_scores
 from openpi.models.torfa import rms_normalize
@@ -71,7 +72,7 @@ def test_structural_losses_are_finite_and_differentiable():
 
     def loss_fn(model):
         output = model(visual, language, language_mask, fusion, fusion_mask)
-        losses = model.structural_losses(
+        losses, metrics = model.structural_losses_and_metrics(
             output,
             object_boxes=boxes,
             object_masks=valid,
@@ -81,11 +82,18 @@ def test_structural_losses_are_finite_and_differentiable():
             segmentation_history=segmentation,
             track_temperature=0.1,
         )
-        return sum(losses.values()), losses
+        return sum(losses.values()), (losses, metrics)
 
-    (total, losses), gradients = nnx.value_and_grad(loss_fn, has_aux=True)(module)
+    (total, (losses, metrics)), gradients = nnx.value_and_grad(loss_fn, has_aux=True)(module)
     assert jnp.isfinite(total)
     assert all(jnp.isfinite(value) and value > 0 for value in losses.values())
+    assert all(jnp.isfinite(value) for value in metrics.values())
+    assert 0.0 <= metrics["objectness_f1"] <= 1.0
+    assert 0.0 <= metrics["top8_relevance_recall"] <= 1.0
+    assert 0.0 <= metrics["temporal_retrieval"] <= 1.0
+    assert 0.0 <= metrics["id_switch_rate"] <= 1.0
+    assert metrics["box_count"] > 0
+    assert metrics["mask_count"] > 0
     gradient_leaves = jax.tree.leaves(gradients)
     assert all(jnp.all(jnp.isfinite(leaf)) for leaf in gradient_leaves)
     assert sum(float(jnp.sum(jnp.abs(leaf))) for leaf in gradient_leaves) > 0
@@ -121,3 +129,29 @@ def test_invisible_view_boxes_do_not_change_aggregated_geometry():
     perturbed = perturbed.at[:, :, 1, 1].set(jnp.asarray([0.05, 0.8, 0.7, 0.1]))
     perturbed_aggregate = jax.jit(_aggregate_pair_geometry)(perturbed, objectness, active_indices, pair_indices)
     assert jnp.array_equal(aggregate, perturbed_aggregate)
+
+
+def test_temporal_metrics_detect_framewise_slot_switches():
+    embeddings = jnp.asarray([[[[1.0, 0.0], [0.0, 1.0]], [[0.0, 1.0], [1.0, 0.0]]]])
+    frame_ids = jnp.asarray([[[10, 20], [20, 10]]], dtype=jnp.int32)
+    frame_valid = jnp.ones((1, 2, 2), dtype=jnp.bool_)
+    target_slots = jnp.asarray([[[0, 1], [1, 0]]], dtype=jnp.int32)
+    target_matched = jnp.ones((1, 2, 2), dtype=jnp.bool_)
+    target_ids = jnp.asarray([[[10, 20], [10, 20]]], dtype=jnp.int32)
+    target_visible = jnp.ones((1, 2, 2), dtype=jnp.bool_)
+
+    totals = jax.jit(_adjacent_tracking_metric_totals)(
+        embeddings,
+        frame_ids,
+        frame_valid,
+        target_slots,
+        target_matched,
+        target_ids,
+        target_visible,
+    )
+
+    assert totals["temporal_retrieval_correct"] == 4
+    assert totals["temporal_retrieval_count"] == 4
+    assert totals["temporal_retrieval_chance_sum"] == 2
+    assert totals["id_switches"] == 2
+    assert totals["id_switch_count"] == 2

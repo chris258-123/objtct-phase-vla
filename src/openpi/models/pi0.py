@@ -68,6 +68,7 @@ class Pi0(_model.BaseModel):
     def __init__(self, config: pi0_config.Pi0Config, rngs: nnx.Rngs):
         super().__init__(config.action_dim, config.action_horizon, config.max_token_len)
         self.pi05 = config.pi05
+        self.train_spatial_augmentation = config.train_spatial_augmentation
         paligemma_config = _gemma.get_config(config.paligemma_variant)
         action_expert_config = _gemma.get_config(config.action_expert_variant)
         # TODO: rewrite gemma in NNX. For now, use bridge.
@@ -256,12 +257,23 @@ class Pi0(_model.BaseModel):
         return tokens, input_mask, ar_mask, adarms_cond
 
     def _compute_loss_impl(
-        self, rng: at.KeyArrayLike, observation: _model.Observation, actions: _model.Actions, *, train: bool = False
+        self,
+        rng: at.KeyArrayLike,
+        observation: _model.Observation,
+        actions: _model.Actions,
+        *,
+        train: bool = False,
+        noise: _model.Actions | None = None,
+        time: at.Float[at.Array, "*b"] | None = None,
     ) -> tuple[at.Float[at.Array, "*b ah"], dict[str, at.Array]]:
         preprocess_rng, noise_rng, time_rng = jax.random.split(rng, 3)
         # TORFA labels are defined in the unaugmented camera geometry. Spatial
         # augmentation is disabled until boxes and masks share one transform.
-        observation = _model.preprocess_observation(preprocess_rng, observation, train=train and self.torfa is None)
+        observation = _model.preprocess_observation(
+            preprocess_rng,
+            observation,
+            train=train and self.train_spatial_augmentation,
+        )
 
         prefix_tokens, prefix_mask, prefix_ar_mask, torfa_output = self._embed_prefix_with_aux(observation)
         structural_loss = jnp.asarray(0.0, dtype=jnp.float32)
@@ -280,16 +292,22 @@ class Pi0(_model.BaseModel):
                 missing_labels = [name for name, value in required_labels.items() if value is None]
                 if missing_labels:
                     raise ValueError(f"TORFA Stage 1 requires structural labels: {', '.join(missing_labels)}")
-            structural_losses = self.torfa.structural_losses(
-                torfa_output,
-                object_boxes=observation.object_boxes,
-                object_masks=observation.object_masks,
-                object_ids=observation.object_ids,
-                object_relevance=observation.object_relevance,
-                object_mask_valid=observation.object_mask_valid,
-                segmentation_history=observation.segmentation_history,
-                track_temperature=self.torfa_track_temperature,
-            )
+            structural_kwargs = {
+                "object_boxes": observation.object_boxes,
+                "object_masks": observation.object_masks,
+                "object_ids": observation.object_ids,
+                "object_relevance": observation.object_relevance,
+                "object_mask_valid": observation.object_mask_valid,
+                "segmentation_history": observation.segmentation_history,
+                "track_temperature": self.torfa_track_temperature,
+            }
+            if train:
+                structural_losses = self.torfa.structural_losses(torfa_output, **structural_kwargs)
+                structural_metrics = {}
+            else:
+                structural_losses, structural_metrics = self.torfa.structural_losses_and_metrics(
+                    torfa_output, **structural_kwargs
+                )
             structural_loss = (
                 self.torfa_box_l1_weight * structural_losses["box_l1"]
                 + self.torfa_box_giou_weight * structural_losses["box_giou"]
@@ -300,6 +318,7 @@ class Pi0(_model.BaseModel):
                 + self.torfa_relevance_weight * structural_losses["relevance"]
             )
             diagnostics = {f"torfa_{name}_loss": value for name, value in structural_losses.items()}
+            diagnostics.update({f"torfa_{name}": value for name, value in structural_metrics.items()})
             diagnostics.update(
                 {
                     "torfa_structural_loss": structural_loss,
@@ -319,8 +338,10 @@ class Pi0(_model.BaseModel):
             )
             return jnp.broadcast_to(total_loss, (*batch_shape, self.action_horizon)), diagnostics
 
-        noise = jax.random.normal(noise_rng, actions.shape)
-        time = jax.random.beta(time_rng, 1.5, 1, batch_shape) * 0.999 + 0.001
+        if noise is None:
+            noise = jax.random.normal(noise_rng, actions.shape)
+        if time is None:
+            time = jax.random.beta(time_rng, 1.5, 1, batch_shape) * 0.999 + 0.001
         time_expanded = time[..., None, None]
         x_t = time_expanded * noise + (1 - time_expanded) * actions
         u_t = noise - actions
@@ -346,6 +367,8 @@ class Pi0(_model.BaseModel):
                     "torfa_total_loss": jnp.mean(flow_loss),
                 }
             )
+            if not train:
+                diagnostics["torfa_flow_loss_per_window"] = jnp.mean(jnp.square(v_t - u_t), axis=(-2, -1))
         return flow_loss, diagnostics
 
     @override
@@ -356,9 +379,16 @@ class Pi0(_model.BaseModel):
         return flow_loss
 
     def compute_loss_with_diagnostics(
-        self, rng: at.KeyArrayLike, observation: _model.Observation, actions: _model.Actions, *, train: bool = False
+        self,
+        rng: at.KeyArrayLike,
+        observation: _model.Observation,
+        actions: _model.Actions,
+        *,
+        train: bool = False,
+        noise: _model.Actions | None = None,
+        time: at.Float[at.Array, "*b"] | None = None,
     ) -> tuple[at.Float[at.Array, "*b ah"], dict[str, at.Array]]:
-        return self._compute_loss_impl(rng, observation, actions, train=train)
+        return self._compute_loss_impl(rng, observation, actions, train=train, noise=noise, time=time)
 
     @override
     def sample_actions(

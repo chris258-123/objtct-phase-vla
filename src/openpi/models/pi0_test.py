@@ -87,3 +87,45 @@ def test_torfa_structural_training_requires_labels():
     model = config.create(jax.random.key(0))
     with pytest.raises(ValueError, match="requires structural labels"):
         model.compute_loss_with_diagnostics(jax.random.key(1), config.fake_obs(1), config.fake_act(1))
+
+
+def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable():
+    baseline_config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+    )
+    torfa_config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        torfa=True,
+        torfa_structural_weight=0.0,
+    )
+    baseline = baseline_config.create(jax.random.key(0))
+    _, baseline_state = nnx.split(baseline)
+    torfa = torfa_config.load(baseline_state.to_pure_dict())
+    observation = baseline_config.fake_obs(2)
+    actions = baseline_config.fake_act(2)
+    noise = jax.random.normal(jax.random.key(2), actions.shape)
+    time = jnp.asarray([0.2, 0.8], dtype=jnp.float32)
+
+    baseline_loss, _ = baseline.compute_loss_with_diagnostics(
+        jax.random.key(3), observation, actions, noise=noise, time=time
+    )
+    repeated_loss, _ = baseline.compute_loss_with_diagnostics(
+        jax.random.key(4), observation, actions, noise=noise, time=time
+    )
+    torfa_loss, diagnostics = torfa.compute_loss_with_diagnostics(
+        jax.random.key(5), observation, actions, noise=noise, time=time
+    )
+
+    assert jnp.array_equal(baseline_loss, repeated_loss)
+    assert jnp.array_equal(baseline_loss, torfa_loss)
+    assert jnp.allclose(diagnostics["torfa_flow_loss_per_window"], jnp.mean(baseline_loss, axis=-1))
+
+
+def test_spatial_augmentation_default_is_preserved():
+    assert _pi0_config.Pi0Config().train_spatial_augmentation

@@ -90,3 +90,15 @@
 - Rollout is frozen to three arms, 50 initial states per task, environment seed
   7, replan 5, sampler 10, history 3, hierarchical paired bootstrap, exact
   McNemar tests, dual-comparator confidence bounds, and a 2-point suite guard.
+
+## 2026-07-19 - canonical split materialization
+
+- Rebuilt the ignored canonical index with action horizon 10, history 3,
+  max objects 32, and stride 1. It contains 272,136 windows, retains source
+  fingerprint `d9c4bfaa...df67`, and has file SHA256 `1aeed04a...b0698`.
+- Generated tracked manifest
+  `protocol/manifests/libero_plus_seed42.json`: 40 tasks, 1,496 train demos /
+  242,058 windows, 187 validation demos / 30,078 windows, and 512 evaluation
+  windows. Raw and eligible demos both equal 1,683; short-demo count is zero.
+- Manifest fingerprint is `fa91f0cf...a10f`; ordered evaluation fingerprint is
+  `d5acbfca...9c73`. Quotas are 13 windows for 32 tasks and 12 for 8 tasks.

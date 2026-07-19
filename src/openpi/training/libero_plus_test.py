@@ -4,7 +4,10 @@ import h5py
 import numpy as np
 
 from openpi.training.libero_plus import LiberoPlusDataset
+from openpi.training.libero_plus import LiberoPlusIndex
+from openpi.training.libero_plus import LiberoPlusIndexEntry
 from openpi.training.libero_plus import build_index
+from openpi.training.libero_plus import build_split_manifest
 
 
 def _write_fixture(root):
@@ -71,3 +74,76 @@ def test_index_join_and_early_history(tmp_path):
     assert sample["segmentation_history"].shape == (3, 2, 4, 4)
     assert sample["image_history"]["base_0_rgb"].shape == (3, 4, 4, 3)
     assert np.all((sample["object_boxes"] >= 0.0) & (sample["object_boxes"] <= 1.0))
+
+
+def _write_split_fixture(tmp_path):
+    shard_path = tmp_path / "shared.hdf5"
+    with h5py.File(shard_path, "w") as shard:
+        data = shard.create_group("data")
+        for demo, num_frames in [(f"demo_{index}", 30) for index in range(11)] + [("demo_11", 5)]:
+            data.create_group(demo).create_dataset("actions", data=np.zeros((num_frames, 7), dtype=np.float32))
+
+    entries = []
+    metainfo_path = tmp_path / "metainfo.json"
+    metainfo_path.write_text("{}")
+    for task_index in range(40):
+        suite = f"suite_{task_index // 10}"
+        task = f"task_{task_index:02d}"
+        for demo in (f"demo_{index}" for index in range(11)):
+            entries.extend(
+                LiberoPlusIndexEntry(
+                    suite=suite,
+                    task=task,
+                    demo=demo,
+                    frame=frame,
+                    hdf5_path=str(shard_path),
+                    metainfo_path=str(metainfo_path),
+                    num_frames=30,
+                )
+                for frame in range(21)
+            )
+    index = LiberoPlusIndex(
+        entries=tuple(entries),
+        root=str(tmp_path),
+        action_horizon=10,
+        history_frames=3,
+        max_objects=32,
+        stride=1,
+        source_fingerprint="fixture-source",
+    )
+    index_path = tmp_path / "index.json"
+    index.save(index_path)
+    return index_path
+
+
+def test_demo_split_is_deterministic_disjoint_and_stratified_to_512(tmp_path):
+    index_path = _write_split_fixture(tmp_path)
+    first_path = tmp_path / "split_first.json"
+    second_path = tmp_path / "split_second.json"
+    first = build_split_manifest(index_path, first_path)
+    second = build_split_manifest(index_path, second_path)
+
+    assert first_path.read_bytes() == second_path.read_bytes()
+    assert first.manifest_fingerprint == second.manifest_fingerprint
+    assert len(first.strata) == 40
+    assert first.evaluation_window_count == 512
+    assert sorted(stratum.evaluation_window_count for stratum in first.strata) == [12] * 8 + [13] * 32
+    assert all(set(stratum.train_demos).isdisjoint(stratum.validation_demos) for stratum in first.strata)
+    assert all(stratum.raw_demo_count == 12 for stratum in first.strata)
+    assert all(stratum.eligible_demo_count == 11 for stratum in first.strata)
+    assert all(stratum.short_demo_count == 1 for stratum in first.strata)
+
+    train = LiberoPlusDataset(index_path, max_objects=32, split_manifest=first, split="train")
+    validation = LiberoPlusDataset(index_path, max_objects=32, split_manifest=first, split="validation")
+    evaluation = LiberoPlusDataset(index_path, max_objects=32, split_manifest=first, split="evaluation")
+    assert len(train) == 40 * 9 * 21
+    assert len(validation) == 40 * 2 * 21
+    assert len(evaluation) == 512
+
+    selected_per_demo = {}
+    for sample_id in first.evaluation_sample_ids:
+        suite, task, demo, _ = sample_id.rsplit("/", 3)
+        selected_per_demo[suite, task, demo] = selected_per_demo.get((suite, task, demo), 0) + 1
+    for stratum in first.strata:
+        counts = [selected_per_demo.get((stratum.suite, stratum.task, demo), 0) for demo in stratum.validation_demos]
+        assert max(counts) - min(counts) <= 1

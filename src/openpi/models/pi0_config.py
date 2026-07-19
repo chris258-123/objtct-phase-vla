@@ -31,6 +31,7 @@ class Pi0Config(_model.BaseModelConfig):
     pi05: bool = False
     # This config option is not used directly by the model, but it is read by the ModelTransformFactory.
     discrete_state_input: bool = None  # type: ignore
+    train_spatial_augmentation: bool = True
 
     # Native temporal object-relation flow adapter. Disabled by default so the
     # released pi0/pi0.5 configurations retain their exact parameter tree.

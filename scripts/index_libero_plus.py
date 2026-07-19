@@ -32,6 +32,7 @@ def main() -> None:
                 "action_horizon": index.action_horizon,
                 "history_frames": index.history_frames,
                 "max_objects": index.max_objects,
+                "stride": index.stride,
                 "source_fingerprint": index.source_fingerprint,
             },
             sort_keys=True,
