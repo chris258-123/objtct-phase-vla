@@ -73,6 +73,11 @@ results are accepted. It does not make a performance claim.
   Stage 2 cannot begin from a checkpoint that fails promotion.
 - The matched vanilla arm is a native `torfa=False` tree loaded from official
   pi0.5 LIBERO weights, not a TORFA tree disabled by a command-line override.
+- Stage 1, Stage 2, and matched vanilla all disable training-time spatial
+  augmentation because boxes/masks do not share the image transform. Official
+  configs retain their existing augmentation default.
+- Framewise tracking assignments and all promotion metrics are evaluation-only;
+  training retains one shared-window assignment and the seven structural losses.
 
 ## Mandatory Gates
 

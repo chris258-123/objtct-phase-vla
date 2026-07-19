@@ -2,111 +2,166 @@
 
 Date: 2026-07-19
 
-This protocol is preregistered before the measurement implementation and before
-any Stage 1 continuation, Stage 2 training, or rollout comparison. Its gates may
-falsify the TORFA hypothesis and must not be relaxed after observing results.
+This protocol is preregistered before Stage 1 continuation, Stage 2 training,
+offline checkpoint measurement, or rollout comparison. Its gates may falsify
+the TORFA hypothesis and must not be relaxed after observing results.
 
-## Reproducibility Anchor
+## Canonical Data And Split
 
-- Global seed: `42` for model initialization, data order, offline flow noise,
-  rollout pairing, and bootstrap resampling.
-- Source index: `assets/libero_plus/index.json`, action horizon 10, source
-  fingerprint `d9c4bfaa8db82788f98c80108b957c32867654638a32bd126ea774bbffc1df67`.
-- Split unit: complete demo within each `(suite, task)` stratum. A demo can
-  never contribute windows to both training and held-out data.
-- Eligible demos are the demos represented in the source index. Raw demos
-  shorter than the action horizon remain recorded as filtered data facts; they
-  are not padded or moved across strata.
+- Global seed: `42` for initialization, data order, offline flow noise/time,
+  split construction, and statistical resampling.
+- Canonical index command:
+  `uv run scripts/index_libero_plus.py --root /root/autodl-tmp/slotvla_project/datasets/libero-plus --output assets/libero_plus/index.json --action-horizon 10 --history-frames 3 --max-objects 32 --stride 1`.
+- The manifest records index-file SHA256, source fingerprint, action horizon,
+  history length, object capacity, stride, seed, and its own canonical SHA256.
+  The old index header with `max_objects=8` is replaced, not overridden. The
+  canonical dataset and config both use 32 annotation objects.
+- The 40 task shards contain 1,683 raw demos. All 1,683 have at least 10
+  action frames; zero demos are action-horizon filtered. Per-task counts vary
+  from 16 to 50 because that is the source data, not because of filtering.
 
-For each of the 40 `(suite, task)` strata, sort eligible demos by ascending
-SHA256 hex digest of the UTF-8 byte sequence
-`"42\0{suite}\0{task}\0{demo}"`. Set
-`n_validation=max(1, ceil(0.10*n_eligible_demos))`; the first
-`n_validation` demos are held out and all remaining demos are training demos.
-The manifest records raw, eligible, filtered, train, and validation demo counts
-for every stratum, plus the source index fingerprint and seed.
+The split unit is a complete demo within each `(suite, task)` stratum. Sort
+eligible demos by ascending SHA256 hex digest of the UTF-8 bytes
+`"42\0{suite}\0{task}\0{demo}"`. Hold out
+`max(1, ceil(0.10*n_demos))` demos and train on the remainder. This yields
+1,496 train demos / 242,058 train windows and 187 validation demos / 30,078
+validation windows. Train and validation demo keys must have zero intersection.
 
-`train` contains every indexed window from training demos. `validation`
-contains every indexed window from held-out demos. `evaluation` is a fixed
-512-window canonical metric subset of `validation`; training never reads either
-held-out split. Each stratum receives 12 evaluation windows, with the remaining
-32 windows assigned one each to the 32 strata having the smallest SHA256 digest
-of `"42\0quota\0{suite}\0{task}"`. Within a stratum, select the required number
-of windows by ascending SHA256 digest of
-`"42\0evaluation\0{suite}/{task}/{demo}/{frame}"`. The three split memberships
-and selected sample IDs are materialized in a versioned JSON manifest.
+`evaluation` is a fixed 512-window canonical subset of validation. Each task
+gets 12 windows; the 32 tasks with smallest
+`SHA256("42\0quota\0{suite}\0{task}")` get one additional window. Within each
+task, order held-out demos by their split hash, order each demo's frames by
+`SHA256("42\0evaluation\0{sample_id}")`, then select round-robin across demos
+until the task quota is full. This prevents long demos from dominating. The
+manifest materializes train/validation demo keys, per-task raw/eligible/split
+counts, the 512 ordered sample IDs, and evaluation/manifest fingerprints. It
+does not duplicate all 272,136 frame IDs.
 
-## Stage 1 Promotion Gates
+## Offline Measurement Contract
 
-All offline metrics use the fixed 512-window `evaluation` subset. The gradient
-criteria use training logs. All values must be finite.
+Evaluation consumes the 512 IDs in manifest order as exactly 64 batches of 8.
+For canonical ordinal `i`, derive `key_i=fold_in(PRNGKey(42), i)`, split it into
+noise/time keys, draw standard-normal action noise, and draw
+`Beta(1.5,1)*0.999+0.001` time. Both are explicit model inputs. Every checkpoint
+therefore sees identical per-window flow targets. JSON output contains each
+window's pure flow MSE before any `0.05 * structural_loss` addition.
 
-At 100 steps:
+The seven structural loss scalars and weighted structural loss keep their
+training formulas. Their reported evaluation values are the simple means of 64
+batch scalars. Metrics use the following fixed global-micro aggregation over
+all 512 windows:
 
-- weighted structural loss is at most `8.22`;
-- at least five of the seven component losses (box L1, box GIoU,
-  objectness, mask BCE, mask Dice, tracking, relevance) improve relative to the
-  untrained Stage 1 checkpoint, and no component worsens by more than 10%;
-- mean GIoU is at least `0`, box L1 is at most `0.35`, valid-mask Dice is at
-  least `0.15`, objectness F1 is at least `0.40`, and Top-8 relevance recall is
-  at least `0.75`;
-- adjacent-frame temporal retrieval is at least the same-batch shuffled-ID
-  chance value plus `0.10`;
-- the median gradient norm over the last 20 training steps is lower than over
-  the first 20, and the last-20 gradient-norm 95th percentile is below `50`.
+- One exact window-shared Hungarian assignment, aggregated over all three
+  frames and two views, supplies the seven losses and all non-tracking metrics.
+- Box L1 is mean absolute `xywh` error over `matched_view_valid` elements. Mean
+  GIoU sums aligned GIoU over the same elements and divides by their count.
+- Mask Dice uses `(2*intersection+1)/(prediction_sum+target_sum+1)` and includes
+  only visible shared matches with `object_mask_valid`; sums and counts are
+  accumulated before division.
+- Objectness uses `sigmoid(logit)>=0.5`, target `matched_view_valid`, and one
+  global `2TP/(2TP+FP+FN)` over every frame/view/prediction.
+- Top-8 relevance recall denominator is the count of shared-matched predicted
+  slots whose target is visible and relevant in any frame/view of its window.
+  The numerator counts those slots selected by `active_indices`; numerator and
+  denominator are accumulated before division.
+- Tracking metrics use separate per-frame Hungarian assignments whose costs
+  aggregate that frame's visible views. Loss matching remains window-shared.
+  For both directions of every adjacent-frame pair, each valid matched slot
+  queries cosine-nearest valid matched slots only in the other frame of the
+  same window. Retrieval is nearest-neighbor GT-ID accuracy over queries whose
+  ID exists in the gallery. Chance is, per eligible query, the number of valid
+  gallery slots with the correct ID divided by gallery size, then globally
+  averaged. ID-switch rate is the fraction of GT IDs matched in both adjacent
+  frames whose independently matched prediction-slot index changes.
 
-At 1,000 steps:
+Framewise Hungarian, retrieval, F1, recall, and metric totals are evaluation
+only. Training computes only the existing shared assignment, seven losses, and
+RMS diagnostics.
 
-- weighted structural loss is at most `3.0`;
-- mean GIoU is greater than `0.50`, box L1 is below `0.10`, valid-mask Dice is
-  above `0.60`, objectness F1 is above `0.80`, Top-8 relevance recall is above
-  `0.95`, adjacent-frame temporal retrieval is above `0.80`, and ID-switch rate
-  is below `0.10`;
-- structured-token RMS lies in `[0.95, 1.05]` and Stage 1 residual RMS equals
-  exactly `0`.
+## Stage 1 Promotion
 
-Failure at 100 or 1,000 steps stops promotion. An extension beyond 1,000 steps
-is allowed only when every failed scalar is within 10% of its threshold and all
-failed metrics continue improving over the final 200 steps. These are promotion
-gates, not descriptive targets.
+The untrained anchor exactly reproduces `train.py`: split `key(42)` into
+`train_rng, init_rng`, split `init_rng` into the discarded key and `model_rng`,
+create the model from `model_rng`, apply the Stage 1 freeze dtypes, then strictly
+merge official `pi05_libero` partial parameters. Spatial image augmentation is
+disabled because annotation geometry is not transformed.
 
-## Matched Flow-Only Control
+The 100-step and 1,000-step checks are separate fresh seed-42 runs from this
+same anchor. The first 100 steps of the 1,000-step run must reproduce the
+100-step run. Runs never resume because OpenPI checkpoints do not preserve data
+sampler state. If extension is permitted, it is another fresh `N`-step run.
 
-The Stage 2 comparison consists of:
+At 100 steps, all values must be finite and:
 
-- TORFA initialized from the promoted Stage 1 checkpoint; and
-- a true `torfa=False` pi0.5 model initialized from the official local
-  `pi05_libero` checkpoint, trained only with flow loss.
+- structural loss is at most `8.22`;
+- at least five of seven component losses improve from the untrained anchor,
+  and none worsens by more than 10%;
+- mean GIoU is at least `0`, box L1 at most `0.35`, mask Dice at least `0.15`,
+  objectness F1 at least `0.40`, and Top-8 relevance recall at least `0.75`;
+- temporal retrieval is at least chance plus `0.10`;
+- last-20 training gradient median is below first-20 median and last-20 p95 is
+  below `50`.
 
-Both arms use seed 42, the same `train` demo membership, deterministic sample
-order, batch size 8, 30,000 steps, AdamW gradient clipping at 1.0, and the same
-500-step warmup / `1e-5` peak / `1e-6` decay schedule. The vanilla arm trains
-the exact intersection of Stage 2's shared action leaves: the action expert,
-action input/output projections, and time MLPs. TORFA trains those same shared
-leaves plus its native TORFA leaves. SigLIP and the language backbone remain
-frozen in both arms. The vanilla model is instantiated with `torfa=False`; a
-CLI tree mutation is forbidden because it changes checkpoint/filter semantics.
+At 1,000 steps, structural loss is at most `3.0`; mean GIoU is above `0.50`,
+box L1 below `0.10`, mask Dice above `0.60`, objectness F1 above `0.80`, Top-8
+recall above `0.95`, retrieval above `0.80`, and ID-switch below `0.10`.
+Structured-token RMS must lie in `[0.95,1.05]` and Stage 1 residual RMS must be
+exactly zero.
 
-## Offline Measurement
+Failure stops promotion. Extension is allowed only when every failed scalar is
+within 10% of threshold and all failed metrics improve over the final 200
+steps. Offline 100/1,000-step results are promotion tests, never a choice among
+checkpoints.
 
-`scripts/eval_torfa.py` consumes exactly the 512 evaluation records in manifest
-order. Per-window flow noise is derived by folding seed 42 with the canonical
-window ordinal, so checkpoint comparisons receive identical noise. The output
-JSON contains the checkpoint/config/commit/manifest identities, one flow loss
-per window, and aggregate structural metrics. Offline metrics select and
-diagnose checkpoints; they do not establish LIBERO policy superiority.
+## Matched Training Arms
+
+Stage 2 TORFA starts from the single promoted Stage 1 anchor. Matched flow-only
+is a native `torfa=False` tree initialized from official local `pi05_libero`
+parameters. Both use seed 42, identical train demos/order, batch size 8, 30,000
+action-optimization steps, AdamW clipping 1.0, 500-step warmup, `1e-5` peak,
+`1e-6` decay, and the exact shared action-expert/input/output/time-MLP leaves.
+SigLIP and the language backbone are frozen. Spatial augmentation is false in
+Stage 1, Stage 2, and matched flow-only, so image/label geometry and the two
+training arms are aligned. Official configurations retain their default true
+augmentation behavior.
+
+Stage 1 does not update action leaves, so both Stage 2 arms receive the same
+number of action-optimization steps. TORFA's extra structural compute and
+annotations remain method cost; conclusions must not call the comparison
+"architecture-only" or equal total compute.
+
+For each Stage 2 arm, 100-step and 1,000-step pilots and the final 30,000-step
+run are separate fresh runs from the arm's fixed initialization. Pilots never
+resume into or select the final run. Only the final step-30,000 checkpoint is
+eligible for rollout comparison; no intermediate checkpoint selection is
+allowed.
 
 ## Rollout Gate
 
-Every rollout is written to JSONL before aggregation with at least: model arm,
-checkpoint, git commit, split-manifest fingerprint, suite, task, rollout seed,
-trial index, success, and episode length. TORFA and flow-only use identical
-ordered `(suite, task, seed, trial)` pairs.
+Freeze three arms: released/official `pi05_libero` without further training,
+the matched flow-only final-30k checkpoint, and the TORFA final-30k checkpoint.
+Run all 40 tasks with 50 paired trials per task. Trial index `0..49` is the
+canonical initial-state ID. Use environment seed 7, replan interval 5, sampler
+steps 10, history length 3, and the existing suite-specific maximum episode
+steps. All arms use the identical ordered `(suite, task, initial_state_id)` set.
 
-The final aggregate is the macro mean across all 40 LIBERO tasks. The paired
-95% confidence interval for `TORFA - flow-only` is computed by 10,000 seed-42
-bootstrap resamples of matched task/seed/trial records. A superiority claim is
-permitted only if TORFA's aggregate success is strictly greater than `96.85%`
-and the paired interval's lower bound is strictly greater than zero. Passing
-only one condition, changing the rollout set, or reporting only offline flow or
-structure metrics leaves G4 unresolved.
+Write one JSONL record before aggregation with arm, checkpoint, git commit,
+manifest fingerprint, suite, task, initial-state ID, environment seed, replan
+interval, sampler steps, history length, success, and episode length.
+
+The primary aggregate is the equal-weight macro mean of 40 task success rates.
+For each comparator, run 10,000 seed-42 task-stratified paired bootstrap
+replicates: within each task resample its 50 matched initial-state pairs, compute
+the paired difference, then average the 40 task differences equally. Also run a
+two-sided exact McNemar test on paired successes for each comparator.
+
+Superiority requires every condition:
+
+- TORFA macro success is strictly above `96.85%`;
+- the paired 95% CI lower bound is above zero against both frozen official and
+  matched flow-only, and both exact McNemar p-values are below `0.05`;
+- in every suite, TORFA success is no more than 2 percentage points below
+  either comparator.
+
+Any failed condition, changed rollout set, intermediate-checkpoint choice, or
+offline-only result leaves G4 unresolved.

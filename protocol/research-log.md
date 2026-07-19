@@ -73,3 +73,20 @@
 - Rollouts must be persisted per episode as JSONL. G4 requires TORFA aggregate
   success above 96.85% and a positive lower bound of the paired 95% confidence
   interval against flow-only.
+
+## 2026-07-19 - evaluation protocol P0 closure
+
+- Corrected the data fact: all 1,683 source demos are index-eligible; per-task
+  source counts themselves vary from 16 to 50. Frozen split totals are 1,496
+  train demos / 242,058 windows and 187 validation demos / 30,078 windows.
+- Canonical index is rebuilt with max objects 32 and explicit stride 1. The
+  512 evaluation windows are selected with per-task held-out-demo round-robin.
+- Offline evaluation is 64 ordered batches of 8 with ordinal-derived explicit
+  noise/time. Losses average batch scalars; metrics aggregate global counts.
+- Tracking metrics use independent per-frame Hungarian assignments and
+  same-window adjacent-frame galleries; training keeps only shared matching.
+- Stage runs are fresh from fixed initializations. Pilots are promotion/smoke
+  evidence only; rollout uses final step 30,000 checkpoints.
+- Rollout is frozen to three arms, 50 initial states per task, environment seed
+  7, replan 5, sampler 10, history 3, hierarchical paired bootstrap, exact
+  McNemar tests, dual-comparator confidence bounds, and a 2-point suite guard.
