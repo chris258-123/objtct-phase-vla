@@ -162,6 +162,7 @@ def test_complete_training_audit_is_deterministic_and_groups_all_train_windows(t
     assert perception["max"] == 5
     assert perception["histogram"] == {"3": 1, "5": 1}
     assert perception["quantiles"] == {"p50": 3, "p90": 5, "p95": 5, "p99": 5}
+    assert perception["max_witness_count"] == 1
     assert perception["max_witness_sample_ids"] == [f"{_SUITE}/{_TASK}/{_TRAIN_DEMO}/1"]
     assert perception["overflow_witness_sample_ids"] == []
 
@@ -169,6 +170,19 @@ def test_complete_training_audit_is_deterministic_and_groups_all_train_windows(t
     assert action["histogram"] == {"2": 2}
     assert action["max"] == 2
     assert action["overflow"] == 0
+
+
+def test_witness_examples_are_bounded_but_counts_remain_exact():
+    distribution = audit._DistributionAccumulator(capacity=0)  # noqa: SLF001
+    for index in range(audit.WITNESS_LIMIT + 5):
+        distribution.add(1, f"sample-{index:02d}")
+
+    summary = distribution.summary()
+    assert summary["max_witness_count"] == audit.WITNESS_LIMIT + 5
+    assert len(summary["max_witness_sample_ids"]) == audit.WITNESS_LIMIT
+    assert summary["overflow"] == audit.WITNESS_LIMIT + 5
+    assert len(summary["overflow_witness_sample_ids"]) == audit.WITNESS_LIMIT
+    assert summary["max_witness_sample_ids"] == [f"sample-{index:02d}" for index in range(audit.WITNESS_LIMIT)]
 
 
 def test_exact_task_noun_membership_does_not_match_substrings(tmp_path):

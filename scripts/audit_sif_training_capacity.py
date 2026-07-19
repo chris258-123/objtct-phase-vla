@@ -18,15 +18,16 @@ from openpi.training.libero_plus import LiberoPlusIndex
 from openpi.training.libero_plus import LiberoPlusIndexEntry
 from openpi.training.libero_plus import LiberoPlusSplitManifest
 
-AUDIT_SCHEMA = "openpi.sif-training-capacity-audit-v1"
-SIDECAR_SCHEMA = "openpi.sif-training-capacity-audit-sha256-v1"
-AUDIT_VERSION = 1
+AUDIT_SCHEMA = "openpi.sif-training-capacity-audit-v2"
+SIDECAR_SCHEMA = "openpi.sif-training-capacity-audit-sha256-v2"
+AUDIT_VERSION = 2
 EXPECTED_TRAIN_WINDOWS = 242_058
 EXPECTED_VALIDATION_WINDOWS = 30_078
 HISTORY_FRAMES = 3
 VIEW_ANNOTATION_KEYS = ("exo_boxes", "ego_boxes")
 PERCEPTION_SLOT_CAPACITY = 16
 ACTION_SLOT_CAPACITY = 8
+WITNESS_LIMIT = 16
 CANONICAL_INDEX_SHA256 = "1aeed04a1926d8bc3b29e2a181f76594e224a80b4299cb34c75c936ffc2b0698"
 CANONICAL_INDEX_SOURCE_FINGERPRINT = "d9c4bfaa8db82788f98c80108b957c32867654638a32bd126ea774bbffc1df67"
 CANONICAL_MANIFEST_SHA256 = "d285b24683760f51b0887afb8870c2c7b6f3578b6387bdd704f6b8fda53d5f78"
@@ -129,7 +130,9 @@ class _DistributionAccumulator:
     total: int = 0
     histogram: Counter[int] = dataclasses.field(default_factory=Counter)
     maximum: int | None = None
+    max_witness_count: int = 0
     max_witness_sample_ids: list[str] = dataclasses.field(default_factory=list)
+    overflow_count: int = 0
     overflow_witness_sample_ids: list[str] = dataclasses.field(default_factory=list)
 
     def add(self, value: int, sample_id: str) -> None:
@@ -138,16 +141,21 @@ class _DistributionAccumulator:
         self.histogram[value] += 1
         if self.maximum is None or value > self.maximum:
             self.maximum = value
+            self.max_witness_count = 1
             self.max_witness_sample_ids = [sample_id]
         elif value == self.maximum:
-            self.max_witness_sample_ids.append(sample_id)
+            self.max_witness_count += 1
+            if len(self.max_witness_sample_ids) < WITNESS_LIMIT:
+                self.max_witness_sample_ids.append(sample_id)
         if value > self.capacity:
-            self.overflow_witness_sample_ids.append(sample_id)
+            self.overflow_count += 1
+            if len(self.overflow_witness_sample_ids) < WITNESS_LIMIT:
+                self.overflow_witness_sample_ids.append(sample_id)
 
     def summary(self) -> dict[str, Any]:
         if self.count == 0:
             raise ValueError("Training capacity groups must contain at least one window")
-        overflow = len(self.overflow_witness_sample_ids)
+        overflow = self.overflow_count
         return {
             "capacity": self.capacity,
             "count": self.count,
@@ -165,6 +173,7 @@ class _DistributionAccumulator:
             "overflow": overflow,
             "exact": self.histogram[self.capacity],
             "coverage": (self.count - overflow) / self.count,
+            "max_witness_count": self.max_witness_count,
             "max_witness_sample_ids": self.max_witness_sample_ids,
             "overflow_witness_sample_ids": self.overflow_witness_sample_ids,
         }
@@ -462,7 +471,7 @@ def audit_training_capacity(
             "action_capacity": ACTION_SLOT_CAPACITY,
             "task_relevance": "exact object-name membership in task_nouns",
             "identity_consistency": "an object ID and name must remain bijective within each six-frame-view window",
-            "witnesses": "all maximum-count and overflow sample IDs in canonical index order",
+            "witnesses": (f"exact witness counts plus the first {WITNESS_LIMIT} sample IDs in canonical index order"),
         },
         "hard_gates": {
             "finite": True,
