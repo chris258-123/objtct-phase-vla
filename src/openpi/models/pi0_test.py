@@ -165,7 +165,8 @@ def test_fresh_stage1_early_return_has_exact_zero_residual_diagnostics(variant):
     assert diagnostics["torfa_residual_max_abs"] == 0.0
 
 
-def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable():
+@pytest.mark.parametrize("residual_mode", ["legacy_zero_proj", "tanh_gate_v2"])
+def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable(residual_mode):
     baseline_config = _pi0_config.Pi0Config(
         pi05=True,
         action_horizon=10,
@@ -179,6 +180,7 @@ def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable():
         action_expert_variant="dummy",
         torfa=True,
         torfa_structural_weight=0.0,
+        torfa_residual_mode=residual_mode,
     )
     baseline = baseline_config.create(jax.random.key(0))
     _, baseline_state = nnx.split(baseline)
@@ -201,6 +203,11 @@ def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable():
     assert jnp.array_equal(baseline_loss, repeated_loss)
     assert jnp.array_equal(baseline_loss, torfa_loss)
     assert jnp.allclose(diagnostics["torfa_flow_loss_per_window"], jnp.mean(baseline_loss, axis=-1))
+    if residual_mode == "tanh_gate_v2":
+        assert diagnostics["torfa_raw_residual_rms"] > 0.0
+        assert diagnostics["torfa_effective_residual_rms"] == 0.0
+        assert diagnostics["torfa_effective_base_rms_ratio"] == 0.0
+        assert diagnostics["torfa_residual_gate"] == 0.0
 
 
 def test_spatial_augmentation_default_is_preserved():

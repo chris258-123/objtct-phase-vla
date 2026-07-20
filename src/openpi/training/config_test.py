@@ -59,6 +59,27 @@ def test_matched_flow_config_has_native_tree_and_stage2_shared_leaves():
     assert any("torfa" in "/".join(map(str, path)) for path in torfa_paths)
 
 
+def test_torfa_v2_freezes_residual_path_in_stage1_and_opens_it_in_stage2():
+    stage1 = _config.get_config("torfa_v2_pi05_libero_stage1")
+    stage2 = _config.get_config("torfa_v2_pi05_libero_stage2")
+
+    assert stage1.model.torfa_residual_mode == stage2.model.torfa_residual_mode == "tanh_gate_v2"
+    assert stage1.num_train_steps == stage2.num_train_steps == 30_000
+
+    model_config = dataclasses.replace(
+        stage1.model,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+    )
+    stage1_paths = {"/".join(map(str, path)) for path in _trainable_paths(model_config, stage1)}
+    stage2_paths = {"/".join(map(str, path)) for path in _trainable_paths(model_config, stage2)}
+
+    assert "torfa/residual_gate" not in stage1_paths
+    assert not any(path.startswith("torfa/residual_proj/") for path in stage1_paths)
+    assert "torfa/residual_gate" in stage2_paths
+    assert any(path.startswith("torfa/residual_proj/") for path in stage2_paths)
+
+
 def test_libero_plus_auxiliary_fields_survive_the_complete_transform_pipeline(tmp_path, monkeypatch):
     index_path = tmp_path / "index.json"
     manifest_path = tmp_path / "split.json"

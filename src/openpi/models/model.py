@@ -260,6 +260,12 @@ def preprocess_observation(
     )
 
 
+def _missing_torfa_param_paths(reference: at.Params, params: at.Params) -> set[str]:
+    flat_reference = traverse_util.flatten_dict(reference, sep="/")
+    flat_params = traverse_util.flatten_dict(params, sep="/")
+    return {key for key in flat_reference.keys() - flat_params.keys() if key.startswith("torfa/")}
+
+
 def _merge_missing_torfa_params(reference: at.Params, params: at.Params) -> at.Params:
     """Restore only newly added TORFA leaves from the target initialization.
 
@@ -269,9 +275,8 @@ def _merge_missing_torfa_params(reference: at.Params, params: at.Params) -> at.P
     """
     flat_reference = traverse_util.flatten_dict(reference, sep="/")
     flat_params = traverse_util.flatten_dict(params, sep="/")
-    missing_torfa = {key for key in flat_reference.keys() - flat_params.keys() if key.startswith("torfa/")}
-    if missing_torfa:
-        flat_params.update({key: flat_reference[key] for key in missing_torfa})
+    for key in _missing_torfa_param_paths(reference, params):
+        flat_params[key] = flat_reference[key]
     return traverse_util.unflatten_dict(flat_params, sep="/")
 
 
@@ -310,6 +315,16 @@ class BaseModelConfig(abc.ABC):
         reference_params = state.to_pure_dict()
         if remove_extra_params:
             params = ocp.transform_utils.intersect_trees(reference_params, params)
+        flat_params = traverse_util.flatten_dict(params, sep="/")
+        missing_torfa = _missing_torfa_param_paths(reference_params, params)
+        if (
+            getattr(self, "torfa_residual_mode", None) == "tanh_gate_v2"
+            and "torfa/residual_gate" in missing_torfa
+            and any(key.startswith("torfa/") for key in flat_params)
+        ):
+            raise ValueError(
+                "tanh_gate_v2 cannot load a legacy TORFA checkpoint; train a fresh v2 Stage 1 or use legacy_zero_proj"
+            )
         if _has_missing_torfa_params(reference_params, params):
             # ``eval_shape`` supplies the tree contract but not values. Only
             # materialize a concrete model when a newly added TORFA leaf is

@@ -42,6 +42,7 @@ class Pi0Config(_model.BaseModelConfig):
     torfa_num_relations: int = 8
     torfa_history_frames: int = 3
     torfa_slot_iterations: int = 3
+    torfa_residual_mode: Literal["legacy_zero_proj", "tanh_gate_v2"] = "legacy_zero_proj"
     torfa_flow_weight: float = 1.0
     torfa_structural_weight: float = 0.05
     torfa_box_l1_weight: float = 5.0
@@ -69,6 +70,10 @@ class Pi0Config(_model.BaseModelConfig):
             ]
         if self.torfa_variant not in ("legacy_v1", "sif_v1"):
             raise ValueError(f"Unsupported TORFA variant: {self.torfa_variant!r}")
+        if self.torfa_residual_mode not in ("legacy_zero_proj", "tanh_gate_v2"):
+            raise ValueError(f"Unsupported TORFA residual mode: {self.torfa_residual_mode!r}")
+        if self.torfa_variant != "legacy_v1" and self.torfa_residual_mode != "legacy_zero_proj":
+            raise ValueError("tanh_gate_v2 currently supports only the legacy_v1 TORFA adapter")
 
     @property
     @override

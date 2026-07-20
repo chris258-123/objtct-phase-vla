@@ -15,7 +15,12 @@ from openpi.models.hungarian import match_padded
 @dataclasses.dataclass
 class TorfaOutput:
     structured: jax.Array
+    raw_residual: jax.Array
     residual: jax.Array
+    residual_gate: jax.Array
+    raw_residual_rms: jax.Array
+    effective_residual_rms: jax.Array
+    base_token_rms: jax.Array
     slots: jax.Array
     perception_slots: jax.Array
     temporal_slots: jax.Array
@@ -32,6 +37,14 @@ def rms_normalize(values: jax.Array, *, eps: float = 1e-6) -> jax.Array:
     values = values.astype(jnp.float32)
     scale = jnp.sqrt(jnp.mean(jnp.square(values), axis=-1, keepdims=True) + eps)
     return values / scale
+
+
+def _masked_rms(values: jax.Array, mask: jax.Array) -> jax.Array:
+    values = values.astype(jnp.float32)
+    weights = mask.astype(jnp.float32)[..., None]
+    squared_sum = jnp.sum(jnp.square(values) * weights)
+    count = jnp.sum(weights) * values.shape[-1]
+    return jnp.sqrt(squared_sum / jnp.maximum(count, 1.0))
 
 
 def _masked_mean(values: jax.Array, mask: jax.Array | None) -> jax.Array:
@@ -281,18 +294,22 @@ class TorfaPrefix(nnx.Module):
         num_relations: int = 8,
         num_views: int = 2,
         slot_iterations: int = 3,
+        residual_mode: str = "legacy_zero_proj",
         rngs: nnx.Rngs,
     ):
         if num_perception_slots < num_action_slots:
             raise ValueError("Perception slots must cover all action slots")
         if num_action_slots < 2 or num_relations < 1 or num_views < 1 or slot_iterations < 2:
             raise ValueError("TORFA requires at least two action slots, one relation/view, and two refinements")
+        if residual_mode not in ("legacy_zero_proj", "tanh_gate_v2"):
+            raise ValueError(f"Unsupported TORFA residual mode: {residual_mode!r}")
         self.embedding_dim = embedding_dim
         self.num_perception_slots = num_perception_slots
         self.num_action_slots = num_action_slots
         self.num_relations = num_relations
         self.num_views = num_views
         self.slot_iterations = slot_iterations
+        self.residual_mode = residual_mode
         self.slot_queries = nnx.Param(self._make_queries(num_perception_slots, embedding_dim, phase=0.0))
         self.relation_queries = nnx.Param(self._make_queries(num_relations, embedding_dim, phase=0.5))
         self.task_query = nnx.Linear(embedding_dim, embedding_dim, rngs=rngs)
@@ -311,7 +328,12 @@ class TorfaPrefix(nnx.Module):
         self.box_head = nnx.Linear(embedding_dim, num_views * 4, rngs=rngs)
         self.objectness_head = nnx.Linear(embedding_dim, num_views, rngs=rngs)
         self.relevance_head = nnx.Linear(embedding_dim, num_views, rngs=rngs)
-        self.residual_proj.kernel.value = jnp.zeros_like(self.residual_proj.kernel.value)
+        if residual_mode == "legacy_zero_proj":
+            self.residual_proj.kernel.value = jnp.zeros_like(self.residual_proj.kernel.value)
+        else:
+            # The zero gate preserves pi0.5 exactly; the small nonzero projection keeps its gradient path live.
+            self.residual_proj.kernel.value = 0.01 * self.residual_proj.kernel.value
+            self.residual_gate = nnx.Param(jnp.asarray(0.0, dtype=jnp.float32))
         self.residual_proj.bias.value = jnp.zeros_like(self.residual_proj.bias.value)
         self._pair_indices = tuple(
             (left, right) for left in range(num_action_slots) for right in range(num_action_slots) if left != right
@@ -350,6 +372,11 @@ class TorfaPrefix(nnx.Module):
             (values.shape[0], values.shape[1], indices.shape[1], values.shape[-1]),
         )
         return jnp.take_along_axis(values, gather_indices, axis=2)
+
+    def gate_value(self) -> jax.Array:
+        if self.residual_mode == "legacy_zero_proj":
+            return jnp.asarray(1.0, dtype=jnp.float32)
+        return jnp.tanh(self.residual_gate.value)
 
     def __call__(
         self,
@@ -439,11 +466,18 @@ class TorfaPrefix(nnx.Module):
         fusion_keys = rms_normalize(self.fusion_key(structured))
         fusion_values = rms_normalize(self.fusion_value(structured))
         fusion_context, _ = self._cross_attention(fusion_queries, fusion_keys, fusion_values)
-        residual = self.residual_proj(rms_normalize(fusion_context))
-        residual = (residual * dense_mask[..., None]).astype(dense_tokens.dtype)
+        raw_residual = self.residual_proj(rms_normalize(fusion_context))
+        raw_residual = (raw_residual * dense_mask[..., None]).astype(dense_tokens.dtype)
+        residual_gate = self.gate_value()
+        residual = (residual_gate * raw_residual).astype(dense_tokens.dtype)
         return TorfaOutput(
             structured=structured.astype(visual_tokens.dtype),
+            raw_residual=raw_residual,
             residual=residual,
+            residual_gate=residual_gate,
+            raw_residual_rms=_masked_rms(raw_residual, dense_mask),
+            effective_residual_rms=_masked_rms(residual, dense_mask),
+            base_token_rms=_masked_rms(dense_tokens, dense_mask),
             slots=active_slots,
             perception_slots=perception_slots,
             temporal_slots=active_temporal_slots,
