@@ -104,6 +104,7 @@ class Observation(Generic[ArrayT]):
     segmentations: dict[str, ArrayT] | None = None
     segmentation_history: ArrayT | None = None
     image_history: dict[str, ArrayT] | None = None
+    structural_domain_valid: ArrayT | None = None
 
     # Tokenized prompt.
     tokenized_prompt: at.Int[ArrayT, "*b l"] | None = None
@@ -145,6 +146,7 @@ class Observation(Generic[ArrayT]):
             segmentations=data.get("segmentations"),
             segmentation_history=data.get("segmentation_history"),
             image_history=data.get("image_history"),
+            structural_domain_valid=data.get("structural_domain_valid"),
             tokenized_prompt=data.get("tokenized_prompt"),
             tokenized_prompt_mask=data.get("tokenized_prompt_mask"),
             token_ar_mask=data.get("token_ar_mask"),
@@ -250,6 +252,7 @@ def preprocess_observation(
         segmentations=observation.segmentations,
         segmentation_history=out_segmentation_history,
         image_history=out_history,
+        structural_domain_valid=observation.structural_domain_valid,
         tokenized_prompt=observation.tokenized_prompt,
         tokenized_prompt_mask=observation.tokenized_prompt_mask,
         token_ar_mask=observation.token_ar_mask,

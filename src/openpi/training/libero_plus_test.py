@@ -10,9 +10,9 @@ from openpi.training.libero_plus import build_index
 from openpi.training.libero_plus import build_split_manifest
 
 
-def _write_fixture(root):
+def _write_fixture(root, *, segmentation_dtype=np.uint8, fractional=False):
     suite = root / "libero_goal_oc"
-    suite.mkdir()
+    suite.mkdir(parents=True)
     task = "pick_the_red_cube"
     meta = {
         task: {
@@ -43,8 +43,10 @@ def _write_fixture(root):
         shape = (4, 4, 4, 3)
         for name in ("agentview_rgb", "eye_in_hand_rgb"):
             obs.create_dataset(name, data=np.arange(np.prod(shape), dtype=np.uint8).reshape(shape))
-        segmentation = np.zeros((4, 4, 4), dtype=np.uint8)
+        segmentation = np.zeros((4, 4, 4), dtype=segmentation_dtype)
         segmentation[:, :2, :2] = 10
+        if fractional:
+            segmentation[:, 3, 3] = 0.5
         for name in ("agentview_seg", "eye_in_hand_seg"):
             obs.create_dataset(name, data=segmentation)
         obs.create_dataset("ee_states", data=np.ones((4, 6), dtype=np.float64))
@@ -73,7 +75,20 @@ def test_index_join_and_early_history(tmp_path):
     assert not np.any(sample["object_mask_valid"][:, :, 1])
     assert sample["segmentation_history"].shape == (3, 2, 4, 4)
     assert sample["image_history"]["base_0_rgb"].shape == (3, 4, 4, 3)
+    np.testing.assert_array_equal(sample["structural_domain_valid"], [[False, False], [False, False], [True, True]])
     assert np.all((sample["object_boxes"] >= 0.0) & (sample["object_boxes"] <= 1.0))
+
+
+def test_structural_domain_accepts_integral_float_values_and_rejects_fractional_values(tmp_path):
+    integral_root = _write_fixture(tmp_path / "integral", segmentation_dtype=np.float32)
+    integral_index = build_index(integral_root, tmp_path / "integral_index.json", action_horizon=2, history_frames=3)
+    assert np.all(LiberoPlusDataset(integral_index)[0]["structural_domain_valid"][-1])
+
+    fractional_root = _write_fixture(tmp_path / "fractional", segmentation_dtype=np.float32, fractional=True)
+    fractional_index = build_index(
+        fractional_root, tmp_path / "fractional_index.json", action_horizon=2, history_frames=3
+    )
+    assert not np.any(LiberoPlusDataset(fractional_index)[0]["structural_domain_valid"][-1])
 
 
 def _write_split_fixture(tmp_path):

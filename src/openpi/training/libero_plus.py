@@ -470,8 +470,9 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         demo = shard[f"data/{entry.demo}"]
         task_info = metainfo[entry.task][entry.demo]
         frame = entry.frame
+        unclipped_history_indices = np.arange(frame - self.index.history_frames + 1, frame + 1)
         history_indices = np.clip(
-            np.arange(frame - self.index.history_frames + 1, frame + 1),
+            unclipped_history_indices,
             0,
             entry.num_frames - 1,
         ).astype(np.int64)
@@ -498,6 +499,20 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
             ],
             axis=0,
         )
+        structural_domain_valid = np.broadcast_to(
+            (unclipped_history_indices >= 0)[:, None],
+            (self.index.history_frames, 2),
+        ).copy()
+        history_images = (base_history, wrist_history)
+        for history_offset in range(self.index.history_frames):
+            for view_index in range(2):
+                segmentation = segmentation_history[history_offset, view_index]
+                structural_domain_valid[history_offset, view_index] &= (
+                    np.all(np.isfinite(segmentation))
+                    and np.all(segmentation == np.rint(segmentation))
+                    and np.all(segmentation >= 0)
+                    and segmentation.shape == history_images[view_index][history_offset].shape[:2]
+                )
         segmentations = {
             "base_0_rgb": segmentation_history[-1, 0],
             "left_wrist_0_rgb": segmentation_history[-1, 1],
@@ -545,6 +560,7 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
             "object_mask_valid": object_mask_valid,
             "segmentations": segmentations,
             "segmentation_history": segmentation_history,
+            "structural_domain_valid": structural_domain_valid,
             "image_history": {
                 "base_0_rgb": base_history,
                 "left_wrist_0_rgb": wrist_history,

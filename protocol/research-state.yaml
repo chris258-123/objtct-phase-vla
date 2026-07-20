@@ -1,5 +1,5 @@
 project: torfa-pi05-libero
-status: sif_v1_preregistered
+status: sif_v1_production_implemented_reviewed
 branch: research/slotvla-pi05
 objective: >-
   Implement a native JAX/NNX temporal object-relation flow adapter for pi0.5
@@ -44,7 +44,7 @@ implementation:
   residual_init: zero
   status: g2_complete
 sif_v1:
-  status: preregistered_before_implementation
+  status: production_implemented_reviewed
   protocol: protocol/sif_v1_preregistration.md
   protocol_parent: 5ae13d521b002407abee8ca2186c32d3e11fcb98
   stage: paired_stage100
@@ -73,11 +73,28 @@ sif_v1:
       sidecar_sha256: 0b06d60c13a5575ed8276204abe6556ebedea76fd63f9895e0daf290c1811693
       script_sha256: 61409fafb457c42627ff9b85ca17c0796c7a3e9012e2292778ad795b2015b2ba
   decisions:
-    implementation: pending
+    implementation: go
     paired_stage100: pending
     stage1000: blocked_until_new_preregistration
     stage2: blocked_until_new_preregistration
     rollout: blocked_until_new_preregistration
+  implementation_verification:
+    reviewer_round: 2
+    reviewer_findings: {P0: 0, P1: 0, P2: 0}
+    focused_tests_passed: 49
+    ruff: pass
+    diff_check: pass
+    fresh_gpu_init_smoke:
+      status: pass
+      legacy_peak_bytes: 7313567232
+      sif_peak_bytes: 7320478976
+      peak_increment_bytes: 6911744
+      common_params:
+        leaves: 30
+        sha256: 4a069a1fd9106299d25441551d15d67ee14c34a6c7b9998615921e825d895901
+      non_torfa_params:
+        leaves: 51
+        sha256: 4f5912e3b015bb81291b8bd758897f37d991cb0b2f1ff0bf0e5c3eeeb9bab53f
 environment:
   dirty_user_files:
     - uv.lock
@@ -189,4 +206,4 @@ open_risks:
   - One gradient spike remained in the RMS pilot; longer-run stability is unresolved.
   - Matched pi05 baseline and rollout evidence do not exist; no superiority claim is available.
   - Stage 1 failed its frozen 100-step promotion gate; 1k, extension, Stage 2, and rollout were not run.
-  - SIF v1 is preregistered but has no implementation, anchor, training, paired gate, or rollout evidence.
+  - SIF v1 production code is implemented and reviewed, but has no anchor, training, paired gate, or rollout evidence.

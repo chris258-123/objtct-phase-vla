@@ -1,4 +1,5 @@
 from collections.abc import Iterator, Sequence
+import dataclasses
 import logging
 import multiprocessing
 import os
@@ -49,6 +50,11 @@ class DataLoader(Protocol[T_co]):
 
     def __iter__(self) -> Iterator[T_co]:
         raise NotImplementedError("Subclasses of DataLoader should implement __iter__.")
+
+
+@dataclasses.dataclass(frozen=True)
+class HostBatchMetadata:
+    sample_ids: tuple[str, ...]
 
 
 class TransformedDataset(Dataset[T_co]):
@@ -467,22 +473,35 @@ class TorchDataLoader:
                 if self._num_batches is not None and num_items >= self._num_batches:
                     return
                 try:
-                    batch = next(data_iter)
+                    metadata, batch = next(data_iter)
                 except StopIteration:
                     break  # We've exhausted the dataset. Create a new iterator and start over.
                 num_items += 1
                 # For JAX, convert to sharded arrays; for PyTorch, return torch tensors
                 if self._sharding is not None:
-                    yield jax.tree.map(lambda x: jax.make_array_from_process_local_data(self._sharding, x), batch)
+                    numeric_batch = jax.tree.map(
+                        lambda x: jax.make_array_from_process_local_data(self._sharding, x), batch
+                    )
                 else:
-                    yield jax.tree.map(torch.as_tensor, batch)
+                    numeric_batch = jax.tree.map(torch.as_tensor, batch)
+                yield metadata, numeric_batch
 
 
 def _collate_fn(items):
     """Collate the batch elements into batched numpy arrays."""
+    has_sample_ids = ["sample_id" in item for item in items]
+    if any(has_sample_ids) and not all(has_sample_ids):
+        raise ValueError("A batch must contain sample_id for every item or for no items")
+    sample_ids = tuple(str(item["sample_id"]) for item in items) if all(has_sample_ids) else ()
+    numeric_items = []
+    for item in items:
+        numeric_item = dict(item)
+        numeric_item.pop("sample_id", None)
+        numeric_items.append(numeric_item)
     # Make sure to convert to numpy arrays before stacking since some of the incoming elements
     # may be JAX arrays.
-    return jax.tree.map(lambda *xs: np.stack([np.asarray(x) for x in xs], axis=0), *items)
+    batch = jax.tree.map(lambda *xs: np.stack([np.asarray(x) for x in xs], axis=0), *numeric_items)
+    return HostBatchMetadata(sample_ids), batch
 
 
 def _worker_init_fn(worker_id: int) -> None:
@@ -534,7 +553,8 @@ class RLDSDataLoader:
                 except StopIteration:
                     break  # We've exhausted the dataset. Create a new iterator and start over.
                 num_items += 1
-                yield jax.tree.map(lambda x: jax.make_array_from_process_local_data(self._sharding, x), batch)
+                numeric_batch = jax.tree.map(lambda x: jax.make_array_from_process_local_data(self._sharding, x), batch)
+                yield HostBatchMetadata(()), numeric_batch
 
 
 class DataLoaderImpl(DataLoader):
@@ -546,5 +566,9 @@ class DataLoaderImpl(DataLoader):
         return self._data_config
 
     def __iter__(self):
-        for batch in self._data_loader:
-            yield _model.Observation.from_dict(batch), batch["actions"]
+        for observation, actions, _ in self.iter_with_metadata():
+            yield observation, actions
+
+    def iter_with_metadata(self):
+        for metadata, batch in self._data_loader:
+            yield _model.Observation.from_dict(batch), batch["actions"], metadata

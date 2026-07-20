@@ -81,6 +81,8 @@ class LiberoInputs(transforms.DataTransformFn):
             "segmentations",
             "segmentation_history",
             "image_history",
+            "structural_domain_valid",
+            "sample_id",
         ):
             if key in data:
                 inputs[key] = data[key]

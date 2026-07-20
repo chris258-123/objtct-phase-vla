@@ -6,6 +6,7 @@ from typing import Protocol, runtime_checkable
 import flax.traverse_util
 import numpy as np
 
+from openpi.models import sif_manifest
 import openpi.models.model as _model
 import openpi.shared.array_typing as at
 import openpi.shared.download as download
@@ -59,6 +60,18 @@ class CheckpointWeightLoader(WeightLoader):
 
 
 @dataclasses.dataclass(frozen=True)
+class SifV1CheckpointWeightLoader(WeightLoader):
+    """Strict official-checkpoint loader for a preregistered SIF v1 arm."""
+
+    params_path: str
+    variant: sif_manifest.SifV1Variant
+
+    def load(self, params: at.Params) -> at.Params:
+        loaded_params = _model.restore_params(download.maybe_download(self.params_path), restore_type=np.ndarray)
+        return merge_sif_v1_checkpoint_params(loaded_params, params, self.variant)
+
+
+@dataclasses.dataclass(frozen=True)
 class PaliGemmaWeightLoader(WeightLoader):
     """Loads weights from the official PaliGemma checkpoint.
 
@@ -105,4 +118,37 @@ def _merge_params(loaded_params: at.Params, params: at.Params, *, missing_regex:
         if k not in result:
             result[k] = flat_ref[k]
 
+    return flax.traverse_util.unflatten_dict(result, sep="/")
+
+
+def merge_sif_v1_checkpoint_params(
+    loaded_params: at.Params,
+    reference_params: at.Params,
+    variant: sif_manifest.SifV1Variant,
+) -> at.Params:
+    """Require exact official coverage while preserving only declared adapter initialization."""
+    adapter = sif_manifest.partition_adapter_params(reference_params, variant)
+    declared_adapter_paths = {**adapter.common, **adapter.specific}
+    flat_reference = flax.traverse_util.flatten_dict(reference_params, sep="/")
+    flat_loaded = flax.traverse_util.flatten_dict(loaded_params, sep="/")
+
+    extra = [path for path in sorted(flat_loaded) if path not in flat_reference or path in declared_adapter_paths]
+    if extra:
+        raise ValueError(f"SIF v1 official checkpoint has extra or adapter parameter leaves: {extra}")
+    missing = [
+        path for path in sorted(flat_reference) if path not in declared_adapter_paths and path not in flat_loaded
+    ]
+    if missing:
+        raise ValueError(f"SIF v1 official checkpoint is missing non-adapter parameter leaves: {missing}")
+
+    result: dict[str, object] = {}
+    for path in sorted(flat_reference):
+        reference = flat_reference[path]
+        if path in declared_adapter_paths:
+            result[path] = reference
+            continue
+        loaded = flat_loaded[path]
+        if loaded.shape != reference.shape:
+            raise ValueError(f"SIF v1 checkpoint shape mismatch at {path}: {loaded.shape} != {reference.shape}")
+        result[path] = loaded.astype(reference.dtype) if loaded.dtype != reference.dtype else loaded
     return flax.traverse_util.unflatten_dict(result, sep="/")

@@ -183,3 +183,18 @@
 - `ea23716` remains failure motivation and threshold provenance only. It is
   not the fresh control. SIF v1 now awaits implementation; no new training was
   run and no performance claim is available.
+
+## 2026-07-20 - SIF v1 production implementation GO
+
+- Implemented the native categorical SIF adapter and its seven-loss structural
+  objective, static common/specific manifests, strict official-checkpoint
+  loader, explicit canonical common merge, native pi0.5 variants, LIBERO+
+  structural-domain validity, and immutable host batch metadata.
+- The round-2 reviewer reported GO with P0=0, P1=0, and P2=0. The final focused
+  suite passed 49 tests; Ruff, formatter, and `git diff --check` passed.
+- Fresh isolated GPU init smoke recorded legacy peak 7,313,567,232 bytes and
+  SIF peak 7,320,478,976 bytes (increment 6,911,744). Common scope identity was
+  30 leaves at `4a069a1f...d895901`; non-TORFA identity was 51 leaves at
+  `4f5912e3...eb9bab53f`.
+- Paired Stage-100 remains pending. No SIF training, paired evaluation, rollout,
+  action improvement, or superiority claim has been produced.

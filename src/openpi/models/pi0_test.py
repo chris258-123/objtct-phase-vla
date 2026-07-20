@@ -1,6 +1,7 @@
 import flax.nnx as nnx
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 import openpi.models.pi0_config as _pi0_config
@@ -11,6 +12,28 @@ def _get_frozen_state(config: _pi0_config.Pi0Config) -> nnx.State:
 
     freeze_filter = config.get_freeze_filter()
     return nnx.state(abstract_model, nnx.All(nnx.Param, freeze_filter)).flat_state()
+
+
+def _structural_observation(config: _pi0_config.Pi0Config):
+    observation = config.fake_obs(1)
+    boxes = jnp.zeros((1, 3, 2, 4, 4), dtype=jnp.float32)
+    boxes = boxes.at[..., 0, :].set(jnp.asarray([0.0, 0.0, 0.5, 0.5]))
+    boxes = boxes.at[..., 1, :].set(jnp.asarray([0.5, 0.5, 0.5, 0.5]))
+    visible = jnp.zeros((1, 3, 2, 4), dtype=jnp.bool_).at[..., :2].set(True)
+    object_ids = jnp.zeros((1, 3, 2, 4), dtype=jnp.int32)
+    object_ids = object_ids.at[..., 0].set(10).at[..., 1].set(20)
+    segmentation = jnp.zeros((1, 3, 2, 32, 32), dtype=jnp.int32)
+    segmentation = segmentation.at[..., :16, :16].set(10)
+    segmentation = segmentation.at[..., 16:, 16:].set(20)
+    return observation.replace(
+        object_boxes=boxes,
+        object_masks=visible,
+        object_ids=object_ids,
+        object_relevance=jnp.zeros_like(visible).at[..., 0].set(True),
+        object_mask_valid=visible,
+        segmentation_history=segmentation,
+        structural_domain_valid=jnp.ones((1, 3, 2), dtype=jnp.bool_),
+    )
 
 
 def test_pi0_full_finetune():
@@ -87,6 +110,59 @@ def test_torfa_structural_training_requires_labels():
     model = config.create(jax.random.key(0))
     with pytest.raises(ValueError, match="requires structural labels"):
         model.compute_loss_with_diagnostics(jax.random.key(1), config.fake_obs(1), config.fake_act(1))
+
+
+def test_pi0_sif_prefix_is_label_independent_and_has_exact_zero_residual():
+    config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        torfa=True,
+        torfa_variant="sif_v1",
+    )
+    model = config.create(jax.random.key(0))
+    observation = config.fake_obs(1)
+    labeled_observation = observation.replace(
+        object_boxes=jnp.full((1, 3, 2, 16, 4), 17.0),
+        object_masks=jnp.ones((1, 3, 2, 16), dtype=jnp.bool_),
+        object_ids=jnp.full((1, 3, 2, 16), 99, dtype=jnp.int32),
+        object_relevance=jnp.ones((1, 3, 2, 16), dtype=jnp.bool_),
+        object_mask_valid=jnp.ones((1, 3, 2, 16), dtype=jnp.bool_),
+        segmentation_history=jnp.full((1, 3, 2, 8, 8), 99, dtype=jnp.int32),
+        structural_domain_valid=jnp.ones((1, 3, 2), dtype=jnp.bool_),
+    )
+    expected = model._embed_prefix_with_aux(observation)  # noqa: SLF001
+    actual = model._embed_prefix_with_aux(labeled_observation)  # noqa: SLF001
+    assert expected[3] is not None
+    assert jnp.all(expected[3].residual == 0.0)
+    for expected_leaf, actual_leaf in zip(jax.tree.leaves(expected), jax.tree.leaves(actual), strict=True):
+        np.testing.assert_array_equal(expected_leaf, actual_leaf)
+
+
+@pytest.mark.parametrize("variant", ["legacy_v1", "sif_v1"])
+def test_fresh_stage1_early_return_has_exact_zero_residual_diagnostics(variant):
+    config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        torfa=True,
+        torfa_variant=variant,
+        torfa_flow_weight=0.0,
+        torfa_structural_weight=1.0,
+    )
+    model = config.create(jax.random.key(42))
+    loss, diagnostics = model.compute_loss_with_diagnostics(
+        jax.random.key(1),
+        _structural_observation(config),
+        config.fake_act(1),
+        train=True,
+    )
+    assert jnp.all(jnp.isfinite(loss))
+    assert diagnostics["torfa_flow_loss"] == 0.0
+    assert diagnostics["torfa_residual_rms"] == 0.0
+    assert diagnostics["torfa_residual_max_abs"] == 0.0
 
 
 def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable():

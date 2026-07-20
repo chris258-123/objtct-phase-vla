@@ -204,3 +204,19 @@ No performance claim is made until G3/G4 matched experiments complete.
 - The complete definition and immutable evidence lifecycle are in
   `protocol/sif_v1_preregistration.md`. No implementation, training result,
   action improvement, or superiority claim exists at preregistration time.
+
+## 2026-07-20: SIF v1 production implementation review
+
+- Native `legacy_v1` and `sif_v1` pi0.5 variants, categorical-field losses,
+  strict checkpoint loading, canonical common-parameter merge, LIBERO+ domain
+  validity, host sample metadata, and the paired Stage-1 configs are now
+  implemented as production code.
+- Round-2 review returned GO with zero remaining P0, P1, or P2 findings.
+  The focused suite passed 49 tests; Ruff and `git diff --check` passed.
+- Fresh-process GPU initialization peaked at 7,313,567,232 bytes for legacy
+  and 7,320,478,976 bytes for SIF, an increment of 6,911,744 bytes. The 30
+  common leaves matched at SHA256 `4a069a1f...d895901`; the 51 non-TORFA
+  leaves matched at SHA256 `4f5912e3...eb9bab53f`.
+- This is implementation evidence only. Neither arm has been trained or
+  evaluated under the paired Stage-100 protocol, and no pi0.5 superiority or
+  action-quality conclusion is available.

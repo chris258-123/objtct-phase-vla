@@ -1,5 +1,5 @@
 import dataclasses
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import flax.nnx as nnx
 import jax
@@ -36,6 +36,7 @@ class Pi0Config(_model.BaseModelConfig):
     # Native temporal object-relation flow adapter. Disabled by default so the
     # released pi0/pi0.5 configurations retain their exact parameter tree.
     torfa: bool = False
+    torfa_variant: Literal["legacy_v1", "sif_v1"] = "legacy_v1"
     torfa_num_perception_slots: int = 16
     torfa_num_action_slots: int = 8
     torfa_num_relations: int = 8
@@ -66,6 +67,8 @@ class Pi0Config(_model.BaseModelConfig):
                 "max-autotune",
                 "max-autotune-no-cudagraphs",
             ]
+        if self.torfa_variant not in ("legacy_v1", "sif_v1"):
+            raise ValueError(f"Unsupported TORFA variant: {self.torfa_variant!r}")
 
     @property
     @override

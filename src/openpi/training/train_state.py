@@ -1,5 +1,6 @@
 """Canonical JIT boundary for initializing OpenPI training state."""
 
+import dataclasses
 from typing import Any
 
 import flax.nnx as nnx
@@ -7,6 +8,7 @@ import flax.traverse_util as traverse_util
 import jax
 import jax.numpy as jnp
 
+from openpi.models import sif_manifest
 import openpi.shared.array_typing as at
 import openpi.shared.nnx_utils as nnx_utils
 import openpi.training.config as _config
@@ -14,6 +16,32 @@ import openpi.training.optimizer as _optimizer
 import openpi.training.sharding as sharding
 import openpi.training.utils as training_utils
 import openpi.training.weight_loaders as _weight_loaders
+
+
+def _create_model_with_sif_v1_canonical_common(
+    config: _config.TrainConfig,
+    model_rng: at.KeyArrayLike,
+) -> nnx.Module:
+    loader = config.weight_loader
+    if not isinstance(loader, _weight_loaders.SifV1CheckpointWeightLoader):
+        return config.model.create(model_rng)
+    if not getattr(config.model, "torfa", False):
+        raise ValueError("SIF v1 checkpoint loading requires an enabled TORFA adapter")
+    if getattr(config.model, "torfa_variant", None) != loader.variant:
+        raise ValueError("SIF v1 model and checkpoint-loader variants differ")
+
+    legacy_config = dataclasses.replace(config.model, torfa_variant="legacy_v1")
+    canonical_legacy = legacy_config.create(model_rng)
+    target = canonical_legacy if loader.variant == "legacy_v1" else config.model.create(model_rng)
+    canonical_params = nnx.state(canonical_legacy, nnx.Param).to_pure_dict()
+    graphdef, target_state = nnx.split(target)
+    merged_params = sif_manifest.merge_canonical_common_params(
+        canonical_params,
+        target_state.to_pure_dict(),
+        loader.variant,
+    )
+    target_state.replace_by_pure_dict(merged_params)
+    return nnx.merge(graphdef, target_state)
 
 
 def _load_weights_and_validate(loader: _weight_loaders.WeightLoader, params_shape: at.Params) -> at.Params:
@@ -41,7 +69,7 @@ def init_train_state(
 
     def init(rng: at.KeyArrayLike, partial_params: at.Params | None = None) -> training_utils.TrainState:
         rng, model_rng = jax.random.split(rng)
-        model = config.model.create(model_rng)
+        model = _create_model_with_sif_v1_canonical_common(config, model_rng)
 
         if partial_params is not None:
             graphdef, state = nnx.split(model)

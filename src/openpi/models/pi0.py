@@ -9,6 +9,7 @@ from typing_extensions import override
 
 from openpi.models import model as _model
 from openpi.models import pi0_config
+from openpi.models import sif as _sif
 import openpi.models.gemma as _gemma
 import openpi.models.siglip as _siglip
 import openpi.models.torfa as _torfa
@@ -91,8 +92,10 @@ class Pi0(_model.BaseModel):
         )
         img.lazy_init(next(iter(config.fake_obs().images.values())), train=False, rngs=rngs)
         self.PaliGemma = nnx.Dict(llm=llm, img=img)
-        self.torfa = (
-            _torfa.TorfaPrefix(
+        if not config.torfa:
+            self.torfa = None
+        elif config.torfa_variant == "legacy_v1":
+            self.torfa = _torfa.TorfaPrefix(
                 paligemma_config.width,
                 num_perception_slots=config.torfa_num_perception_slots,
                 num_action_slots=config.torfa_num_action_slots,
@@ -100,9 +103,16 @@ class Pi0(_model.BaseModel):
                 slot_iterations=config.torfa_slot_iterations,
                 rngs=rngs,
             )
-            if config.torfa
-            else None
-        )
+        else:
+            self.torfa = _sif.SifPrefix(
+                paligemma_config.width,
+                num_perception_slots=config.torfa_num_perception_slots,
+                num_action_slots=config.torfa_num_action_slots,
+                num_relations=config.torfa_num_relations,
+                slot_iterations=config.torfa_slot_iterations,
+                rngs=rngs,
+            )
+        self.torfa_variant = config.torfa_variant if config.torfa else None
         self.torfa_history_frames = config.torfa_history_frames
         self.torfa_flow_weight = config.torfa_flow_weight
         self.torfa_structural_weight = config.torfa_structural_weight
@@ -289,6 +299,8 @@ class Pi0(_model.BaseModel):
                     "object_mask_valid": observation.object_mask_valid,
                     "segmentation_history": observation.segmentation_history,
                 }
+                if self.torfa_variant == "sif_v1":
+                    required_labels["structural_domain_valid"] = observation.structural_domain_valid
                 missing_labels = [name for name, value in required_labels.items() if value is None]
                 if missing_labels:
                     raise ValueError(f"TORFA Stage 1 requires structural labels: {', '.join(missing_labels)}")
@@ -301,6 +313,8 @@ class Pi0(_model.BaseModel):
                 "segmentation_history": observation.segmentation_history,
                 "track_temperature": self.torfa_track_temperature,
             }
+            if self.torfa_variant == "sif_v1":
+                structural_kwargs["structural_domain_valid"] = observation.structural_domain_valid
             if train:
                 structural_losses = self.torfa.structural_losses(torfa_output, **structural_kwargs)
                 structural_metrics = {}
@@ -308,21 +322,33 @@ class Pi0(_model.BaseModel):
                 structural_losses, structural_metrics = self.torfa.structural_losses_and_metrics(
                     torfa_output, **structural_kwargs
                 )
-            structural_loss = (
-                self.torfa_box_l1_weight * structural_losses["box_l1"]
-                + self.torfa_box_giou_weight * structural_losses["box_giou"]
-                + self.torfa_objectness_weight * structural_losses["objectness"]
-                + self.torfa_mask_bce_weight * structural_losses["mask_bce"]
-                + self.torfa_mask_dice_weight * structural_losses["mask_dice"]
-                + self.torfa_tracking_weight * structural_losses["tracking"]
-                + self.torfa_relevance_weight * structural_losses["relevance"]
-            )
+            if self.torfa_variant == "sif_v1":
+                structural_loss = (
+                    self.torfa_box_l1_weight * structural_losses["box_l1"]
+                    + self.torfa_box_giou_weight * structural_losses["box_giou"]
+                    + self.torfa_objectness_weight * structural_losses["presence_bce"]
+                    + self.torfa_mask_bce_weight * structural_losses["field_ce"]
+                    + self.torfa_mask_dice_weight * structural_losses["field_dice"]
+                    + self.torfa_tracking_weight * structural_losses["identity_infonce"]
+                    + self.torfa_relevance_weight * structural_losses["relevance_bce"]
+                )
+            else:
+                structural_loss = (
+                    self.torfa_box_l1_weight * structural_losses["box_l1"]
+                    + self.torfa_box_giou_weight * structural_losses["box_giou"]
+                    + self.torfa_objectness_weight * structural_losses["objectness"]
+                    + self.torfa_mask_bce_weight * structural_losses["mask_bce"]
+                    + self.torfa_mask_dice_weight * structural_losses["mask_dice"]
+                    + self.torfa_tracking_weight * structural_losses["tracking"]
+                    + self.torfa_relevance_weight * structural_losses["relevance"]
+                )
             diagnostics = {f"torfa_{name}_loss": value for name, value in structural_losses.items()}
             diagnostics.update({f"torfa_{name}": value for name, value in structural_metrics.items()})
             diagnostics.update(
                 {
                     "torfa_structural_loss": structural_loss,
                     "torfa_residual_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.residual.astype(jnp.float32)))),
+                    "torfa_residual_max_abs": jnp.max(jnp.abs(torfa_output.residual.astype(jnp.float32))),
                     "torfa_structured_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.structured.astype(jnp.float32)))),
                 }
             )

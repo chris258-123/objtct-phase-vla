@@ -13,6 +13,7 @@ import flax.nnx as nnx
 from typing_extensions import override
 import tyro
 
+from openpi.models import sif_manifest as _sif_manifest
 import openpi.models.model as _model
 import openpi.models.pi0_config as pi0_config
 import openpi.models.pi0_fast as pi0_fast
@@ -409,10 +410,12 @@ class LiberoPlusDataConfig(DataConfigFactory):
                             "left_wrist_0_rgb": "segmentations/left_wrist_0_rgb",
                         },
                         "segmentation_history": "segmentation_history",
+                        "structural_domain_valid": "structural_domain_valid",
                         "image_history": {
                             "base_0_rgb": "image_history/base_0_rgb",
                             "left_wrist_0_rgb": "image_history/left_wrist_0_rgb",
                         },
+                        "sample_id": "sample_id",
                     }
                 )
             ]
@@ -638,6 +641,63 @@ class TrainConfig:
             raise ValueError("Cannot resume and overwrite at the same time.")
 
 
+def _sif_v1_stage1_config(name: str, variant: _sif_manifest.SifV1Variant) -> TrainConfig:
+    return TrainConfig(
+        name=name,
+        model=pi0_config.Pi0Config(
+            pi05=True,
+            action_horizon=10,
+            discrete_state_input=False,
+            torfa=True,
+            torfa_variant=variant,
+            train_spatial_augmentation=False,
+            torfa_num_perception_slots=16,
+            torfa_num_action_slots=8,
+            torfa_num_relations=8,
+            torfa_history_frames=3,
+            torfa_slot_iterations=3,
+            torfa_flow_weight=0.0,
+            torfa_structural_weight=1.0,
+        ),
+        data=LiberoPlusDataConfig(
+            assets=AssetsConfig(
+                assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
+                asset_id="physical-intelligence/libero",
+            ),
+            split="train",
+        ),
+        seed=42,
+        batch_size=8,
+        num_workers=2,
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=500,
+            peak_lr=1e-4,
+            decay_steps=10_000,
+            decay_lr=1e-5,
+        ),
+        optimizer=_optimizer.AdamW(
+            b1=0.9,
+            b2=0.95,
+            eps=1e-8,
+            weight_decay=1e-10,
+            clip_gradient_norm=1.0,
+        ),
+        ema_decay=None,
+        freeze_filter=nnx.Not(nnx_utils.PathRegex(_sif_manifest.trainable_adapter_path_pattern(variant))),
+        weight_loader=weight_loaders.SifV1CheckpointWeightLoader(
+            "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params",
+            variant=variant,
+        ),
+        num_train_steps=100,
+        log_interval=1,
+        save_interval=100,
+        keep_period=None,
+        overwrite=False,
+        resume=False,
+        wandb_enabled=False,
+    )
+
+
 # Use `get_config` if you need to get a config by name in your code.
 _CONFIGS = [
     #
@@ -843,6 +903,8 @@ _CONFIGS = [
         pytorch_weight_path="/path/to/your/pytorch_weight_path",
         num_train_steps=30_000,
     ),
+    _sif_v1_stage1_config("sif_v1_pi05_libero_stage1_legacy", "legacy_v1"),
+    _sif_v1_stage1_config("sif_v1_pi05_libero_stage1_sif", "sif_v1"),
     TrainConfig(
         name="torfa_pi05_libero_stage1",
         model=pi0_config.Pi0Config(
