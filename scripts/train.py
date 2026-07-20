@@ -32,6 +32,22 @@ init_train_state = _train_state.init_train_state
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
+def _format_scalar_metrics(metrics: dict[str, object]) -> str:
+    formatted = []
+    for name, value in metrics.items():
+        scalar_array = np.asarray(value)
+        if scalar_array.shape != ():
+            raise ValueError(f"Training metric {name!r} must be scalar, got shape {scalar_array.shape}")
+        try:
+            scalar = float(scalar_array)
+        except (TypeError, ValueError) as exc:
+            raise TypeError(f"Training metric {name!r} must be numeric, got {value!r}") from exc
+        if not np.isfinite(scalar):
+            raise FloatingPointError(f"Training metric {name!r} is not finite: {scalar}")
+        formatted.append(f"{name}={scalar:.4f}")
+    return ", ".join(formatted)
+
+
 def _evidence_record(record: str, **fields: object) -> dict[str, object]:
     return {
         "schema": _evidence.TRAINING_EVIDENCE_SCHEMA,
@@ -319,7 +335,7 @@ def main(config: _config.TrainConfig):
             if step % config.log_interval == 0:
                 stacked_infos = common_utils.stack_forest(infos)
                 reduced_info = jax.device_get(jax.tree.map(jnp.mean, stacked_infos))
-                info_str = ", ".join(f"{k}={v:.4f}" for k, v in reduced_info.items())
+                info_str = _format_scalar_metrics(reduced_info)
                 pbar.write(f"Step {step}: {info_str}")
                 wandb.log(reduced_info, step=step)
                 infos = []

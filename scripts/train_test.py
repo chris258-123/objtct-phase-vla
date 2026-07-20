@@ -2,6 +2,8 @@ import dataclasses
 import os
 import pathlib
 
+import ml_dtypes
+import numpy as np
 import pytest
 
 os.environ["JAX_PLATFORMS"] = "cpu"
@@ -9,6 +11,22 @@ os.environ["JAX_PLATFORMS"] = "cpu"
 from openpi.training import config as _config
 
 from . import train
+
+
+def test_format_scalar_metrics_accepts_bfloat16_and_rejects_invalid_values():
+    metrics = {
+        "loss": np.asarray(1.25, dtype=np.float32),
+        "torfa_residual_gate": np.asarray(0.125, dtype=ml_dtypes.bfloat16),
+    }
+
+    assert train._format_scalar_metrics(metrics) == "loss=1.2500, torfa_residual_gate=0.1250"  # noqa: SLF001
+
+    with pytest.raises(ValueError, match="must be scalar"):
+        train._format_scalar_metrics({"loss": np.ones(2, dtype=np.float32)})  # noqa: SLF001
+    with pytest.raises(TypeError, match="must be numeric"):
+        train._format_scalar_metrics({"loss": "invalid"})  # noqa: SLF001
+    with pytest.raises(FloatingPointError, match="not finite"):
+        train._format_scalar_metrics({"loss": np.asarray(np.nan)})  # noqa: SLF001
 
 
 @pytest.mark.parametrize("config_name", ["debug"])
