@@ -165,8 +165,9 @@ def test_fresh_stage1_early_return_has_exact_zero_residual_diagnostics(variant):
     assert diagnostics["torfa_residual_max_abs"] == 0.0
 
 
+@pytest.mark.parametrize("variant", ["legacy_v1", "sif_v1"])
 @pytest.mark.parametrize("residual_mode", ["legacy_zero_proj", "tanh_gate_v2"])
-def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable(residual_mode):
+def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable(variant, residual_mode):
     baseline_config = _pi0_config.Pi0Config(
         pi05=True,
         action_horizon=10,
@@ -180,6 +181,7 @@ def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable(residua
         action_expert_variant="dummy",
         torfa=True,
         torfa_structural_weight=0.0,
+        torfa_variant=variant,
         torfa_residual_mode=residual_mode,
     )
     baseline = baseline_config.create(jax.random.key(0))

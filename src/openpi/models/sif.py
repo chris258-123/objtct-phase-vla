@@ -20,7 +20,12 @@ IDENTITY_DIM = 256
 @struct.dataclass
 class SifOutput:
     structured: jax.Array
+    raw_residual: jax.Array
     residual: jax.Array
+    residual_gate: jax.Array
+    raw_residual_rms: jax.Array
+    effective_residual_rms: jax.Array
+    base_token_rms: jax.Array
     slots: jax.Array
     perception_slots: jax.Array
     temporal_slots: jax.Array
@@ -451,18 +456,22 @@ class SifPrefix(_torfa.TorfaPrefix):
         num_relations: int = 8,
         num_views: int = 2,
         slot_iterations: int = 3,
+        residual_mode: str = "legacy_zero_proj",
         rngs: nnx.Rngs,
     ):
         if num_perception_slots != 16 or num_views != 2:
             raise ValueError("SIF v1 requires exactly 16 object channels and two views")
         if num_action_slots != 8 or num_relations != 8 or slot_iterations != 3:
             raise ValueError("SIF v1 requires Kact=8, R=8, and three refinements")
+        if residual_mode not in ("legacy_zero_proj", "tanh_gate_v2"):
+            raise ValueError(f"Unsupported SIF residual mode: {residual_mode!r}")
         self.embedding_dim = embedding_dim
         self.num_perception_slots = num_perception_slots
         self.num_action_slots = num_action_slots
         self.num_relations = num_relations
         self.num_views = num_views
         self.slot_iterations = slot_iterations
+        self.residual_mode = residual_mode
         self.slot_queries = nnx.Param(self._make_queries(num_perception_slots, embedding_dim, phase=0.0))
         self.relation_queries = nnx.Param(self._make_queries(num_relations, embedding_dim, phase=0.5))
         self.task_query = nnx.Linear(embedding_dim, embedding_dim, rngs=rngs)
@@ -482,7 +491,11 @@ class SifPrefix(_torfa.TorfaPrefix):
         self.background_bias = nnx.Param(jnp.log(jnp.asarray(256.0, dtype=jnp.float32)))
         self.identity_proj = IdentityProjection(embedding_dim, rngs=rngs)
         self.relevance_head = nnx.Linear(embedding_dim, num_views, rngs=rngs)
-        self.residual_proj.kernel.value = jnp.zeros_like(self.residual_proj.kernel.value)
+        if residual_mode == "legacy_zero_proj":
+            self.residual_proj.kernel.value = jnp.zeros_like(self.residual_proj.kernel.value)
+        else:
+            self.residual_proj.kernel.value = 0.01 * self.residual_proj.kernel.value
+            self.residual_gate = nnx.Param(jnp.asarray(0.0, dtype=jnp.float32))
         self.residual_proj.bias.value = jnp.zeros_like(self.residual_proj.bias.value)
         self._pair_indices = tuple(
             (left, right) for left in range(num_action_slots) for right in range(num_action_slots) if left != right
@@ -612,11 +625,18 @@ class SifPrefix(_torfa.TorfaPrefix):
             _torfa.rms_normalize(self.fusion_key(structured)),
             _torfa.rms_normalize(self.fusion_value(structured)),
         )
-        residual = self.residual_proj(_torfa.rms_normalize(fusion_context))
-        residual = (residual * dense_mask[..., None]).astype(dense_tokens.dtype)
+        raw_residual = self.residual_proj(_torfa.rms_normalize(fusion_context))
+        raw_residual = (raw_residual * dense_mask[..., None]).astype(dense_tokens.dtype)
+        residual_gate = self.gate_value()
+        residual = (residual_gate * raw_residual).astype(dense_tokens.dtype)
         return SifOutput(
             structured=structured.astype(visual_tokens.dtype),
+            raw_residual=raw_residual,
             residual=residual,
+            residual_gate=residual_gate,
+            raw_residual_rms=_torfa._masked_rms(raw_residual, dense_mask),  # noqa: SLF001
+            effective_residual_rms=_torfa._masked_rms(residual, dense_mask),  # noqa: SLF001
+            base_token_rms=_torfa._masked_rms(dense_tokens, dense_mask),  # noqa: SLF001
             slots=active_slots,
             perception_slots=perception_slots,
             temporal_slots=active_temporal_slots,

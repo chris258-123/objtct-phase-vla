@@ -72,8 +72,6 @@ class Pi0Config(_model.BaseModelConfig):
             raise ValueError(f"Unsupported TORFA variant: {self.torfa_variant!r}")
         if self.torfa_residual_mode not in ("legacy_zero_proj", "tanh_gate_v2"):
             raise ValueError(f"Unsupported TORFA residual mode: {self.torfa_residual_mode!r}")
-        if self.torfa_variant != "legacy_v1" and self.torfa_residual_mode != "legacy_zero_proj":
-            raise ValueError("tanh_gate_v2 currently supports only the legacy_v1 TORFA adapter")
 
     @property
     @override

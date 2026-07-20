@@ -42,6 +42,48 @@ def _labels(batch_size=2, target_count=4, image_side=32):
     return boxes, visible, ids, relevance, mask_valid, segmentation, domain
 
 
+def test_tanh_gated_sif_residual_starts_as_live_exact_identity():
+    module = SifPrefix(
+        32,
+        num_perception_slots=16,
+        num_action_slots=8,
+        num_relations=8,
+        residual_mode="tanh_gate_v2",
+        rngs=nnx.Rngs(0),
+    )
+    inputs = _inputs(batch_size=1)
+    output = module(*inputs)
+
+    assert jnp.any(output.raw_residual != 0.0)
+    assert jnp.all(output.residual == 0.0)
+    assert output.residual_gate == 0.0
+    assert output.raw_residual_rms > 0.0
+    assert output.effective_residual_rms == 0.0
+    assert output.base_token_rms > 0.0
+
+    def residual_objective(model):
+        current = model(*inputs)
+        target = jax.lax.stop_gradient(current.raw_residual)
+        return jnp.sum(current.residual * target)
+
+    _, zero_gate_gradients = nnx.value_and_grad(residual_objective)(module)
+    zero_gate_flat = zero_gate_gradients.flat_state()
+    gate_gradient = next(variable.value for path, variable in zero_gate_flat.items() if str(path[0]) == "residual_gate")
+    projection_gradients = [
+        variable.value for path, variable in zero_gate_flat.items() if str(path[0]) == "residual_proj"
+    ]
+    assert jnp.abs(gate_gradient) > 0.0
+    assert projection_gradients
+    assert all(jnp.all(gradient == 0.0) for gradient in projection_gradients)
+
+    module.residual_gate.value = jnp.asarray(0.25, dtype=jnp.float32)
+    _, open_gate_gradients = nnx.value_and_grad(residual_objective)(module)
+    open_projection_gradients = [
+        variable.value for path, variable in open_gate_gradients.flat_state().items() if str(path[0]) == "residual_proj"
+    ]
+    assert any(jnp.any(gradient != 0.0) for gradient in open_projection_gradients)
+
+
 def test_noisy_or_tight_box_and_pool_have_no_zero_mass_fallback():
     field = jnp.zeros((FIELD_SIDE, FIELD_SIDE), dtype=jnp.float32)
     field = field.at[4:12, 2:10].set(1.0)

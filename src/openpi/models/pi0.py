@@ -111,6 +111,7 @@ class Pi0(_model.BaseModel):
                 num_action_slots=config.torfa_num_action_slots,
                 num_relations=config.torfa_num_relations,
                 slot_iterations=config.torfa_slot_iterations,
+                residual_mode=config.torfa_residual_mode,
                 rngs=rngs,
             )
         self.torfa_variant = config.torfa_variant if config.torfa else None
@@ -354,17 +355,16 @@ class Pi0(_model.BaseModel):
                     "torfa_structured_rms": jnp.sqrt(jnp.mean(jnp.square(torfa_output.structured.astype(jnp.float32)))),
                 }
             )
-            if isinstance(torfa_output, _torfa.TorfaOutput):
-                diagnostics.update(
-                    {
-                        "torfa_raw_residual_rms": torfa_output.raw_residual_rms,
-                        "torfa_effective_residual_rms": torfa_output.effective_residual_rms,
-                        "torfa_base_token_rms": torfa_output.base_token_rms,
-                        "torfa_effective_base_rms_ratio": torfa_output.effective_residual_rms
-                        / jnp.maximum(torfa_output.base_token_rms, 1e-6),
-                        "torfa_residual_gate": torfa_output.residual_gate,
-                    }
-                )
+            diagnostics.update(
+                {
+                    "torfa_raw_residual_rms": torfa_output.raw_residual_rms,
+                    "torfa_effective_residual_rms": torfa_output.effective_residual_rms,
+                    "torfa_base_token_rms": torfa_output.base_token_rms,
+                    "torfa_effective_base_rms_ratio": torfa_output.effective_residual_rms
+                    / jnp.maximum(torfa_output.base_token_rms, 1e-6),
+                    "torfa_residual_gate": torfa_output.residual_gate,
+                }
+            )
 
         batch_shape = actions.shape[:-2]
         if self.torfa is not None and self.torfa_flow_weight == 0.0:
