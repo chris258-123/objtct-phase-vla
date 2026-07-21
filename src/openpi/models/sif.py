@@ -30,6 +30,7 @@ class SifOutput:
     perception_slots: jax.Array
     temporal_slots: jax.Array
     field: jax.Array
+    log_field: jax.Array
     field_pools: jax.Array
     presence: jax.Array
     log_absence: jax.Array
@@ -93,9 +94,8 @@ def bernoulli_nll_from_log_absence(log_absence: jax.Array, present: jax.Array) -
     return jnp.where(present, positive_nll, negative_nll)
 
 
-def _exclusive_log_survival(probabilities: jax.Array, *, reverse: bool) -> jax.Array:
-    probabilities = jnp.flip(probabilities, axis=-1) if reverse else probabilities
-    log_survival = jnp.log1p(-probabilities)
+def _exclusive_log_survival(log_absence: jax.Array, *, reverse: bool) -> jax.Array:
+    log_survival = jnp.flip(log_absence, axis=-1) if reverse else log_absence
     exclusive = jnp.concatenate(
         [jnp.zeros_like(log_survival[..., :1]), jnp.cumsum(log_survival[..., :-1], axis=-1)],
         axis=-1,
@@ -103,35 +103,66 @@ def _exclusive_log_survival(probabilities: jax.Array, *, reverse: bool) -> jax.A
     return jnp.flip(exclusive, axis=-1) if reverse else exclusive
 
 
-def _conditional_boundaries(axis_presence: jax.Array) -> tuple[jax.Array, jax.Array]:
-    first_mass = axis_presence * jnp.exp(_exclusive_log_survival(axis_presence, reverse=False))
-    last_mass = axis_presence * jnp.exp(_exclusive_log_survival(axis_presence, reverse=True))
-    size = axis_presence.shape[-1]
+def _log_noisy_or(log_presence: jax.Array, log_absence: jax.Array, *, axis: int) -> jax.Array:
+    log_presence = jnp.moveaxis(log_presence, axis, -1)
+    log_absence = jnp.moveaxis(log_absence, axis, -1)
+    first_event = log_presence + _exclusive_log_survival(log_absence, reverse=False)
+    return jax.nn.logsumexp(first_event, axis=-1)
+
+
+def _conditional_boundaries(
+    axis_log_presence: jax.Array,
+    axis_log_absence: jax.Array,
+) -> tuple[jax.Array, jax.Array]:
+    first_log_mass = axis_log_presence + _exclusive_log_survival(axis_log_absence, reverse=False)
+    last_log_mass = axis_log_presence + _exclusive_log_survival(axis_log_absence, reverse=True)
+    first_mass = jnp.exp(first_log_mass - jax.nn.logsumexp(first_log_mass, axis=-1, keepdims=True))
+    last_mass = jnp.exp(last_log_mass - jax.nn.logsumexp(last_log_mass, axis=-1, keepdims=True))
+    size = axis_log_presence.shape[-1]
     left_edges = jnp.arange(size, dtype=jnp.float32) / size
     right_edges = (jnp.arange(size, dtype=jnp.float32) + 1.0) / size
-    first = jnp.sum(first_mass * left_edges, axis=-1) / jnp.sum(first_mass, axis=-1)
-    last = jnp.sum(last_mass * right_edges, axis=-1) / jnp.sum(last_mass, axis=-1)
+    first = jnp.sum(first_mass * left_edges, axis=-1)
+    last = jnp.sum(last_mass * right_edges, axis=-1)
     return first, last
 
 
-def field_to_tight_box(object_field: jax.Array) -> jax.Array:
-    object_field = object_field.astype(jnp.float32)
-    if object_field.shape[-2:] != (FIELD_SIDE, FIELD_SIDE):
-        raise ValueError(f"SIF object field must end in {(FIELD_SIDE, FIELD_SIDE)}, got {object_field.shape}")
-    column_presence = stable_noisy_or(object_field, axis=-2)
-    row_presence = stable_noisy_or(object_field, axis=-1)
-    left, right = _conditional_boundaries(column_presence)
-    top, bottom = _conditional_boundaries(row_presence)
+def field_to_tight_box(object_log_field: jax.Array, object_log_complement: jax.Array) -> jax.Array:
+    object_log_field = object_log_field.astype(jnp.float32)
+    object_log_complement = object_log_complement.astype(jnp.float32)
+    if object_log_field.shape[-2:] != (FIELD_SIDE, FIELD_SIDE):
+        raise ValueError(f"SIF object field must end in {(FIELD_SIDE, FIELD_SIDE)}, got {object_log_field.shape}")
+    column_log_presence = _log_noisy_or(object_log_field, object_log_complement, axis=-2)
+    row_log_presence = _log_noisy_or(object_log_field, object_log_complement, axis=-1)
+    column_log_absence = jnp.sum(object_log_complement, axis=-2)
+    row_log_absence = jnp.sum(object_log_complement, axis=-1)
+    left, right = _conditional_boundaries(column_log_presence, column_log_absence)
+    top, bottom = _conditional_boundaries(row_log_presence, row_log_absence)
     return jnp.stack([left, top, right - left, bottom - top], axis=-1)
 
 
-def mass_normalized_field_pool(object_field: jax.Array, values: jax.Array) -> jax.Array:
+def mass_normalized_field_pool(object_log_field: jax.Array, values: jax.Array) -> jax.Array:
     """Pool two-view patch features from ``[B,V,K,P]`` and ``[B,V,P,D]``."""
-    object_field = object_field.astype(jnp.float32)
+    object_log_field = object_log_field.astype(jnp.float32)
     values = values.astype(jnp.float32)
-    numerator = jnp.einsum("bvkp,bvpd->bkd", object_field, values)
-    mass = jnp.sum(object_field, axis=(1, 3))
-    return numerator / mass[..., None]
+    normalized_log_field = object_log_field - jax.nn.logsumexp(
+        object_log_field,
+        axis=(1, 3),
+        keepdims=True,
+    )
+    return jnp.einsum("bvkp,bvpd->bkd", jnp.exp(normalized_log_field), values)
+
+
+def categorical_object_log_complement(channel_first_log_field: jax.Array) -> jax.Array:
+    """Return log(1 - p_k) for every object channel from finite categorical log-probabilities."""
+    num_channels = channel_first_log_field.shape[-3]
+    channels = jnp.arange(num_channels)
+    object_channels = jnp.arange(1, num_channels)
+    other_channels = channels[None, :] != object_channels[:, None]
+    expanded = channel_first_log_field[..., None, :, :, :]
+    return jax.nn.logsumexp(
+        jnp.where(other_channels[..., None, None], expanded, -jnp.inf),
+        axis=-3,
+    )
 
 
 def _xywh_to_xyxy(boxes: jax.Array) -> jax.Array:
@@ -275,7 +306,8 @@ def build_categorical_field_targets(
 
 def sif_pair_cost(
     predicted_boxes: jax.Array,
-    predicted_fields: jax.Array,
+    predicted_log_fields: jax.Array,
+    predicted_log_complements: jax.Array,
     target_boxes: jax.Array,
     target_box_valid: jax.Array,
     target_fields: jax.Array,
@@ -284,7 +316,8 @@ def sif_pair_cost(
 ) -> jax.Array:
     """Availability-normalized SIF matching cost over frame/view axes."""
     predicted_boxes = predicted_boxes.astype(jnp.float32)
-    predicted_fields = predicted_fields.astype(jnp.float32)
+    predicted_log_fields = predicted_log_fields.astype(jnp.float32)
+    predicted_log_complements = predicted_log_complements.astype(jnp.float32)
     target_boxes = target_boxes.astype(jnp.float32)
     target_box_valid = target_box_valid.astype(jnp.bool_)
     target_fields = target_fields.astype(jnp.float32)
@@ -307,10 +340,12 @@ def sif_pair_cost(
     giou_mean = giou_sum / jnp.where(giou_available[:, None, :], valid_giou_count[:, None, :], 1.0)
 
     field_weight = target_field_weight * target_nonpadding[:, None, None, :, None, None]
-    probability = predicted_fields[..., :, None, :, :]
+    log_probability = predicted_log_fields[..., :, None, :, :]
+    log_complement = predicted_log_complements[..., :, None, :, :]
+    probability = jnp.exp(log_probability)
     target = target_fields[..., None, :, :, :]
     weight = field_weight[..., None, :, :, :]
-    bce = -target * jnp.log(probability) - (1.0 - target) * jnp.log1p(-probability)
+    bce = -target * log_probability - (1.0 - target) * log_complement
     weight_sum = jnp.sum(field_weight, axis=(1, 2, 4, 5))
     bce_available = weight_sum > 0.0
     bce_mean = jnp.sum(bce * weight, axis=(1, 2, 5, 6)) / jnp.where(
@@ -341,7 +376,8 @@ def sif_pair_cost(
 
 def frame_restricted_sif_pair_cost(
     predicted_boxes: jax.Array,
-    predicted_fields: jax.Array,
+    predicted_log_fields: jax.Array,
+    predicted_log_complements: jax.Array,
     target_boxes: jax.Array,
     target_box_valid: jax.Array,
     target_fields: jax.Array,
@@ -356,7 +392,8 @@ def frame_restricted_sif_pair_cost(
 
     costs = sif_pair_cost(
         flatten_frames(predicted_boxes),
-        flatten_frames(predicted_fields),
+        flatten_frames(predicted_log_fields),
+        flatten_frames(predicted_log_complements),
         flatten_frames(target_boxes),
         flatten_frames(target_box_valid),
         flatten_frames(target_fields),
@@ -540,12 +577,13 @@ class SifPrefix(_torfa.TorfaPrefix):
         slots: jax.Array,
         keys: jax.Array,
         values: jax.Array,
-    ) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array]:
+    ) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]:
         batch_size, num_tokens, _ = keys.shape
         tokens_per_view = num_tokens // self.num_views
         if tokens_per_view != FIELD_SIDE * FIELD_SIDE:
             raise ValueError(f"SIF v1 requires 256 patches per view, got {tokens_per_view}")
         field = None
+        log_field = None
         pool = None
         background_logits = None
         object_logits = None
@@ -556,13 +594,18 @@ class SifPrefix(_torfa.TorfaPrefix):
             background_logits = jnp.einsum(
                 "d,bnd->bn", self.background_query.value.astype(jnp.float32), keys.astype(jnp.float32)
             ) / math.sqrt(self.embedding_dim) + self.background_bias.value.astype(jnp.float32)
-            categorical = jax.nn.softmax(jnp.concatenate([background_logits[:, None], object_logits], axis=1), axis=1)
-            field = categorical.reshape(batch_size, NUM_FIELD_CHANNELS, self.num_views, tokens_per_view).transpose(
-                0, 2, 1, 3
+            log_categorical = jax.nn.log_softmax(
+                jnp.concatenate([background_logits[:, None], object_logits], axis=1),
+                axis=1,
             )
-            pool = mass_normalized_field_pool(field[:, :, 1:], view_values)
+            log_field = log_categorical.reshape(
+                batch_size, NUM_FIELD_CHANNELS, self.num_views, tokens_per_view
+            ).transpose(0, 2, 1, 3)
+            field = jnp.exp(log_field)
+            pool = mass_normalized_field_pool(log_field[:, :, 1:], view_values)
             slots = _torfa.rms_normalize(slots + self.slot_update_proj(_torfa.rms_normalize(pool)))
         assert field is not None
+        assert log_field is not None
         assert pool is not None
         assert background_logits is not None
         assert object_logits is not None
@@ -571,7 +614,7 @@ class SifPrefix(_torfa.TorfaPrefix):
             object_logits,
             num_views=self.num_views,
         )
-        return slots, field, pool, log_absence
+        return slots, field, log_field, pool, log_absence
 
     def __call__(
         self,
@@ -603,6 +646,7 @@ class SifPrefix(_torfa.TorfaPrefix):
         )
         temporal_slots = []
         temporal_fields = []
+        temporal_log_fields = []
         temporal_pools = []
         temporal_log_absence = []
         final_keys = None
@@ -616,9 +660,12 @@ class SifPrefix(_torfa.TorfaPrefix):
             final_keys = _torfa.rms_normalize(self.key_proj(relevant_tokens))
             final_values = _torfa.rms_normalize(self.value_proj(relevant_tokens))
             slots = self.slot_queries.value[None] + task_query[:, None] + self.carry_proj(_torfa.rms_normalize(carry))
-            carry, field, pool, log_absence = self._competitive_field_attention(slots, final_keys, final_values)
+            carry, field, log_field, pool, log_absence = self._competitive_field_attention(
+                slots, final_keys, final_values
+            )
             temporal_slots.append(carry)
             temporal_fields.append(field)
+            temporal_log_fields.append(log_field)
             temporal_pools.append(pool)
             temporal_log_absence.append(log_absence)
         assert final_keys is not None
@@ -629,11 +676,16 @@ class SifPrefix(_torfa.TorfaPrefix):
             batch_size, num_frames, self.num_views, NUM_FIELD_CHANNELS, FIELD_SIDE, FIELD_SIDE
         )
         field = jnp.moveaxis(channel_first_field, -3, -1)
+        channel_first_log_field = jnp.stack(temporal_log_fields, axis=1).reshape(
+            batch_size, num_frames, self.num_views, NUM_FIELD_CHANNELS, FIELD_SIDE, FIELD_SIDE
+        )
+        log_field = jnp.moveaxis(channel_first_log_field, -3, -1)
         field_pools = jnp.stack(temporal_pools, axis=1)
-        object_field = channel_first_field[..., 1:, :, :]
+        object_log_field = channel_first_log_field[..., 1:, :, :]
+        object_log_complement = categorical_object_log_complement(channel_first_log_field)
         log_absence = jnp.stack(temporal_log_absence, axis=1)
         presence = -jnp.expm1(log_absence)
-        boxes = field_to_tight_box(object_field)
+        boxes = field_to_tight_box(object_log_field, object_log_complement)
         box_by_object = boxes.transpose(0, 1, 3, 2, 4).reshape(batch_size, num_frames, self.num_perception_slots, 8)
         deltas = jnp.concatenate(
             [jnp.zeros_like(box_by_object[:, :1]), box_by_object[:, 1:] - box_by_object[:, :-1]], axis=1
@@ -687,6 +739,7 @@ class SifPrefix(_torfa.TorfaPrefix):
             perception_slots=perception_slots,
             temporal_slots=active_temporal_slots,
             field=field,
+            log_field=log_field,
             field_pools=field_pools,
             presence=presence,
             log_absence=log_absence,
@@ -784,10 +837,14 @@ class SifPrefix(_torfa.TorfaPrefix):
             domain_valid,
         )
         channel_first_field = jnp.moveaxis(output.field, -1, -3)
+        channel_first_log_field = jnp.moveaxis(output.log_field, -1, -3)
         object_field = channel_first_field[..., 1:, :, :]
+        object_log_field = channel_first_log_field[..., 1:, :, :]
+        object_log_complement = categorical_object_log_complement(channel_first_log_field)
         costs = sif_pair_cost(
             output.boxes,
-            object_field,
+            object_log_field,
+            object_log_complement,
             target_boxes,
             visible,
             pair_targets,
@@ -823,7 +880,7 @@ class SifPrefix(_torfa.TorfaPrefix):
             target_indices,
             matched_valid,
         )
-        field_ce = -jnp.sum(categorical_target * jnp.log(channel_first_field), axis=3)
+        field_ce = -jnp.sum(categorical_target * channel_first_log_field, axis=3)
         losses["field_ce"] = jnp.sum(field_ce * categorical_weight) / jnp.sum(categorical_weight)
 
         dice, target_mass = assigned_categorical_field_dice(
@@ -873,7 +930,8 @@ class SifPrefix(_torfa.TorfaPrefix):
 
         frame_costs = frame_restricted_sif_pair_cost(
             output.boxes,
-            object_field,
+            object_log_field,
+            object_log_complement,
             target_boxes,
             visible,
             pair_targets,
