@@ -132,6 +132,31 @@ def test_noisy_or_and_tight_box_match_independent_float32_reference():
     np.testing.assert_allclose(field_to_tight_box(field), expected_box, rtol=1e-6, atol=1e-6)
 
 
+def test_saturated_categorical_presence_has_finite_multistep_gradients():
+    background_logits = jnp.zeros((1, 8), dtype=jnp.float32)
+    object_logits = jax.random.normal(jax.random.key(17), (1, 16, 8))
+    object_logits = object_logits.at[:, 0, :4].set(100.0)
+    object_logits = object_logits.at[:, 1:, :4].set(-100.0)
+    categorical = jax.nn.softmax(jnp.concatenate([background_logits[:, None], object_logits], axis=1), axis=1)
+    assert jnp.all(categorical[:, 1, :4] == 1.0)
+    present = jnp.zeros((1, 2, 16), dtype=jnp.bool_).at[..., 0].set(True)
+
+    def loss_fn(current_logits):
+        log_absence = sif_lib.categorical_object_log_absence(
+            background_logits,
+            current_logits,
+            num_views=2,
+        )
+        return jnp.mean(sif_lib.bernoulli_nll_from_log_absence(log_absence, present))
+
+    for _ in range(32):
+        loss, gradient = jax.value_and_grad(loss_fn)(object_logits)
+        assert jnp.isfinite(loss)
+        assert jnp.all(jnp.isfinite(gradient))
+        assert jnp.any(gradient != 0.0)
+        object_logits = object_logits - 0.1 * gradient
+
+
 def test_partial_targets_ignore_orphans_missing_mask_boxes_and_invalid_domains():
     segmentation = jnp.asarray([[[[[10, 99, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]]]])
     boxes = jnp.asarray([[[[[0.0, 0.0, 0.25, 0.25], [0.5, 0.5, 0.5, 0.5]]]]], dtype=jnp.float32)
@@ -453,12 +478,15 @@ def test_sif_forward_losses_jit_and_gradients_are_finite():
     (total, (losses, metrics)), gradients = loss_and_grad(module)
     assert output.field.shape == (2, 3, 2, 16, 16, 17)
     assert output.presence.shape == (2, 3, 2, 16)
+    assert output.log_absence.shape == (2, 3, 2, 16)
     assert output.boxes.shape == (2, 3, 2, 16, 4)
     assert output.identity_embeddings.shape == (2, 3, 16, 256)
     assert output.structured.shape == (2, 16, 32)
     assert output.slot_attention.shape == (2, 3, 2, 16, FIELD_SIDE**2)
     assert jnp.all(output.residual == 0)
     assert jnp.allclose(jnp.sum(output.field, axis=-1), 1.0, rtol=0.0, atol=1e-6)
+    assert jnp.all(jnp.isfinite(output.log_absence))
+    assert jnp.allclose(output.presence, -jnp.expm1(output.log_absence), rtol=1e-6, atol=1e-6)
     assert jnp.isfinite(total)
     assert all(jnp.isfinite(value) and value >= 0.0 for value in losses.values())
     assert all(jnp.isfinite(value) for value in metrics.values())

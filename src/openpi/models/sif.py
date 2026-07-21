@@ -32,6 +32,7 @@ class SifOutput:
     field: jax.Array
     field_pools: jax.Array
     presence: jax.Array
+    log_absence: jax.Array
     identity_embeddings: jax.Array
     relation_attention: jax.Array
     boxes: jax.Array
@@ -57,6 +58,39 @@ class IdentityProjection(nnx.Module):
 def stable_noisy_or(probabilities: jax.Array, *, axis: int | tuple[int, ...]) -> jax.Array:
     probabilities = probabilities.astype(jnp.float32)
     return -jnp.expm1(jnp.sum(jnp.log1p(-probabilities), axis=axis))
+
+
+def categorical_object_log_absence(
+    background_logits: jax.Array,
+    object_logits: jax.Array,
+    *,
+    num_views: int,
+) -> jax.Array:
+    """Compute log P(object absent) without materializing saturated probabilities."""
+    logits = jnp.concatenate([background_logits[:, None], object_logits], axis=1).astype(jnp.float32)
+    num_objects = object_logits.shape[1]
+    channels = jnp.arange(num_objects + 1)
+    object_channels = jnp.arange(1, num_objects + 1)
+    other_channels = channels[None, :] != object_channels[:, None]
+    other_log_normalizer = jax.nn.logsumexp(
+        jnp.where(other_channels[None, :, :, None], logits[:, None, :, :], -jnp.inf),
+        axis=2,
+    )
+    object_log_odds = object_logits.astype(jnp.float32) - other_log_normalizer
+    pixel_log_absence = -jax.nn.softplus(object_log_odds)
+    tokens_per_view = object_logits.shape[-1] // num_views
+    return pixel_log_absence.reshape((-1, num_objects, num_views, tokens_per_view)).transpose(0, 2, 1, 3).sum(-1)
+
+
+def bernoulli_nll_from_log_absence(log_absence: jax.Array, present: jax.Array) -> jax.Array:
+    """Bernoulli NLL parameterized by a finite noisy-OR log-absence probability."""
+    log_absence = log_absence.astype(jnp.float32)
+    present = present.astype(jnp.bool_)
+    positive_input = jnp.where(present, log_absence, -1.0)
+    negative_input = jnp.where(present, -1.0, log_absence)
+    positive_nll = -jnp.log(-jnp.expm1(positive_input))
+    negative_nll = -negative_input
+    return jnp.where(present, positive_nll, negative_nll)
 
 
 def _exclusive_log_survival(probabilities: jax.Array, *, reverse: bool) -> jax.Array:
@@ -506,13 +540,15 @@ class SifPrefix(_torfa.TorfaPrefix):
         slots: jax.Array,
         keys: jax.Array,
         values: jax.Array,
-    ) -> tuple[jax.Array, jax.Array, jax.Array]:
+    ) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array]:
         batch_size, num_tokens, _ = keys.shape
         tokens_per_view = num_tokens // self.num_views
         if tokens_per_view != FIELD_SIDE * FIELD_SIDE:
             raise ValueError(f"SIF v1 requires 256 patches per view, got {tokens_per_view}")
         field = None
         pool = None
+        background_logits = None
+        object_logits = None
         view_values = values.reshape(batch_size, self.num_views, tokens_per_view, self.embedding_dim)
         for _ in range(self.slot_iterations):
             object_queries = _torfa.rms_normalize(self.slot_query_proj(_torfa.rms_normalize(slots)))
@@ -528,7 +564,14 @@ class SifPrefix(_torfa.TorfaPrefix):
             slots = _torfa.rms_normalize(slots + self.slot_update_proj(_torfa.rms_normalize(pool)))
         assert field is not None
         assert pool is not None
-        return slots, field, pool
+        assert background_logits is not None
+        assert object_logits is not None
+        log_absence = categorical_object_log_absence(
+            background_logits,
+            object_logits,
+            num_views=self.num_views,
+        )
+        return slots, field, pool, log_absence
 
     def __call__(
         self,
@@ -561,6 +604,7 @@ class SifPrefix(_torfa.TorfaPrefix):
         temporal_slots = []
         temporal_fields = []
         temporal_pools = []
+        temporal_log_absence = []
         final_keys = None
         final_values = None
         for frame_tokens in jnp.moveaxis(normalized_tokens, 1, 0):
@@ -572,10 +616,11 @@ class SifPrefix(_torfa.TorfaPrefix):
             final_keys = _torfa.rms_normalize(self.key_proj(relevant_tokens))
             final_values = _torfa.rms_normalize(self.value_proj(relevant_tokens))
             slots = self.slot_queries.value[None] + task_query[:, None] + self.carry_proj(_torfa.rms_normalize(carry))
-            carry, field, pool = self._competitive_field_attention(slots, final_keys, final_values)
+            carry, field, pool, log_absence = self._competitive_field_attention(slots, final_keys, final_values)
             temporal_slots.append(carry)
             temporal_fields.append(field)
             temporal_pools.append(pool)
+            temporal_log_absence.append(log_absence)
         assert final_keys is not None
         assert final_values is not None
 
@@ -586,7 +631,8 @@ class SifPrefix(_torfa.TorfaPrefix):
         field = jnp.moveaxis(channel_first_field, -3, -1)
         field_pools = jnp.stack(temporal_pools, axis=1)
         object_field = channel_first_field[..., 1:, :, :]
-        presence = stable_noisy_or(object_field, axis=(-2, -1))
+        log_absence = jnp.stack(temporal_log_absence, axis=1)
+        presence = -jnp.expm1(log_absence)
         boxes = field_to_tight_box(object_field)
         box_by_object = boxes.transpose(0, 1, 3, 2, 4).reshape(batch_size, num_frames, self.num_perception_slots, 8)
         deltas = jnp.concatenate(
@@ -643,6 +689,7 @@ class SifPrefix(_torfa.TorfaPrefix):
             field=field,
             field_pools=field_pools,
             presence=presence,
+            log_absence=log_absence,
             identity_embeddings=identity_embeddings,
             relation_attention=relation_attention,
             boxes=boxes,
@@ -762,9 +809,7 @@ class SifPrefix(_torfa.TorfaPrefix):
         losses["box_giou"] = jnp.sum(jnp.where(matched_visible, 1.0 - aligned_giou, 0.0)) / box_count
 
         presence_target = matched_visible.astype(jnp.float32)
-        presence_bce = -presence_target * jnp.log(output.presence) - (1.0 - presence_target) * jnp.log1p(
-            -output.presence
-        )
+        presence_bce = bernoulli_nll_from_log_absence(output.log_absence, presence_target)
         presence_domain = jnp.broadcast_to(domain_valid[..., None], output.presence.shape)
         losses["presence_bce"] = jnp.sum(jnp.where(presence_domain, presence_bce, 0.0)) / jnp.sum(presence_domain)
 
