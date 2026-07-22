@@ -91,6 +91,17 @@ def macro_f1(target: np.ndarray, prediction: np.ndarray) -> float:
     return float(np.mean(scores))
 
 
+def per_class_f1(target: np.ndarray, prediction: np.ndarray) -> dict[str, float]:
+    scores = {}
+    for label in np.unique(target):
+        true_positive = int(np.sum((target == label) & (prediction == label)))
+        false_positive = int(np.sum((target != label) & (prediction == label)))
+        false_negative = int(np.sum((target == label) & (prediction != label)))
+        denominator = 2 * true_positive + false_positive + false_negative
+        scores[str(int(label))] = 2 * true_positive / denominator
+    return scores
+
+
 def binary_f1(target: np.ndarray, prediction: np.ndarray) -> float:
     true_positive = int(np.sum(target & prediction))
     false_positive = int(np.sum(~target & prediction))
@@ -145,6 +156,7 @@ def evaluate(
         "queries": queries,
         "phase_accuracy": float(np.mean(prediction["phase"][certain] == target["phase"][certain])),
         "primitive_macro_f1": macro_f1(target["primitive"][certain], prediction["primitive"][certain]),
+        "primitive_per_class_f1": per_class_f1(target["primitive"][certain], prediction["primitive"][certain]),
         "skill_accuracy": float(np.mean(prediction["skill"][certain] == target["skill"][certain])),
         "transition_f1": binary_f1(target["transition"], prediction["transition"]),
         "visible_role_address_top1": float(
