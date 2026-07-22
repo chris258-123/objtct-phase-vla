@@ -203,7 +203,7 @@ def build_progress_query_index(
             hdf5_path = str(Path(annotation["source"]["hdf5_path"]).expanduser().resolve())
             if hdf5_path not in hdf5_handles:
                 hdf5_handles[hdf5_path] = stack.enter_context(h5py.File(hdf5_path, "r"))
-            actions = hdf5_handles[hdf5_path][f"data/{demo_key}/actions"]
+            actions = np.asarray(hdf5_handles[hdf5_path][f"data/{demo_key}/actions"], dtype=np.float32)
             if actions.shape != (len(source_rows), 7):
                 raise ValueError(f"Action shape differs for {episode_name}: {actions.shape}")
 
