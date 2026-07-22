@@ -19,6 +19,7 @@ from openpi.training.progress_sidecar import file_sha256
 
 FORMAT_VERSION = "progress_query_index_v1"
 ARRAY_SPECS = {
+    "sidecar_rows": ("sidecar_rows.int64.npy", np.dtype(np.int64), ()),
     "source_rows": ("source_rows.int64.npy", np.dtype(np.int64), ()),
     "split_ids": ("split_ids.uint8.npy", np.dtype(np.uint8), ()),
     "task_indices": ("task_indices.int16.npy", np.dtype(np.int16), ()),
@@ -40,11 +41,24 @@ def _eligible_manifest_episodes(manifest: dict[str, Any]) -> list[dict[str, Any]
     return sorted(episodes, key=lambda item: (item["suite"], int(item["episode_id"])))
 
 
-def require_legacy_episode_coverage(episodes: list[dict[str, Any]], legacy_episode_names: list[str]) -> None:
+def select_training_cohort(
+    episodes: list[dict[str, Any]],
+    legacy_episode_names: list[str],
+    exclusion_records: list[dict[str, str]],
+) -> tuple[list[int], list[str]]:
     latest_names = {f"{item['suite']}/{int(item['episode_id']):04d}" for item in episodes}
     missing = sorted(latest_names - set(legacy_episode_names))
-    if missing:
-        raise ValueError(f"Released tracker assets do not cover adjudicated episodes: {missing}")
+    excluded = [record["episode"] for record in exclusion_records]
+    if excluded != sorted(set(excluded)):
+        raise ValueError("Progress-query cohort exclusions must be unique and sorted")
+    if missing != excluded:
+        raise ValueError(f"Released tracker gaps {missing} differ from explicit cohort exclusions {excluded}")
+    selected = [
+        index
+        for index, item in enumerate(episodes)
+        if f"{item['suite']}/{int(item['episode_id']):04d}" not in set(excluded)
+    ]
+    return selected, excluded
 
 
 def select_role_slot_targets(
@@ -81,9 +95,7 @@ class ProgressQueryIndex:
             raise ValueError("Progress-query index is not a released v1 artifact")
         if self.report.get("progress_sidecar_report_sha256") != file_sha256(sidecar.directory / "report.json"):
             raise ValueError("Progress-query index is bound to a different progress sidecar")
-        rows = len(sidecar.sample_ids)
-        if self.report.get("rows") != rows:
-            raise ValueError("Progress-query index row count differs from its sidecar")
+        rows = int(self.report["rows"])
         self.arrays = {
             name: np.load(self.directory / filename, mmap_mode="r")
             for name, (filename, _, _) in ARRAY_SPECS.items()
@@ -100,13 +112,20 @@ class ProgressQueryIndex:
                 "sha256": file_sha256(self.directory / filename),
             }:
                 raise ValueError(f"Progress-query index file record mismatch for {filename}")
-        role_valid = sidecar.array("role_valid")
+        sidecar_rows = self.arrays["sidecar_rows"]
+        if (
+            np.any(sidecar_rows < 0)
+            or np.any(sidecar_rows >= len(sidecar.sample_ids))
+            or not np.all(sidecar_rows[1:] > sidecar_rows[:-1])
+        ):
+            raise ValueError("Progress-query sidecar rows must be unique, ordered, and in bounds")
+        role_valid = sidecar.array("role_valid")[sidecar_rows]
         role_targets = self.arrays["role_slot_targets"]
         if np.any(role_targets >= NULL_SLOT + 1):
             raise ValueError("Progress-query role target is outside 16 slots plus NULL")
         if np.any(role_targets[~role_valid] != NULL_SLOT):
             raise ValueError("Inactive progress roles must target NULL")
-        frame = sidecar.array("frame_indices")
+        frame = sidecar.array("frame_indices")[sidecar_rows]
         previous_valid = self.arrays["previous_action_valid"]
         if not np.array_equal(previous_valid, frame > 0):
             raise ValueError("Previous-action validity must be exactly frame_index > 0")
@@ -123,6 +142,7 @@ def build_progress_query_index(
     tracked_slots_path: str | Path,
     proposal_track_ids_path: str | Path,
     gt_assignments_path: str | Path,
+    cohort_exclusions_path: str | Path,
     output_dir: str | Path,
 ) -> ProgressQueryIndex:
     sidecar = ProgressSidecar(sidecar_dir)
@@ -132,6 +152,7 @@ def build_progress_query_index(
     tracked_slots_path = Path(tracked_slots_path).expanduser().resolve()
     proposal_track_ids_path = Path(proposal_track_ids_path).expanduser().resolve()
     gt_assignments_path = Path(gt_assignments_path).expanduser().resolve()
+    cohort_exclusions_path = Path(cohort_exclusions_path).expanduser().resolve()
     output_dir = Path(output_dir).expanduser().resolve()
     if output_dir.exists():
         raise FileExistsError(f"Progress-query index output already exists: {output_dir}")
@@ -147,7 +168,18 @@ def build_progress_query_index(
         legacy_frame_indices = np.asarray(proprio_archive["frame_indices"])
         legacy_split_ids = np.asarray(proprio_archive["split_ids"])
         legacy_task_indices = np.asarray(proprio_archive["task_indices"])
-    require_legacy_episode_coverage(episodes, legacy_episode_names)
+    cohort_exclusions = json.loads(cohort_exclusions_path.read_text(encoding="utf-8"))
+    if cohort_exclusions.get("format_version") != "progress_query_cohort_exclusions_v1":
+        raise ValueError("Progress-query cohort exclusions have an unsupported format")
+    exclusion_records = cohort_exclusions.get("episodes")
+    if not isinstance(exclusion_records, list) or any(
+        set(record) != {"episode", "reason"} or not all(isinstance(value, str) and value for value in record.values())
+        for record in exclusion_records
+    ):
+        raise ValueError("Progress-query cohort exclusions require non-empty episode and reason fields")
+    selected_episode_indices, excluded_episode_names = select_training_cohort(
+        episodes, legacy_episode_names, exclusion_records
+    )
     with np.load(tracked_slots_path, allow_pickle=False) as tracked_archive:
         tracked_manifest = str(tracked_archive["manifest_sha256"])
         tracked_ids = np.asarray(tracked_archive["track_ids"])
@@ -176,8 +208,15 @@ def build_progress_query_index(
             raise ValueError(f"Legacy episode rows are not contiguous: {episode_name}")
         legacy_ranges[episode_name] = rows
 
-    row_count = len(sidecar.sample_ids)
+    episode_indices = sidecar.array("episode_indices")
+    selected_sidecar_rows = np.concatenate(
+        [np.flatnonzero(episode_indices == episode_index) for episode_index in selected_episode_indices]
+    )
+    row_count = len(selected_sidecar_rows)
+    sidecar_to_output = np.full(len(sidecar.sample_ids), -1, dtype=np.int64)
+    sidecar_to_output[selected_sidecar_rows] = np.arange(row_count)
     arrays = {
+        "sidecar_rows": selected_sidecar_rows.astype(np.int64),
         "source_rows": np.empty(row_count, dtype=np.int64),
         "split_ids": np.empty(row_count, dtype=np.uint8),
         "task_indices": np.empty(row_count, dtype=np.int16),
@@ -185,7 +224,6 @@ def build_progress_query_index(
         "previous_action_valid": np.zeros(row_count, dtype=np.bool_),
         "role_slot_targets": np.full((row_count, len(ROLE_NAMES)), NULL_SLOT, dtype=np.uint8),
     }
-    episode_indices = sidecar.array("episode_indices")
     frame_indices = sidecar.array("frame_indices")
     role_object_ids = sidecar.array("role_object_ids")
     role_valid = sidecar.array("role_valid")
@@ -196,11 +234,13 @@ def build_progress_query_index(
     with ExitStack() as stack:
         hdf5_handles: dict[str, h5py.File] = {}
         for episode_index, item in enumerate(episodes):
+            episode_name = f"{item['suite']}/{int(item['episode_id']):04d}"
+            if episode_name in excluded_episode_names:
+                continue
             latest_rows = np.flatnonzero(episode_indices == episode_index)
             annotation = json.loads(Path(item["annotation"]).read_text(encoding="utf-8"))
             task = annotation["task_name"]
             demo_key = annotation["source"]["demo_key"]
-            episode_name = f"{item['suite']}/{int(item['episode_id']):04d}"
             source_rows = legacy_ranges[episode_name]
             eligible_rows = len(source_rows) - 10 + 1
             if len(latest_rows) != eligible_rows or not np.array_equal(frame_indices[latest_rows], np.arange(eligible_rows)):
@@ -234,6 +274,7 @@ def build_progress_query_index(
             for frame in range(eligible_rows):
                 source_row = int(source_rows[frame])
                 latest_row = int(latest_rows[frame])
+                output_row = int(sidecar_to_output[latest_row])
                 for proposal_slot in np.flatnonzero(proposal_track_ids[source_row] >= 0):
                     gt_slot = int(gt_assignments[source_row, proposal_slot])
                     if gt_slot >= 0:
@@ -252,13 +293,13 @@ def build_progress_query_index(
                     tracked_geometry[source_row],
                     active_track_ids,
                 )
-                arrays["source_rows"][latest_row] = source_row
-                arrays["split_ids"][latest_row] = legacy_split_ids[source_row]
-                arrays["task_indices"][latest_row] = legacy_task_indices[source_row]
-                arrays["role_slot_targets"][latest_row] = targets
+                arrays["source_rows"][output_row] = source_row
+                arrays["split_ids"][output_row] = legacy_split_ids[source_row]
+                arrays["task_indices"][output_row] = legacy_task_indices[source_row]
+                arrays["role_slot_targets"][output_row] = targets
                 if frame:
-                    arrays["previous_actions"][latest_row] = np.asarray(actions[frame - 1], dtype=np.float32)
-                    arrays["previous_action_valid"][latest_row] = True
+                    arrays["previous_actions"][output_row] = np.asarray(actions[frame - 1], dtype=np.float32)
+                    arrays["previous_action_valid"][output_row] = True
                 required_roles += int(role_valid[latest_row].sum())
                 observable_roles += int(((targets < NULL_SLOT) & role_valid[latest_row]).sum())
 
@@ -276,7 +317,10 @@ def build_progress_query_index(
         "status": "PASS",
         "format_version": FORMAT_VERSION,
         "rows": row_count,
-        "eligible_episodes": EXPECTED_ELIGIBLE_EPISODES,
+        "manifest_eligible_episodes": EXPECTED_ELIGIBLE_EPISODES,
+        "selected_episodes": len(selected_episode_indices),
+        "excluded_episodes": exclusion_records,
+        "excluded_rows": len(sidecar.sample_ids) - row_count,
         "legacy_manifest_sha256": legacy_manifest,
         "manifest_sha256": file_sha256(manifest_path),
         "progress_sidecar_report_sha256": file_sha256(sidecar.directory / "report.json"),
@@ -284,6 +328,7 @@ def build_progress_query_index(
         "tracked_slots_sha256": file_sha256(tracked_slots_path),
         "proposal_track_ids_sha256": file_sha256(proposal_track_ids_path),
         "gt_assignments_sha256": file_sha256(gt_assignments_path),
+        "cohort_exclusions_sha256": file_sha256(cohort_exclusions_path),
         "required_role_rows": required_roles,
         "observable_role_rows": observable_roles,
         "role_observation_rate": observable_roles / required_roles,

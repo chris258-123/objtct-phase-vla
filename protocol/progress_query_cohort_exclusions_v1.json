@@ -1,0 +1,17 @@
+{
+  "format_version": "progress_query_cohort_exclusions_v1",
+  "episodes": [
+    {
+      "episode": "libero_goal_oc/0030",
+      "reason": "absent_from_released_perception_assets_pending_source_repair"
+    },
+    {
+      "episode": "libero_goal_oc/0039",
+      "reason": "absent_from_released_perception_assets_pending_source_repair"
+    },
+    {
+      "episode": "libero_object_oc/0361",
+      "reason": "absent_from_released_perception_assets_pending_source_repair"
+    }
+  ]
+}

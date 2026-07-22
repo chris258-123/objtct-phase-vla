@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from openpi.training.progress_query import NULL_SLOT
-from openpi.training.progress_query_index import require_legacy_episode_coverage
+from openpi.training.progress_query_index import select_training_cohort
 from openpi.training.progress_query_index import select_role_slot_targets
 
 
@@ -38,11 +38,24 @@ def test_role_slot_targets_emit_null_when_tracker_has_no_identity():
     assert targets.tolist() == [NULL_SLOT, 0, NULL_SLOT]
 
 
-def test_legacy_episode_coverage_lists_every_missing_episode():
+def test_training_cohort_accepts_only_exact_explicit_tracker_gaps():
     episodes = [
         {"suite": "libero_goal_oc", "episode_id": 30},
         {"suite": "libero_goal_oc", "episode_id": 39},
         {"suite": "libero_object_oc", "episode_id": 361},
     ]
-    with pytest.raises(ValueError, match="libero_goal_oc/0030.*libero_goal_oc/0039.*libero_object_oc/0361"):
-        require_legacy_episode_coverage(episodes, ["libero_goal_oc/0001"])
+    exclusions = [
+        {"episode": "libero_goal_oc/0030", "reason": "repair"},
+        {"episode": "libero_goal_oc/0039", "reason": "repair"},
+        {"episode": "libero_object_oc/0361", "reason": "repair"},
+    ]
+    selected, excluded = select_training_cohort(episodes, [], exclusions)
+    assert selected == []
+    assert excluded == [record["episode"] for record in exclusions]
+
+
+def test_training_cohort_rejects_an_unrecorded_tracker_gap():
+    episodes = [{"suite": "libero_goal_oc", "episode_id": 30}, {"suite": "libero_goal_oc", "episode_id": 39}]
+    exclusions = [{"episode": "libero_goal_oc/0030", "reason": "repair"}]
+    with pytest.raises(ValueError, match="differ from explicit cohort exclusions"):
+        select_training_cohort(episodes, [], exclusions)
