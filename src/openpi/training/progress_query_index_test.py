@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from openpi.training.progress_query import NULL_SLOT
-from openpi.training.progress_query_index import select_training_cohort
 from openpi.training.progress_query_index import select_role_slot_targets
+from openpi.training.progress_query_index import select_training_cohort
 
 
 def test_role_slot_targets_use_persistent_object_ids():
