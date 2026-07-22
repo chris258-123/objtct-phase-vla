@@ -120,6 +120,7 @@ class ProgressQuerySources:
         index_dir: str | Path,
         proprio_path: str | Path,
         visual_features_path: str | Path,
+        visual_features_summary_path: str | Path,
         language_features_path: str | Path,
         learned_slots_path: str | Path,
         learned_slots_report_path: str | Path,
@@ -132,6 +133,7 @@ class ProgressQuerySources:
             "index_report": self.index.directory / "report.json",
             "proprio": Path(proprio_path).expanduser().resolve(),
             "visual_features": Path(visual_features_path).expanduser().resolve(),
+            "visual_features_summary": Path(visual_features_summary_path).expanduser().resolve(),
             "language_features": Path(language_features_path).expanduser().resolve(),
             "learned_slots": Path(learned_slots_path).expanduser().resolve(),
             "learned_slots_report": Path(learned_slots_report_path).expanduser().resolve(),
@@ -157,6 +159,7 @@ class ProgressQuerySources:
         self.visual_features = np.load(self.paths["visual_features"], mmap_mode="r")
         self.language_features = np.load(self.paths["language_features"], mmap_mode="r")
         self.learned_slots = np.load(self.paths["learned_slots"], mmap_mode="r")
+        visual_report = json.loads(self.paths["visual_features_summary"].read_text(encoding="utf-8"))
         learned_report = json.loads(self.paths["learned_slots_report"].read_text(encoding="utf-8"))
         legacy_rows = len(self.full_proprio)
         if (
@@ -168,6 +171,14 @@ class ProgressQuerySources:
             or self.language_features.dtype != np.float16
         ):
             raise ValueError("Frozen progress-query feature sources violate their released shape contract")
+        if (
+            visual_report.get("manifest_sha256") != manifest
+            or visual_report.get("rows") != legacy_rows
+            or visual_report.get("visual_shape") != [legacy_rows, 2, 2048]
+            or visual_report.get("visual_dtype") != "float16"
+            or visual_report.get("visual_finite") is not True
+        ):
+            raise ValueError("Frozen visual feature summary does not authenticate its feature file")
         learned_slots_sha256 = file_sha256(self.paths["learned_slots"])
         if (
             learned_report.get("status") != "PASS"
