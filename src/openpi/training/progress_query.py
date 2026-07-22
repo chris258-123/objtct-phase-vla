@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 import torch
 from torch import nn
-from torch.nn import functional as F
+import torch.nn.functional as F
 
 from openpi.training.progress_sidecar import PHASE_NAMES
 from openpi.training.progress_sidecar import PRIMITIVE_NAMES
@@ -46,9 +46,9 @@ class ProgressQueryOutput:
 class ObjectProgressQuery(nn.Module):
     """Updates one causal progress belief over a complete episode query sequence."""
 
-    def __init__(self, config: ProgressQueryConfig = ProgressQueryConfig()) -> None:
+    def __init__(self, config: ProgressQueryConfig | None = None) -> None:
         super().__init__()
-        self.config = config
+        self.config = ProgressQueryConfig() if config is None else config
         width = config.belief_dim
         self.visual_norm = nn.LayerNorm(config.feature_dim)
         self.slot_norm = nn.LayerNorm(config.feature_dim)

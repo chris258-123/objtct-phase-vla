@@ -1,4 +1,5 @@
 import torch
+import pytest
 
 from openpi.training.progress_query import ObjectProgressQuery
 from openpi.training.progress_query import ProgressQueryConfig
@@ -98,9 +99,5 @@ def test_progress_query_rejects_implicit_empty_history():
     model = _model()
     inputs = _inputs()
     inputs["history_valid"][0] = False
-    try:
+    with pytest.raises(ValueError, match="causal history"):
         model.forward_episode(**inputs)
-    except ValueError as error:
-        assert "causal history" in str(error)
-    else:
-        raise AssertionError("empty causal history must fail")
