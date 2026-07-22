@@ -133,8 +133,8 @@ def evaluate(
         predictions["skill"].append(output.skill_logits.argmax(-1).cpu().numpy())
         predictions["transition"].append((output.transition_logits >= 0).cpu().numpy())
         predictions["role_address"].append(output.role_address_logits.argmax(-1).cpu().numpy())
-        for name in targets:
-            targets[name].append(getattr(batch, name))
+        for name, values in targets.items():
+            values.append(getattr(batch, name))
     prediction = {name: np.concatenate(values) for name, values in predictions.items()}
     target = {name: np.concatenate(values) for name, values in targets.items()}
     certain = ~target["uncertainty"]
