@@ -1,0 +1,191 @@
+"""Episode-recurrent object-addressed progress belief for LIBERO+."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from openpi.training.progress_sidecar import PHASE_NAMES
+from openpi.training.progress_sidecar import PRIMITIVE_NAMES
+from openpi.training.progress_sidecar import ROLE_NAMES
+
+
+HISTORY = 8
+MAX_SLOTS = 16
+NULL_SLOT = MAX_SLOTS
+PROPRIO_DIM = 8
+ACTION_DIM = 7
+
+
+@dataclass(frozen=True)
+class ProgressQueryConfig:
+    feature_dim: int = 2048
+    belief_dim: int = 256
+    geometry_dim: int = 8
+    history: int = HISTORY
+    max_slots: int = MAX_SLOTS
+    dropout: float = 0.1
+
+
+@dataclass
+class ProgressQueryOutput:
+    belief: torch.Tensor
+    final_belief: torch.Tensor
+    phase_logits: torch.Tensor
+    primitive_logits: torch.Tensor
+    skill_logits: torch.Tensor
+    transition_logits: torch.Tensor
+    completion_logits: torch.Tensor
+    role_address_logits: torch.Tensor
+
+
+class ObjectProgressQuery(nn.Module):
+    """Updates one causal progress belief over a complete episode query sequence."""
+
+    def __init__(self, config: ProgressQueryConfig = ProgressQueryConfig()) -> None:
+        super().__init__()
+        self.config = config
+        width = config.belief_dim
+        self.visual_norm = nn.LayerNorm(config.feature_dim)
+        self.slot_norm = nn.LayerNorm(config.feature_dim)
+        self.visual_projection = nn.Linear(config.feature_dim, width)
+        self.slot_projection = nn.Linear(config.feature_dim, width)
+        self.geometry_projection = nn.Sequential(nn.Linear(config.geometry_dim, width), nn.GELU())
+        self.proprio_projection = nn.Sequential(nn.Linear(PROPRIO_DIM, width), nn.GELU())
+        self.action_projection = nn.Sequential(nn.Linear(ACTION_DIM, width), nn.GELU())
+        self.language_projection = nn.Sequential(nn.LayerNorm(config.feature_dim), nn.Linear(config.feature_dim, width))
+        self.fusion = nn.Sequential(
+            nn.Linear(5 * width, 2 * width),
+            nn.LayerNorm(2 * width),
+            nn.GELU(),
+            nn.Dropout(config.dropout),
+            nn.Linear(2 * width, width),
+            nn.LayerNorm(width),
+        )
+        self.recurrent = nn.GRU(width, width, batch_first=True)
+        self.phase_head = nn.Linear(width, len(PHASE_NAMES))
+        self.primitive_head = nn.Linear(width, len(PRIMITIVE_NAMES))
+        self.skill_head = nn.Linear(width, 2)
+        self.transition_head = nn.Linear(width, 1)
+        self.completion_head = nn.Linear(width, 1)
+        self.role_embedding = nn.Parameter(torch.empty(len(ROLE_NAMES), width))
+        self.role_query = nn.Sequential(nn.Linear(width, width), nn.GELU(), nn.Linear(width, width))
+        self.null_address_head = nn.Linear(width, len(ROLE_NAMES))
+        nn.init.normal_(self.role_embedding, std=0.02)
+
+    def initial_belief(self, *, device: torch.device | str, dtype: torch.dtype = torch.float32) -> torch.Tensor:
+        return torch.zeros((1, self.config.belief_dim), device=device, dtype=dtype)
+
+    def forward_episode(
+        self,
+        *,
+        visual_history: torch.Tensor,
+        history_valid: torch.Tensor,
+        tracked_slots: torch.Tensor,
+        geometry: torch.Tensor,
+        slot_mask: torch.Tensor,
+        proprio_history: torch.Tensor,
+        previous_action: torch.Tensor,
+        language: torch.Tensor,
+        initial_belief: torch.Tensor,
+    ) -> ProgressQueryOutput:
+        query_count = visual_history.shape[0]
+        expected = {
+            "visual_history": (query_count, self.config.history, 2, self.config.feature_dim),
+            "history_valid": (query_count, self.config.history),
+            "tracked_slots": (query_count, self.config.max_slots, self.config.feature_dim),
+            "geometry": (query_count, self.config.max_slots, self.config.geometry_dim),
+            "slot_mask": (query_count, self.config.max_slots),
+            "proprio_history": (query_count, self.config.history, PROPRIO_DIM),
+            "previous_action": (query_count, ACTION_DIM),
+            "language": (query_count, self.config.feature_dim),
+            "initial_belief": (1, self.config.belief_dim),
+        }
+        actual = {
+            "visual_history": tuple(visual_history.shape),
+            "history_valid": tuple(history_valid.shape),
+            "tracked_slots": tuple(tracked_slots.shape),
+            "geometry": tuple(geometry.shape),
+            "slot_mask": tuple(slot_mask.shape),
+            "proprio_history": tuple(proprio_history.shape),
+            "previous_action": tuple(previous_action.shape),
+            "language": tuple(language.shape),
+            "initial_belief": tuple(initial_belief.shape),
+        }
+        if actual != expected:
+            raise ValueError(f"ProgressQuery input contract mismatch: {actual} != {expected}")
+        if not torch.all(history_valid.any(dim=1)):
+            raise ValueError("Every progress query requires at least one causal history observation")
+        if not torch.all(slot_mask.any(dim=1)):
+            raise ValueError("Every progress query requires at least one tracked slot")
+
+        history_weight = history_valid.to(visual_history.dtype)
+        visual_tokens = self.visual_projection(self.visual_norm(visual_history))
+        visual_summary = (visual_tokens * history_weight[:, :, None, None]).sum(dim=(1, 2))
+        visual_summary = visual_summary / (2 * history_weight.sum(dim=1, keepdim=True))
+        proprio_tokens = self.proprio_projection(proprio_history)
+        proprio_summary = (proprio_tokens * history_weight[:, :, None]).sum(dim=1)
+        proprio_summary = proprio_summary / history_weight.sum(dim=1, keepdim=True)
+
+        slot_tokens = self.slot_projection(self.slot_norm(tracked_slots)) + self.geometry_projection(geometry)
+        slot_weight = slot_mask.to(slot_tokens.dtype)
+        slot_tokens = slot_tokens * slot_weight[:, :, None]
+        slot_summary = slot_tokens.sum(dim=1) / slot_weight.sum(dim=1, keepdim=True)
+        action_summary = self.action_projection(previous_action)
+        language_summary = self.language_projection(language)
+        observation = self.fusion(
+            torch.cat([visual_summary, proprio_summary, slot_summary, action_summary, language_summary], dim=-1)
+        )
+
+        belief, final = self.recurrent(observation[None], initial_belief[None])
+        belief = belief[0]
+        final_belief = final[0]
+        role_query = self.role_query(belief[:, None] + self.role_embedding[None])
+        address_logits = torch.einsum("qrd,qsd->qrs", role_query, slot_tokens) / math.sqrt(self.config.belief_dim)
+        address_logits = address_logits.masked_fill(~slot_mask[:, None], torch.finfo(address_logits.dtype).min)
+        null_logits = self.null_address_head(belief)[:, :, None]
+        role_address_logits = torch.cat([address_logits, null_logits], dim=-1)
+        return ProgressQueryOutput(
+            belief=belief,
+            final_belief=final_belief,
+            phase_logits=self.phase_head(belief),
+            primitive_logits=self.primitive_head(belief),
+            skill_logits=self.skill_head(belief),
+            transition_logits=self.transition_head(belief).squeeze(-1),
+            completion_logits=self.completion_head(belief).squeeze(-1),
+            role_address_logits=role_address_logits,
+        )
+
+
+def _masked_mean(values: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    weights = mask.to(values.dtype)
+    return (values * weights).sum() / weights.sum()
+
+
+def progress_query_loss(output: ProgressQueryOutput, target: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+    certain = ~target["uncertainty"]
+    phase = _masked_mean(F.cross_entropy(output.phase_logits, target["phase"], reduction="none"), certain)
+    primitive = _masked_mean(
+        F.cross_entropy(output.primitive_logits, target["primitive"], reduction="none"), certain
+    )
+    skill = _masked_mean(F.cross_entropy(output.skill_logits, target["skill"], reduction="none"), certain)
+    transition = F.binary_cross_entropy_with_logits(output.transition_logits, target["transition"].float())
+    completion = F.binary_cross_entropy_with_logits(output.completion_logits, target["completion"].float())
+    address_values = F.cross_entropy(
+        output.role_address_logits.flatten(0, 1), target["role_address"].flatten(), reduction="none"
+    ).reshape_as(target["role_address"])
+    address = _masked_mean(address_values, certain[:, None] & target["role_valid"])
+    total = phase * 0.25 + primitive + skill * 0.5 + transition * 0.5 + completion * 0.25 + address
+    return {
+        "total": total,
+        "phase": phase,
+        "primitive": primitive,
+        "skill": skill,
+        "transition": transition,
+        "completion": completion,
+        "address": address,
+    }
