@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import tempfile
 from typing import Any
 
 import h5py
@@ -59,6 +60,12 @@ PRIMITIVE_PHASE = {
     "lower_object": "manipulate",
     "goal_reached": "complete",
 }
+TRANSITION_SEMANTICS = (
+    "first frame whose current primitive, skill, role-validity, or role-object tuple differs from the preceding "
+    "frame in the same episode"
+)
+COMPLETION_SEMANTICS = "current frame phase is complete"
+ADDRESS_SEMANTICS = "positive persistent LIBERO+ metadata object ID; invalid roles use -1"
 ARRAY_SPECS = {
     "episode_indices": ("episode_indices.int32.npy", np.dtype(np.int32), ()),
     "frame_indices": ("frame_indices.int32.npy", np.dtype(np.int32), ()),
@@ -93,6 +100,9 @@ def schema_payload() -> dict[str, Any]:
         "roles": list(ROLE_NAMES),
         "phases": list(PHASE_NAMES),
         "primitives": list(PRIMITIVE_NAMES),
+        "transition_semantics": TRANSITION_SEMANTICS,
+        "completion_semantics": COMPLETION_SEMANTICS,
+        "address_semantics": ADDRESS_SEMANTICS,
         "arrays": {
             name: {"filename": filename, "dtype": dtype.name, "tail_shape": list(tail_shape)}
             for name, (filename, dtype, tail_shape) in ARRAY_SPECS.items()
@@ -194,7 +204,24 @@ def resolve_role_address(
             raise ValueError(f"Selector {selector} has tied initial x coordinates: {centers}")
         ordered = sorted(matches, key=centers.__getitem__)
         resolved = ordered[0] if selector == "leftmost" else ordered[-1]
-    return candidates.index(resolved), resolved, selector
+    return int(initial_boxes[resolved][0]), resolved, selector
+
+
+def progress_transition_mask(
+    episode_indices: np.ndarray,
+    primitive_ids: np.ndarray,
+    skill_ids: np.ndarray,
+    role_object_ids: np.ndarray,
+    role_valid: np.ndarray,
+) -> np.ndarray:
+    transition = np.zeros(len(episode_indices), dtype=np.bool_)
+    transition[1:] = (episode_indices[1:] == episode_indices[:-1]) & (
+        (primitive_ids[1:] != primitive_ids[:-1])
+        | (skill_ids[1:] != skill_ids[:-1])
+        | np.any(role_object_ids[1:] != role_object_ids[:-1], axis=1)
+        | np.any(role_valid[1:] != role_valid[:-1], axis=1)
+    )
+    return transition
 
 
 class ProgressSidecar:
@@ -285,16 +312,15 @@ class ProgressSidecar:
         if not np.array_equal(phase, primitive_phase_ids[primitive]):
             raise ValueError("Progress phase labels do not match the primitive taxonomy")
 
-        expected_transition = np.zeros_like(transition)
-        expected_transition[1:] = (episode[1:] == episode[:-1]) & (skill[1:] != skill[:-1])
+        expected_transition = progress_transition_mask(episode, primitive, skill, role_object_ids, role_valid)
         if not np.array_equal(transition, expected_transition):
-            raise ValueError("Progress transition labels do not match within-episode skill switches")
+            raise ValueError("Progress transition labels do not match within-episode progress tuple changes")
         if not np.array_equal(completion, phase == PHASE_NAMES.index("complete")):
             raise ValueError("Progress completion labels do not match complete phase")
         if np.any(role_object_ids[~role_valid] != -1):
             raise ValueError("Invalid progress roles must use object ID -1")
-        if np.any(role_object_ids[role_valid] < 0) or np.any(role_object_ids[role_valid] >= MAX_SLOTS):
-            raise ValueError("Valid progress role object IDs must be in [0, 16)")
+        if np.any(role_object_ids[role_valid] <= 0):
+            raise ValueError("Valid progress role object IDs must be positive persistent metadata IDs")
 
     def has(self, sample_id: str) -> bool:
         return sample_id in self.row_by_sample_id
@@ -360,7 +386,7 @@ def build_progress_sidecar(
     arrays: dict[str, list[np.ndarray]] = {name: [] for name in ARRAY_SPECS}
     sample_ids: list[str] = []
     annotation_hashes: list[tuple[str, str]] = []
-    mapping_audit: dict[tuple[str, str, str, str, str], Counter[str]] = {}
+    mapping_audit: dict[tuple[str, str, str, str, str, int], Counter[str]] = {}
     metainfo_cache: dict[str, dict[str, Any]] = {}
 
     with ExitStack() as stack:
@@ -429,7 +455,7 @@ def build_progress_sidecar(
                     if role not in routing_roles:
                         continue
                     source_name = _role_source(step, role)
-                    slot, resolved, selector = resolve_role_address(
+                    object_id, resolved, selector = resolve_role_address(
                         task=task,
                         role=role,
                         source=source_name,
@@ -439,9 +465,9 @@ def build_progress_sidecar(
                         aliases=aliases,
                         used_aliases=used_aliases,
                     )
-                    role_object_ids[role_index] = slot
+                    role_object_ids[role_index] = object_id
                     role_valid[role_index] = True
-                    audit_key = (task, role, source_name, selector, resolved)
+                    audit_key = (task, role, source_name, selector, resolved, object_id)
                     mapping_audit.setdefault(audit_key, Counter())[episode_name] += 1
                 step_labels[step["primitive_id"]] = (
                     primitive_to_id[primitive_type],
@@ -473,8 +499,13 @@ def build_progress_sidecar(
                     step_labels[primitive_key]
                 )
 
-            transition = np.zeros(eligible_rows, dtype=np.bool_)
-            transition[1:] = skill_ids[1:] != skill_ids[:-1]
+            transition = progress_transition_mask(
+                np.zeros(eligible_rows, dtype=np.int32),
+                primitive_ids,
+                skill_ids,
+                role_object_ids,
+                role_valid,
+            )
             completion = phase_ids == phase_to_id["complete"]
             arrays["episode_indices"].append(np.full(eligible_rows, episode_index, dtype=np.int32))
             arrays["frame_indices"].append(np.arange(eligible_rows, dtype=np.int32))
@@ -530,10 +561,11 @@ def build_progress_sidecar(
             "source": source,
             "selector": selector,
             "resolved": resolved,
+            "object_id": object_id,
             "episodes": len(episode_counts),
             "uses": int(sum(episode_counts.values())),
         }
-        for (task, role, source, selector, resolved), episode_counts in sorted(mapping_audit.items())
+        for (task, role, source, selector, resolved, object_id), episode_counts in sorted(mapping_audit.items())
     ]
     report = {
         "status": "PASS",
@@ -551,9 +583,9 @@ def build_progress_sidecar(
         "phase_vocabulary": list(PHASE_NAMES),
         "primitive_vocabulary": list(PRIMITIVE_NAMES),
         "skill_vocabulary_size": 2,
-        "transition_semantics": "first frame whose current skill_id differs from the preceding frame in the same episode",
-        "completion_semantics": "current frame phase is complete",
-        "address_semantics": "zero-based slot in the sorted initial-frame candidate address table",
+        "transition_semantics": TRANSITION_SEMANTICS,
+        "completion_semantics": COMPLETION_SEMANTICS,
+        "address_semantics": ADDRESS_SEMANTICS,
         "future_frame_inputs": False,
         "mapping_records": mapping_records,
         "mapping_unique": True,
@@ -565,8 +597,45 @@ def build_progress_sidecar(
     return ProgressSidecar(output_dir)
 
 
-def audit_progress_sidecar(directory: str | Path) -> dict[str, Any]:
+def audit_progress_sidecar(
+    directory: str | Path,
+    *,
+    manifest_path: str | Path,
+    libero_root: str | Path,
+    aliases_path: str | Path,
+) -> dict[str, Any]:
     sidecar = ProgressSidecar(directory)
+    manifest_path = Path(manifest_path).expanduser().resolve()
+    aliases_path = Path(aliases_path).expanduser().resolve()
+    if sidecar.report["manifest_sha256"] != file_sha256(manifest_path):
+        raise ValueError("Progress sidecar manifest hash does not match the audited source")
+    if sidecar.report["aliases_sha256"] != file_sha256(aliases_path):
+        raise ValueError("Progress sidecar alias hash does not match the audited source")
+
+    with tempfile.TemporaryDirectory(prefix="progress-sidecar-audit-") as temporary:
+        rebuilt = build_progress_sidecar(
+            manifest_path=manifest_path,
+            libero_root=libero_root,
+            aliases_path=aliases_path,
+            output_dir=Path(temporary) / "rebuilt",
+        )
+        if sidecar.sample_ids != rebuilt.sample_ids:
+            raise ValueError("Progress sidecar sample IDs differ from a source-data rebuild")
+        for name in ARRAY_SPECS:
+            if not np.array_equal(sidecar._arrays[name], rebuilt._arrays[name]):
+                raise ValueError(f"Progress sidecar {name} differs from a source-data rebuild")
+        audited_fields = (
+            "annotation_set_sha256",
+            "mapping_records",
+            "mapping_unique",
+            "future_frame_inputs",
+            "transition_semantics",
+            "completion_semantics",
+            "address_semantics",
+        )
+        for field in audited_fields:
+            if sidecar.report[field] != rebuilt.report[field]:
+                raise ValueError(f"Progress sidecar report field {field} differs from a source-data rebuild")
     return {
         "status": "PASS",
         "format_version": sidecar.report["format_version"],
@@ -575,4 +644,6 @@ def audit_progress_sidecar(directory: str | Path) -> dict[str, Any]:
         "rows": len(sidecar.sample_ids),
         "mapping_unique": sidecar.report["mapping_unique"],
         "future_frame_inputs": sidecar.report["future_frame_inputs"],
+        "declared_aliases": sidecar.report["declared_aliases"],
+        "used_aliases": sidecar.report["used_aliases"],
     }

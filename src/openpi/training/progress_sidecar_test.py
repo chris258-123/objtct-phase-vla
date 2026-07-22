@@ -8,6 +8,7 @@ from openpi.training.progress_sidecar import EXPECTED_ELIGIBLE_EPISODES
 from openpi.training.progress_sidecar import FORMAT_VERSION
 from openpi.training.progress_sidecar import ProgressSidecar
 from openpi.training.progress_sidecar import file_sha256
+from openpi.training.progress_sidecar import progress_transition_mask
 from openpi.training.progress_sidecar import resolve_role_address
 from openpi.training.progress_sidecar import schema_sha256
 
@@ -123,7 +124,7 @@ def test_address_resolution_requires_task_scoped_alias():
         aliases=aliases,
         used_aliases=used,
     )
-    assert (slot, resolved, selector) == (1, "moka pot 2", "leftmost")
+    assert (slot, resolved, selector) == (2, "moka pot 2", "leftmost")
     assert used == {("task8", "primary", "left moka pot")}
     with pytest.raises(ValueError, match="No exact address mapping"):
         resolve_role_address(
@@ -154,3 +155,18 @@ def test_address_resolution_rejects_ambiguous_exact_match():
             aliases={"format_version": "progress_role_aliases_v1", "tasks": {}},
             used_aliases=set(),
         )
+
+
+def test_progress_transition_marks_primitive_and_role_events():
+    episode = np.asarray([0, 0, 0, 0, 1], dtype=np.int32)
+    primitive = np.asarray([0, 0, 1, 1, 2], dtype=np.uint8)
+    skill = np.asarray([0, 0, 0, 0, 1], dtype=np.uint8)
+    role_ids = np.asarray([[10, -1, -1], [10, -1, -1], [10, -1, -1], [20, -1, -1], [30, -1, -1]])
+    role_valid = role_ids > 0
+    assert progress_transition_mask(episode, primitive, skill, role_ids, role_valid).tolist() == [
+        False,
+        False,
+        True,
+        True,
+        False,
+    ]
