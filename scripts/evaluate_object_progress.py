@@ -9,16 +9,16 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from train_object_progress import binary_f1
+from train_object_progress import episode_tensors
+from train_object_progress import evaluate
+from train_object_progress import macro_f1
 
 from openpi.training.progress_query import NULL_SLOT
 from openpi.training.progress_query import ObjectProgressQuery
 from openpi.training.progress_query import ProgressQueryConfig
 from openpi.training.progress_query_data import ProgressNormalization
 from openpi.training.progress_query_data import ProgressQuerySources
-from train_object_progress import binary_f1
-from train_object_progress import episode_tensors
-from train_object_progress import evaluate
-from train_object_progress import macro_f1
 
 
 def parse_args() -> argparse.Namespace:
