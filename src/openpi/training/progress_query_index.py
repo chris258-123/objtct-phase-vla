@@ -40,6 +40,13 @@ def _eligible_manifest_episodes(manifest: dict[str, Any]) -> list[dict[str, Any]
     return sorted(episodes, key=lambda item: (item["suite"], int(item["episode_id"])))
 
 
+def require_legacy_episode_coverage(episodes: list[dict[str, Any]], legacy_episode_names: list[str]) -> None:
+    latest_names = {f"{item['suite']}/{int(item['episode_id']):04d}" for item in episodes}
+    missing = sorted(latest_names - set(legacy_episode_names))
+    if missing:
+        raise ValueError(f"Released tracker assets do not cover adjudicated episodes: {missing}")
+
+
 def select_role_slot_targets(
     role_object_ids: np.ndarray,
     role_valid: np.ndarray,
@@ -133,23 +140,39 @@ def build_progress_query_index(
     episodes = _eligible_manifest_episodes(manifest)
     if len(episodes) != EXPECTED_ELIGIBLE_EPISODES:
         raise ValueError("Progress-query index did not find exactly 1330 eligible episodes")
-    proprio = np.load(proprio_path, allow_pickle=False)
-    tracked = np.load(tracked_slots_path, allow_pickle=False)
+    with np.load(proprio_path, allow_pickle=False) as proprio_archive:
+        legacy_manifest = str(proprio_archive["manifest_sha256"])
+        legacy_episode_names = [str(name) for name in proprio_archive["episode_names"]]
+        legacy_episode_ids = np.asarray(proprio_archive["episode_indices"])
+        legacy_frame_indices = np.asarray(proprio_archive["frame_indices"])
+        legacy_split_ids = np.asarray(proprio_archive["split_ids"])
+        legacy_task_indices = np.asarray(proprio_archive["task_indices"])
+    require_legacy_episode_coverage(episodes, legacy_episode_names)
+    with np.load(tracked_slots_path, allow_pickle=False) as tracked_archive:
+        tracked_manifest = str(tracked_archive["manifest_sha256"])
+        tracked_ids = np.asarray(tracked_archive["track_ids"])
+        tracked_visible = np.asarray(tracked_archive["current_visible"])
+        tracked_geometry = np.asarray(tracked_archive["geometry"])
     proposal_track_ids = np.load(proposal_track_ids_path, mmap_mode="r")
     gt_assignments = np.load(gt_assignments_path, mmap_mode="r")
-    legacy_manifest = str(proprio["manifest_sha256"])
-    if str(tracked["manifest_sha256"]) != legacy_manifest:
+    if tracked_manifest != legacy_manifest:
         raise ValueError("Released proprio and tracked-slot artifacts have different legacy manifests")
-    legacy_rows = len(proprio["frame_indices"])
+    legacy_rows = len(legacy_frame_indices)
     if proposal_track_ids.shape != (legacy_rows, MAX_SLOTS) or gt_assignments.shape != (legacy_rows, MAX_SLOTS):
         raise ValueError("Released tracker arrays do not match the legacy row contract")
+    if (
+        tracked_ids.shape != (legacy_rows, MAX_SLOTS)
+        or tracked_visible.shape != (legacy_rows, MAX_SLOTS)
+        or tracked_geometry.shape != (legacy_rows, MAX_SLOTS, 8)
+    ):
+        raise ValueError("Released tracked-slot arrays do not match the legacy row contract")
+    if legacy_split_ids.shape != (legacy_rows,) or legacy_task_indices.shape != (legacy_rows,):
+        raise ValueError("Released proprio labels do not match the legacy row contract")
 
-    legacy_episode_names = [str(name) for name in proprio["episode_names"]]
-    legacy_episode_ids = proprio["episode_indices"]
     legacy_ranges: dict[str, np.ndarray] = {}
     for episode_index, episode_name in enumerate(legacy_episode_names):
         rows = np.flatnonzero(legacy_episode_ids == episode_index)
-        if not len(rows) or not np.array_equal(proprio["frame_indices"][rows], np.arange(len(rows))):
+        if not len(rows) or not np.array_equal(legacy_frame_indices[rows], np.arange(len(rows))):
             raise ValueError(f"Legacy episode rows are not contiguous: {episode_name}")
         legacy_ranges[episode_name] = rows
 
@@ -217,7 +240,7 @@ def build_progress_query_index(
                         identity_by_track[int(proposal_track_ids[source_row, proposal_slot])] = object_id_by_candidate[
                             candidates[gt_slot]
                         ]
-                active_track_ids = tracked["track_ids"][source_row]
+                active_track_ids = tracked_ids[source_row]
                 active_object_ids = np.asarray(
                     [identity_by_track.get(int(track_id), -1) for track_id in active_track_ids], dtype=np.int32
                 )
@@ -225,13 +248,13 @@ def build_progress_query_index(
                     role_object_ids[latest_row],
                     role_valid[latest_row],
                     active_object_ids,
-                    tracked["current_visible"][source_row],
-                    tracked["geometry"][source_row],
+                    tracked_visible[source_row],
+                    tracked_geometry[source_row],
                     active_track_ids,
                 )
                 arrays["source_rows"][latest_row] = source_row
-                arrays["split_ids"][latest_row] = proprio["split_ids"][source_row]
-                arrays["task_indices"][latest_row] = proprio["task_indices"][source_row]
+                arrays["split_ids"][latest_row] = legacy_split_ids[source_row]
+                arrays["task_indices"][latest_row] = legacy_task_indices[source_row]
                 arrays["role_slot_targets"][latest_row] = targets
                 if frame:
                     arrays["previous_actions"][latest_row] = np.asarray(actions[frame - 1], dtype=np.float32)
