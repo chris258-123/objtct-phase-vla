@@ -1,5 +1,5 @@
-import torch
 import pytest
+import torch
 
 from openpi.training.progress_query import ObjectProgressQuery
 from openpi.training.progress_query import ProgressQueryConfig

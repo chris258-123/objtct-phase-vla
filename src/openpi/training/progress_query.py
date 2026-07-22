@@ -6,8 +6,8 @@ import math
 from dataclasses import dataclass
 
 import torch
+import torch.nn.functional
 from torch import nn
-import torch.nn.functional as F
 
 from openpi.training.progress_sidecar import PHASE_NAMES
 from openpi.training.progress_sidecar import PRIMITIVE_NAMES
@@ -168,14 +168,14 @@ def _masked_mean(values: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
 
 def progress_query_loss(output: ProgressQueryOutput, target: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
     certain = ~target["uncertainty"]
-    phase = _masked_mean(F.cross_entropy(output.phase_logits, target["phase"], reduction="none"), certain)
+    phase = _masked_mean(torch.nn.functional.cross_entropy(output.phase_logits, target["phase"], reduction="none"), certain)
     primitive = _masked_mean(
-        F.cross_entropy(output.primitive_logits, target["primitive"], reduction="none"), certain
+        torch.nn.functional.cross_entropy(output.primitive_logits, target["primitive"], reduction="none"), certain
     )
-    skill = _masked_mean(F.cross_entropy(output.skill_logits, target["skill"], reduction="none"), certain)
-    transition = F.binary_cross_entropy_with_logits(output.transition_logits, target["transition"].float())
-    completion = F.binary_cross_entropy_with_logits(output.completion_logits, target["completion"].float())
-    address_values = F.cross_entropy(
+    skill = _masked_mean(torch.nn.functional.cross_entropy(output.skill_logits, target["skill"], reduction="none"), certain)
+    transition = torch.nn.functional.binary_cross_entropy_with_logits(output.transition_logits, target["transition"].float())
+    completion = torch.nn.functional.binary_cross_entropy_with_logits(output.completion_logits, target["completion"].float())
+    address_values = torch.nn.functional.cross_entropy(
         output.role_address_logits.flatten(0, 1), target["role_address"].flatten(), reduction="none"
     ).reshape_as(target["role_address"])
     address = _masked_mean(address_values, certain[:, None] & target["role_valid"])

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 import json
 from pathlib import Path
 from typing import Any
-from contextlib import ExitStack
 
 import h5py
 import numpy as np
