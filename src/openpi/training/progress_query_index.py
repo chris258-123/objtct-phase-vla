@@ -13,10 +13,9 @@ import numpy as np
 from openpi.training.progress_query import MAX_SLOTS
 from openpi.training.progress_query import NULL_SLOT
 from openpi.training.progress_sidecar import EXPECTED_ELIGIBLE_EPISODES
-from openpi.training.progress_sidecar import ProgressSidecar
 from openpi.training.progress_sidecar import ROLE_NAMES
+from openpi.training.progress_sidecar import ProgressSidecar
 from openpi.training.progress_sidecar import file_sha256
-
 
 FORMAT_VERSION = "progress_query_index_v1"
 ARRAY_SPECS = {

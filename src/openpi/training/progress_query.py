@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
+import math
 
 import torch
-import torch.nn.functional
 from torch import nn
+import torch.nn.functional
 
 from openpi.training.progress_sidecar import PHASE_NAMES
 from openpi.training.progress_sidecar import PRIMITIVE_NAMES
 from openpi.training.progress_sidecar import ROLE_NAMES
-
 
 HISTORY = 8
 MAX_SLOTS = 16
