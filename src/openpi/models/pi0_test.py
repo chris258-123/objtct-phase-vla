@@ -2,6 +2,7 @@ import flax.nnx as nnx
 import jax
 import jax.numpy as jnp
 import numpy as np
+import optax
 import pytest
 
 import openpi.models.pi0_config as _pi0_config
@@ -69,6 +70,115 @@ def test_pi0_all_lora():
     assert len(state) == 17
     assert all("lora" not in p for p in state)
     assert all("llm" in p for p in state)
+
+
+def test_por_freezes_everything_except_adapter():
+    config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        por=True,
+        por_visual_dim=24,
+        por_attention_dim=16,
+    )
+    abstract_model = nnx.eval_shape(config.create, jax.random.key(0))
+    frozen = nnx.state(abstract_model, nnx.All(nnx.Param, config.get_freeze_filter())).flat_state()
+    trainable = nnx.state(
+        abstract_model,
+        nnx.All(nnx.Param, nnx.Not(config.get_freeze_filter())),
+    ).flat_state()
+    assert frozen
+    assert trainable
+    assert all("por_adapter" not in path for path in frozen)
+    assert all("por_adapter" in path for path in trainable)
+
+
+def test_por_zero_projection_preserves_prefix_loss_and_actions_exactly():
+    key = jax.random.key(20)
+    baseline_config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+    )
+    por_config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        por=True,
+        por_visual_dim=24,
+        por_attention_dim=16,
+    )
+    baseline = baseline_config.create(key)
+    _, baseline_state = nnx.split(baseline)
+    por_model = por_config.load(baseline_state.to_pure_dict())
+    observation = por_config.fake_obs(1)
+    actions = por_config.fake_act(1)
+    noise = jax.random.normal(jax.random.key(21), actions.shape)
+    time = jnp.asarray([0.35], dtype=jnp.float32)
+
+    baseline_prefix = baseline.embed_prefix(observation)[0]
+    por_prefix = por_model.embed_prefix(observation)[0]
+    baseline_loss, _ = baseline.compute_loss_with_diagnostics(
+        jax.random.key(22), observation, actions, noise=noise, time=time
+    )
+    por_loss, _ = por_model.compute_loss_with_diagnostics(
+        jax.random.key(23), observation, actions, noise=noise, time=time
+    )
+    baseline_actions = baseline.sample_actions(key, observation, noise=noise, num_steps=2)
+    por_actions = por_model.sample_actions(key, observation, noise=noise, num_steps=2)
+
+    assert jnp.array_equal(baseline_prefix, por_prefix)
+    assert jnp.array_equal(baseline_loss, por_loss)
+    assert jnp.array_equal(baseline_actions, por_actions)
+
+
+def test_por_optimizer_step_does_not_update_frozen_parameters():
+    config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        por=True,
+        por_visual_dim=24,
+        por_attention_dim=16,
+        train_spatial_augmentation=False,
+    )
+    model = config.create(jax.random.key(30))
+    freeze_filter = config.get_freeze_filter()
+    trainable_filter = nnx.All(nnx.Param, nnx.Not(freeze_filter))
+    params = nnx.state(model, trainable_filter)
+    frozen_before = jax.tree.map(
+        lambda value: np.array(jax.device_get(value), copy=True),
+        nnx.state(model, nnx.All(nnx.Param, freeze_filter)).to_pure_dict(),
+    )
+    trainable_before = jax.tree.map(
+        lambda value: np.array(jax.device_get(value), copy=True),
+        params.to_pure_dict(),
+    )
+    gradients = jax.tree.map(jnp.ones_like, params)
+    optimizer = optax.sgd(1e-3)
+    updates, _ = optimizer.update(gradients, optimizer.init(params), params)
+    nnx.update(model, optax.apply_updates(params, updates))
+    frozen_after = jax.tree.map(
+        lambda value: np.asarray(jax.device_get(value)),
+        nnx.state(model, nnx.All(nnx.Param, freeze_filter)).to_pure_dict(),
+    )
+    trainable_after = jax.tree.map(
+        lambda value: np.asarray(jax.device_get(value)),
+        nnx.state(model, trainable_filter).to_pure_dict(),
+    )
+
+    assert all(
+        np.array_equal(before, after)
+        for before, after in zip(jax.tree.leaves(frozen_before), jax.tree.leaves(frozen_after), strict=True)
+    )
+    assert any(
+        not np.array_equal(before, after)
+        for before, after in zip(jax.tree.leaves(trainable_before), jax.tree.leaves(trainable_after), strict=True)
+    )
 
 
 def test_torfa_zero_projection_preserves_dummy_pi05_actions():
@@ -205,3 +315,93 @@ def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable():
 
 def test_spatial_augmentation_default_is_preserved():
     assert _pi0_config.Pi0Config().train_spatial_augmentation
+
+
+def test_phase_guarded_freezes_everything_except_adapter():
+    config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        phase_guarded=True,
+    )
+    abstract_model = nnx.eval_shape(config.create, jax.random.key(50))
+    frozen = nnx.state(abstract_model, nnx.All(nnx.Param, config.get_freeze_filter())).flat_state()
+    trainable = nnx.state(
+        abstract_model,
+        nnx.All(nnx.Param, nnx.Not(config.get_freeze_filter())),
+    ).flat_state()
+    assert frozen
+    assert trainable
+    assert all("phase_guarded_adapter" not in path for path in frozen)
+    assert all("phase_guarded_adapter" in path for path in trainable)
+
+
+def test_phase_guarded_zero_init_preserves_baseline_loss_and_actions_exactly():
+    key = jax.random.key(51)
+    baseline_config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        train_spatial_augmentation=False,
+    )
+    guarded_config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        phase_guarded=True,
+        train_spatial_augmentation=False,
+    )
+    baseline = baseline_config.create(key)
+    _, baseline_state = nnx.split(baseline)
+    guarded = guarded_config.create(key)
+    nnx.update(guarded, baseline_state)
+    observation = guarded_config.fake_obs(1)
+    actions = guarded_config.fake_act(1)
+    noise = jax.random.normal(jax.random.key(52), actions.shape)
+    time = jnp.asarray([0.35], dtype=jnp.float32)
+
+    baseline_loss, _ = baseline.compute_loss_with_diagnostics(
+        jax.random.key(53), observation, actions, noise=noise, time=time
+    )
+    guarded_loss, diagnostics = guarded.compute_loss_with_diagnostics(
+        jax.random.key(54), observation, actions, noise=noise, time=time
+    )
+    baseline_actions = baseline.sample_actions(key, observation, noise=noise, num_steps=2)
+    guarded_actions = guarded.sample_actions(key, observation, noise=noise, num_steps=2)
+
+    assert jnp.array_equal(baseline_loss, guarded_loss)
+    assert jnp.array_equal(baseline_actions, guarded_actions)
+    assert diagnostics["phase_guarded_residual_rms"] == 0.0
+
+
+def test_phase_guarded_optimizer_step_leaves_baseline_parameters_unchanged():
+    config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        phase_guarded=True,
+    )
+    model = config.create(jax.random.key(55))
+    freeze_filter = config.get_freeze_filter()
+    trainable_filter = nnx.All(nnx.Param, nnx.Not(freeze_filter))
+    params = nnx.state(model, trainable_filter)
+    frozen_before = jax.tree.map(
+        lambda value: np.array(jax.device_get(value), copy=True),
+        nnx.state(model, nnx.All(nnx.Param, freeze_filter)).to_pure_dict(),
+    )
+    gradients = jax.tree.map(jnp.ones_like, params)
+    optimizer = optax.sgd(1e-3)
+    updates, _ = optimizer.update(gradients, optimizer.init(params), params)
+    nnx.update(model, optax.apply_updates(params, updates))
+    frozen_after = jax.tree.map(
+        lambda value: np.asarray(jax.device_get(value)),
+        nnx.state(model, nnx.All(nnx.Param, freeze_filter)).to_pure_dict(),
+    )
+    assert all(
+        np.array_equal(before, after)
+        for before, after in zip(jax.tree.leaves(frozen_before), jax.tree.leaves(frozen_after), strict=True)
+    )

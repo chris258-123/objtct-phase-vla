@@ -155,12 +155,79 @@ def train_step(
         compute_with_diagnostics = getattr(model, "compute_loss_with_diagnostics", None)
         if compute_with_diagnostics is None:
             chunked_loss = model.compute_loss(rng, observation, actions, train=True)
+        elif phase_moe_aux_scale is not None:
+            chunked_loss, diagnostics = compute_with_diagnostics(
+                rng,
+                observation,
+                actions,
+                train=True,
+                phase_moe_aux_scale=phase_moe_aux_scale,
+            )
         else:
             chunked_loss, diagnostics = compute_with_diagnostics(rng, observation, actions, train=True)
         return jnp.mean(chunked_loss), diagnostics
 
     train_rng = jax.random.fold_in(rng, state.step)
     observation, actions = batch
+    phase_moe_aux_scale = None
+    if getattr(config.model, "phase_moe", False):
+        if observation.por_phase_probabilities is None:
+            raise ValueError("Phase-MoE training requires Phase probabilities")
+        warmup_steps = max(int(config.num_train_steps * 0.2), 1)
+        anneal_start = warmup_steps + int(0.7 * (config.num_train_steps - warmup_steps))
+        is_warmup = state.step < warmup_steps
+        uniform_phase = jnp.full_like(observation.por_phase_probabilities, 0.25)
+        observation = observation.replace(
+            por_phase_probabilities=jnp.where(
+                is_warmup,
+                uniform_phase,
+                observation.por_phase_probabilities,
+            )
+        )
+        anneal_progress = jnp.clip(
+            (state.step - anneal_start) / max(config.num_train_steps - anneal_start, 1),
+            0.0,
+            1.0,
+        )
+        phase_moe_aux_scale = jnp.where(
+            is_warmup,
+            0.0,
+            1.0 - 0.9 * anneal_progress,
+        )
+    elif getattr(config.model, "phase_guarded", False):
+        if observation.por_phase_probabilities is None:
+            raise ValueError("Phase-guarded training requires predicted Phase probabilities")
+        dropout_rng = jax.random.fold_in(train_rng, 0x50484153)
+        use_uniform = jax.random.bernoulli(
+            dropout_rng,
+            p=config.model.phase_guarded_uniform_dropout,
+            shape=(observation.por_phase_probabilities.shape[0], 1),
+        )
+        uniform_phase = jnp.full_like(observation.por_phase_probabilities, 0.25)
+        observation = observation.replace(
+            por_phase_probabilities=jnp.where(
+                use_uniform,
+                uniform_phase,
+                observation.por_phase_probabilities,
+            )
+        )
+    elif getattr(config.model, "phase_token", False):
+        if observation.por_phase_probabilities is None:
+            raise ValueError("Phase-token training requires Phase probabilities")
+        dropout_rng = jax.random.fold_in(train_rng, 0x5048544B)
+        use_uniform = jax.random.bernoulli(
+            dropout_rng,
+            p=config.model.phase_token_uniform_dropout,
+            shape=(observation.por_phase_probabilities.shape[0], 1),
+        )
+        uniform_phase = jnp.full_like(observation.por_phase_probabilities, 0.25)
+        observation = observation.replace(
+            por_phase_probabilities=jnp.where(
+                use_uniform,
+                uniform_phase,
+                observation.por_phase_probabilities,
+            )
+        )
 
     # Filter out frozen params.
     diff_state = nnx.DiffState(0, config.trainable_filter)

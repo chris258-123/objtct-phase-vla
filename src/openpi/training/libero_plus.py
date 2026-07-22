@@ -18,6 +18,11 @@ import h5py
 import numpy as np
 import torch
 
+from openpi.training.por_sidecar import PorSidecar
+from openpi.training.por_sidecar import PorSplit
+from openpi.training.phase_only_sidecar import PhaseOnlySidecar
+from openpi.training.phase_only_sidecar import PhaseOnlySplit
+
 LiberoPlusSplit = Literal["train", "validation", "evaluation"]
 
 
@@ -392,12 +397,44 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         max_objects: int | None = None,
         split_manifest: LiberoPlusSplitManifest | str | pathlib.Path | None = None,
         split: LiberoPlusSplit | None = None,
+        por_sidecar: PorSidecar | str | pathlib.Path | None = None,
+        por_split: PorSplit | None = None,
+        por_inputs_only: bool = False,
+        phase_only_sidecar: PhaseOnlySidecar | str | pathlib.Path | None = None,
+        phase_only_split: PhaseOnlySplit | None = None,
+        phase_only_inputs_only: bool = False,
     ):
         index_path = None if isinstance(index, LiberoPlusIndex) else pathlib.Path(index)
         self.index = LiberoPlusIndex.load(index_path) if index_path is not None else index
         if max_objects is not None and max_objects != self.index.max_objects:
             raise ValueError(f"LIBERO+ max_objects mismatch: index={self.index.max_objects}, requested={max_objects}")
         self.max_objects = self.index.max_objects
+        self.por_sidecar = (
+            PorSidecar(por_sidecar)
+            if por_sidecar is not None and not isinstance(por_sidecar, PorSidecar)
+            else por_sidecar
+        )
+        if self.por_sidecar is not None and split is not None:
+            raise ValueError("POR uses its frozen Phase split; do not also provide a LIBERO+ split")
+        if (self.por_sidecar is None) != (por_split is None):
+            raise ValueError("por_sidecar and por_split must be provided together")
+        if por_inputs_only and self.por_sidecar is None:
+            raise ValueError("por_inputs_only requires a POR sidecar")
+        self.por_inputs_only = por_inputs_only
+        self.phase_only_sidecar = (
+            PhaseOnlySidecar(phase_only_sidecar)
+            if phase_only_sidecar is not None and not isinstance(phase_only_sidecar, PhaseOnlySidecar)
+            else phase_only_sidecar
+        )
+        if self.por_sidecar is not None and self.phase_only_sidecar is not None:
+            raise ValueError("POR and phase-only sidecars are mutually exclusive")
+        if self.phase_only_sidecar is not None and split is not None:
+            raise ValueError("Phase-only sidecar uses its frozen split; do not also provide a LIBERO+ split")
+        if (self.phase_only_sidecar is None) != (phase_only_split is None):
+            raise ValueError("phase_only_sidecar and phase_only_split must be provided together")
+        if phase_only_inputs_only and self.phase_only_sidecar is None:
+            raise ValueError("phase_only_inputs_only requires a phase-only sidecar")
+        self.phase_only_inputs_only = phase_only_inputs_only
         manifest = (
             LiberoPlusSplitManifest.load(split_manifest)
             if split_manifest is not None and not isinstance(split_manifest, LiberoPlusSplitManifest)
@@ -445,6 +482,20 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
                 self.entries = tuple(
                     entry for entry in self.index.entries if (entry.suite, entry.task, entry.demo) in demo_membership
                 )
+        if self.por_sidecar is not None:
+            assert por_split is not None
+            self.entries = tuple(
+                entry for entry in self.entries if self.por_sidecar.has(_entry_sample_id(entry), por_split)
+            )
+            if not self.entries:
+                raise ValueError(f"POR split {por_split!r} has no action-eligible LIBERO+ samples")
+        if self.phase_only_sidecar is not None:
+            assert phase_only_split is not None
+            self.entries = tuple(
+                entry for entry in self.entries if self.phase_only_sidecar.has(_entry_sample_id(entry), phase_only_split)
+            )
+            if not self.entries:
+                raise ValueError(f"Phase-only split {phase_only_split!r} has no action-eligible LIBERO+ samples")
         self._handles: dict[str, h5py.File] = {}
         self._metainfo: dict[str, dict[str, Any]] = {}
 
@@ -482,10 +533,32 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         # indices are valid for early frames, so gather them explicitly.
         base_history = np.stack([np.asarray(demo["obs/agentview_rgb"][int(i)]) for i in history_indices])
         wrist_history = np.stack([np.asarray(demo["obs/eye_in_hand_rgb"][int(i)]) for i in history_indices])
+        # Phase-only action controls use the released orientation protocol from
+        # Phase Query: horizontal flip before OpenPI image preprocessing. Keep
+        # the legacy POR path untouched so old artifacts remain reproducible.
+        if self.phase_only_sidecar is not None:
+            base = np.flip(base, axis=1).copy()
+            wrist = np.flip(wrist, axis=1).copy()
+            base_history = np.flip(base_history, axis=2).copy()
+            wrist_history = np.flip(wrist_history, axis=2).copy()
         state = np.concatenate(
             [np.asarray(demo["obs/ee_states"][frame]), np.asarray(demo["obs/gripper_states"][frame])], axis=-1
         ).astype(np.float32)
         actions = np.asarray(demo["actions"][frame : frame + self.index.action_horizon], dtype=np.float32)
+        sample_id = f"{entry.suite}/{entry.task}/{entry.demo}/{frame}"
+        if self.por_inputs_only or self.phase_only_inputs_only:
+            result = {
+                "observation/image": base,
+                "observation/wrist_image": wrist,
+                "observation/state": state,
+                "actions": actions,
+                "prompt": task_info["task_description"],
+                "sample_id": sample_id,
+            }
+            sidecar = self.por_sidecar or self.phase_only_sidecar
+            assert sidecar is not None
+            result.update(sidecar.lookup(sample_id))
+            return result
         segmentation_history = np.stack(
             [
                 np.stack(
@@ -547,7 +620,7 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
                         segmentation_history[history_offset, view_index] == object_id
                     )
 
-        return {
+        result = {
             "observation/image": base,
             "observation/wrist_image": wrist,
             "observation/state": state,
@@ -565,5 +638,10 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
                 "base_0_rgb": base_history,
                 "left_wrist_0_rgb": wrist_history,
             },
-            "sample_id": f"{entry.suite}/{entry.task}/{entry.demo}/{frame}",
+            "sample_id": sample_id,
         }
+        if self.por_sidecar is not None:
+            result.update(self.por_sidecar.lookup(sample_id))
+        if self.phase_only_sidecar is not None:
+            result.update(self.phase_only_sidecar.lookup(sample_id))
+        return result

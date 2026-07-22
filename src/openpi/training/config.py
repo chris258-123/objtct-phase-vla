@@ -107,6 +107,12 @@ class DataConfig:
     libero_plus_split: Literal["train", "validation", "evaluation"] | None = None
     libero_plus_max_objects: int = 32
     libero_plus_history_frames: int = 3
+    libero_plus_por_sidecar: str | None = None
+    libero_plus_por_split: Literal["train", "validation", "test"] | None = None
+    libero_plus_por_inputs_only: bool = False
+    libero_plus_phase_only_sidecar: str | None = None
+    libero_plus_phase_only_split: Literal["train", "validation", "test"] | None = None
+    libero_plus_phase_only_inputs_only: bool = False
 
 
 class GroupFactory(Protocol):
@@ -374,9 +380,15 @@ class LiberoPlusDataConfig(DataConfigFactory):
     root: str = "/root/autodl-tmp/slotvla_project/datasets/libero-plus"
     index_path: str = "/root/autodl-tmp/slotvla_project/openpi/assets/libero_plus/index.json"
     split_manifest_path: str = "/root/autodl-tmp/slotvla_project/openpi/protocol/manifests/libero_plus_seed42.json"
-    split: Literal["train", "validation", "evaluation"] = "train"
+    split: Literal["train", "validation", "evaluation"] | None = "train"
     max_objects: int = 32
     history_frames: int = 3
+    por_sidecar_path: str | None = None
+    por_split: Literal["train", "validation", "test"] | None = None
+    por_inputs_only: bool = False
+    phase_only_sidecar_path: str | None = None
+    phase_only_split: Literal["train", "validation", "test"] | None = None
+    phase_only_inputs_only: bool = False
 
     @override
     def create(self, assets_dirs: pathlib.Path, model_config: _model.BaseModelConfig) -> DataConfig:
@@ -385,41 +397,84 @@ class LiberoPlusDataConfig(DataConfigFactory):
             raise FileNotFoundError(
                 f"LIBERO+ index not found at {index_path}; run scripts/index_libero_plus.py before training."
             )
-        split_manifest_path = pathlib.Path(self.split_manifest_path).expanduser()
-        if not split_manifest_path.exists():
+        split_manifest_path = pathlib.Path(self.split_manifest_path).expanduser() if self.split is not None else None
+        if split_manifest_path is not None and not split_manifest_path.exists():
             raise FileNotFoundError(
                 f"LIBERO+ split manifest not found at {split_manifest_path}; "
                 "run scripts/build_libero_plus_split.py before training."
             )
-        repack_transform = _transforms.Group(
-            inputs=[
-                _transforms.RepackTransform(
-                    {
-                        "observation/image": "observation/image",
-                        "observation/wrist_image": "observation/wrist_image",
-                        "observation/state": "observation/state",
-                        "actions": "actions",
-                        "prompt": "prompt",
-                        "object_boxes": "object_boxes",
-                        "object_masks": "object_masks",
-                        "object_ids": "object_ids",
-                        "object_relevance": "object_relevance",
-                        "object_mask_valid": "object_mask_valid",
-                        "segmentations": {
-                            "base_0_rgb": "segmentations/base_0_rgb",
-                            "left_wrist_0_rgb": "segmentations/left_wrist_0_rgb",
-                        },
-                        "segmentation_history": "segmentation_history",
-                        "structural_domain_valid": "structural_domain_valid",
-                        "image_history": {
-                            "base_0_rgb": "image_history/base_0_rgb",
-                            "left_wrist_0_rgb": "image_history/left_wrist_0_rgb",
-                        },
-                        "sample_id": "sample_id",
-                    }
+        if self.por_sidecar_path is not None:
+            if not getattr(model_config, "por", False):
+                raise ValueError("A POR sidecar requires a POR-enabled model")
+            if self.split is not None or self.por_split is None:
+                raise ValueError("POR data must use split=None and a frozen por_split")
+            if not pathlib.Path(self.por_sidecar_path).expanduser().exists():
+                raise FileNotFoundError(f"POR sidecar not found at {self.por_sidecar_path}")
+        elif self.por_split is not None:
+            raise ValueError("por_split requires por_sidecar_path")
+        if self.por_inputs_only and self.por_sidecar_path is None:
+            raise ValueError("por_inputs_only requires por_sidecar_path")
+        if self.phase_only_sidecar_path is not None:
+            if not (
+                getattr(model_config, "phase_only", False)
+                or getattr(model_config, "phase_moe", False)
+                or getattr(model_config, "phase_guarded", False)
+                or getattr(model_config, "phase_token", False)
+            ):
+                raise ValueError(
+                    "A phase-only sidecar requires a phase_only-, phase_moe-, phase_guarded-, or phase_token-enabled model"
                 )
-            ]
-        )
+            if self.split is not None or self.phase_only_split is None:
+                raise ValueError("Phase-only data must use split=None and a frozen phase_only_split")
+            if self.por_sidecar_path is not None:
+                raise ValueError("POR and phase-only sidecars cannot be combined")
+            if not pathlib.Path(self.phase_only_sidecar_path).expanduser().exists():
+                raise FileNotFoundError(f"Phase-only sidecar not found at {self.phase_only_sidecar_path}")
+        elif self.phase_only_split is not None:
+            raise ValueError("phase_only_split requires phase_only_sidecar_path")
+        if self.phase_only_inputs_only and self.phase_only_sidecar_path is None:
+            raise ValueError("phase_only_inputs_only requires phase_only_sidecar_path")
+        repack_mapping = {
+            "observation/image": "observation/image",
+            "observation/wrist_image": "observation/wrist_image",
+            "observation/state": "observation/state",
+            "actions": "actions",
+            "prompt": "prompt",
+            "sample_id": "sample_id",
+        }
+        if not (self.por_inputs_only or self.phase_only_inputs_only):
+            repack_mapping.update(
+                {
+                    "object_boxes": "object_boxes",
+                    "object_masks": "object_masks",
+                    "object_ids": "object_ids",
+                    "object_relevance": "object_relevance",
+                    "object_mask_valid": "object_mask_valid",
+                    "segmentations": {
+                        "base_0_rgb": "segmentations/base_0_rgb",
+                        "left_wrist_0_rgb": "segmentations/left_wrist_0_rgb",
+                    },
+                    "segmentation_history": "segmentation_history",
+                    "structural_domain_valid": "structural_domain_valid",
+                    "image_history": {
+                        "base_0_rgb": "image_history/base_0_rgb",
+                        "left_wrist_0_rgb": "image_history/left_wrist_0_rgb",
+                    },
+                }
+            )
+        if self.por_sidecar_path is not None:
+            repack_mapping.update(
+                {
+                    "por_visual_slots": "por_visual_slots",
+                    "por_geometry": "por_geometry",
+                    "por_router_probabilities": "por_router_probabilities",
+                    "por_phase_probabilities": "por_phase_probabilities",
+                    "por_proposal_mask": "por_proposal_mask",
+                }
+            )
+        if self.phase_only_sidecar_path is not None:
+            repack_mapping.update({"por_phase_probabilities": "por_phase_probabilities"})
+        repack_transform = _transforms.Group(inputs=[_transforms.RepackTransform(repack_mapping)])
         return dataclasses.replace(
             self.create_base_config(assets_dirs, model_config),
             repack_transforms=repack_transform,
@@ -430,10 +485,16 @@ class LiberoPlusDataConfig(DataConfigFactory):
             model_transforms=ModelTransformFactory()(model_config),
             libero_plus_root=self.root,
             libero_plus_index=str(index_path),
-            libero_plus_split_manifest=str(split_manifest_path),
+            libero_plus_split_manifest=str(split_manifest_path) if split_manifest_path is not None else None,
             libero_plus_split=self.split,
             libero_plus_max_objects=self.max_objects,
             libero_plus_history_frames=self.history_frames,
+            libero_plus_por_sidecar=self.por_sidecar_path,
+            libero_plus_por_split=self.por_split,
+            libero_plus_por_inputs_only=self.por_inputs_only,
+            libero_plus_phase_only_sidecar=self.phase_only_sidecar_path,
+            libero_plus_phase_only_split=self.phase_only_split,
+            libero_plus_phase_only_inputs_only=self.phase_only_inputs_only,
         )
 
 
@@ -1020,6 +1081,134 @@ _CONFIGS = [
             "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params"
         ),
         num_train_steps=30_000,
+    ),
+    TrainConfig(
+        name="phase_moe_pi05_libero_matched_flow",
+        model=pi0_config.Pi0Config(
+            pi05=True,
+            action_horizon=10,
+            discrete_state_input=False,
+            phase_moe=True,
+            train_spatial_augmentation=False,
+        ),
+        data=LiberoPlusDataConfig(
+            assets=AssetsConfig(
+                assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
+                asset_id="physical-intelligence/libero",
+            ),
+            split=None,
+            phase_only_sidecar_path=(
+                "/root/autodl-tmp/phase/action_conditioning/phase_only/sidecar_oracle_official_manifest_v1"
+            ),
+            phase_only_split="train",
+            phase_only_inputs_only=True,
+        ),
+        seed=42,
+        batch_size=8,
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=500,
+            peak_lr=1e-5,
+            decay_steps=30_000,
+            decay_lr=1e-6,
+        ),
+        optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
+        ema_decay=0.999,
+        freeze_filter=nnx.Not(
+            nnx_utils.PathRegex(
+                ".*(action_in_proj|action_out_proj|time_mlp|PaliGemma/llm.*_1|phase_moe_adapter).*"
+            )
+        ),
+        weight_loader=weight_loaders.CheckpointWeightLoader(
+            "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params",
+            missing_regex=".*phase_moe_adapter.*",
+        ),
+        num_train_steps=30_000,
+    ),
+    TrainConfig(
+        name="phase_guarded_pi05_libero_matched_flow",
+        model=pi0_config.Pi0Config(
+            pi05=True,
+            action_horizon=10,
+            discrete_state_input=False,
+            phase_guarded=True,
+            train_spatial_augmentation=False,
+        ),
+        data=LiberoPlusDataConfig(
+            assets=AssetsConfig(
+                assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
+                asset_id="physical-intelligence/libero",
+            ),
+            split=None,
+            phase_only_sidecar_path=(
+                "/root/autodl-tmp/phase/action_conditioning/phase_only/sidecar_predicted_official_manifest_v1"
+            ),
+            phase_only_split="train",
+            phase_only_inputs_only=True,
+        ),
+        seed=42,
+        batch_size=8,
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=100,
+            peak_lr=3e-4,
+            decay_steps=5_000,
+            decay_lr=3e-5,
+        ),
+        optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
+        ema_decay=0.999,
+        freeze_filter=nnx.Not(nnx_utils.PathRegex(".*phase_guarded_adapter.*")),
+        weight_loader=weight_loaders.CheckpointWeightLoader(
+            (
+                "/root/autodl-tmp/slotvla_project/checkpoints/torfa_v2_b35331c/"
+                "pi05_libero_matched_flow/matched_flow_30k_seed42_b35331c_gpu0/29999/params"
+            ),
+            missing_regex=".*phase_guarded_adapter.*",
+        ),
+        num_train_steps=5_000,
+        save_interval=1_000,
+        keep_period=1_000,
+    ),
+    TrainConfig(
+        name="phase_token_pi05_libero_matched_flow",
+        model=pi0_config.Pi0Config(
+            pi05=True,
+            action_horizon=10,
+            discrete_state_input=False,
+            phase_token=True,
+            train_spatial_augmentation=False,
+        ),
+        data=LiberoPlusDataConfig(
+            assets=AssetsConfig(
+                assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
+                asset_id="physical-intelligence/libero",
+            ),
+            split=None,
+            phase_only_sidecar_path=(
+                "/root/autodl-tmp/phase/action_conditioning/phase_only/sidecar_predicted_official_manifest_v1"
+            ),
+            phase_only_split="train",
+            phase_only_inputs_only=True,
+        ),
+        seed=42,
+        batch_size=8,
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=100,
+            peak_lr=2e-4,
+            decay_steps=5_000,
+            decay_lr=2e-5,
+        ),
+        optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
+        ema_decay=0.999,
+        freeze_filter=nnx.Not(nnx_utils.PathRegex(".*phase_token_adapter.*")),
+        weight_loader=weight_loaders.CheckpointWeightLoader(
+            (
+                "/root/autodl-tmp/slotvla_project/checkpoints/torfa_v2_b35331c/"
+                "pi05_libero_matched_flow/matched_flow_30k_seed42_b35331c_gpu0/29999/params"
+            ),
+            missing_regex=".*phase_token_adapter.*",
+        ),
+        num_train_steps=5_000,
+        save_interval=1_000,
+        keep_period=1_000,
     ),
     #
     # Fine-tuning Aloha configs.

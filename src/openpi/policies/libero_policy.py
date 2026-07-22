@@ -82,6 +82,11 @@ class LiberoInputs(transforms.DataTransformFn):
             "segmentation_history",
             "image_history",
             "structural_domain_valid",
+            "por_visual_slots",
+            "por_geometry",
+            "por_router_probabilities",
+            "por_phase_probabilities",
+            "por_proposal_mask",
             "sample_id",
         ):
             if key in data:

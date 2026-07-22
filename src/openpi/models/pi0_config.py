@@ -33,6 +33,50 @@ class Pi0Config(_model.BaseModelConfig):
     discrete_state_input: bool = None  # type: ignore
     train_spatial_augmentation: bool = True
 
+    # Frozen Phase Query + learned-proposal Router action-conditioning adapter.
+    # Disabled by default so official pi0/pi0.5 parameter trees are unchanged.
+    por: bool = False
+    por_num_slots: int = 16
+    por_visual_dim: int = 2048
+    por_geometry_dim: int = 8
+    por_phase_dim: int = 4
+    por_attention_dim: int = 256
+
+    # Clean control adapter: consumes only phase probabilities, never object
+    # proposals, geometry, Router probabilities, or tracking fields.
+    phase_only: bool = False
+    phase_only_phase_dim: int = 4
+    phase_only_attention_dim: int = 256
+
+    # Parameter-efficient Phase-aware MoE residual on action flow outputs.
+    phase_moe: bool = False
+    phase_moe_phase_dim: int = 4
+    phase_moe_hidden_dim: int = 256
+    phase_moe_expert_dim: int = 128
+    phase_moe_experts_per_phase: int = 2
+    phase_moe_phase_weight: float = 0.01
+    phase_moe_route_weight: float = 0.02
+    phase_moe_balance_weight: float = 1e-4
+
+    # Guarded Phase-only residual. The pretrained policy stays fully frozen;
+    # only this fixed-mixture residual branch is trainable.
+    phase_guarded: bool = False
+    phase_guarded_phase_dim: int = 4
+    phase_guarded_hidden_dim: int = 128
+    phase_guarded_expert_dim: int = 64
+    phase_guarded_residual_cap: float = 0.1
+    phase_guarded_consistency_weight: float = 0.01
+    phase_guarded_uniform_dropout: float = 0.15
+
+    # Centered low-rank Phase modulation on action tokens. Uniform Phase is an
+    # exact bypass, including after the adapter has been trained.
+    phase_token: bool = False
+    phase_token_phase_dim: int = 4
+    phase_token_rank: int = 32
+    phase_token_residual_cap: float = 0.02
+    phase_token_consistency_weight: float = 0.05
+    phase_token_uniform_dropout: float = 0.15
+
     # Native temporal object-relation flow adapter. Disabled by default so the
     # released pi0/pi0.5 configurations retain their exact parameter tree.
     torfa: bool = False
@@ -69,6 +113,50 @@ class Pi0Config(_model.BaseModelConfig):
             ]
         if self.torfa_variant not in ("legacy_v1", "sif_v1"):
             raise ValueError(f"Unsupported TORFA variant: {self.torfa_variant!r}")
+        if sum((self.por, self.phase_only, self.phase_moe, self.phase_guarded, self.phase_token, self.torfa)) > 1:
+            raise ValueError(
+                "POR, phase_only, phase_moe, phase_guarded, phase_token, and TORFA adapters cannot be enabled together"
+            )
+        if (
+            min(
+                self.por_num_slots,
+                self.por_visual_dim,
+                self.por_geometry_dim,
+                self.por_phase_dim,
+                self.por_attention_dim,
+            )
+            <= 0
+        ):
+            raise ValueError("POR dimensions must be positive")
+        if min(self.phase_only_phase_dim, self.phase_only_attention_dim) <= 0:
+            raise ValueError("Phase-only dimensions must be positive")
+        if min(
+            self.phase_moe_phase_dim,
+            self.phase_moe_hidden_dim,
+            self.phase_moe_expert_dim,
+            self.phase_moe_experts_per_phase,
+        ) <= 0:
+            raise ValueError("Phase-MoE dimensions must be positive")
+        if min(
+            self.phase_guarded_phase_dim,
+            self.phase_guarded_hidden_dim,
+            self.phase_guarded_expert_dim,
+        ) <= 0:
+            raise ValueError("Phase-guarded dimensions must be positive")
+        if self.phase_guarded_residual_cap <= 0.0:
+            raise ValueError("phase_guarded_residual_cap must be positive")
+        if self.phase_guarded_consistency_weight < 0.0:
+            raise ValueError("phase_guarded_consistency_weight must be non-negative")
+        if not 0.0 <= self.phase_guarded_uniform_dropout <= 1.0:
+            raise ValueError("phase_guarded_uniform_dropout must be in [0, 1]")
+        if min(self.phase_token_phase_dim, self.phase_token_rank) <= 0:
+            raise ValueError("Phase-token dimensions must be positive")
+        if self.phase_token_residual_cap <= 0.0:
+            raise ValueError("phase_token_residual_cap must be positive")
+        if self.phase_token_consistency_weight < 0.0:
+            raise ValueError("phase_token_consistency_weight must be non-negative")
+        if not 0.0 <= self.phase_token_uniform_dropout <= 1.0:
+            raise ValueError("phase_token_uniform_dropout must be in [0, 1]")
 
     @property
     @override
@@ -101,6 +189,41 @@ class Pi0Config(_model.BaseModelConfig):
                     "right_wrist_0_rgb": image_mask_spec,
                 },
                 state=jax.ShapeDtypeStruct([batch_size, self.action_dim], jnp.float32),
+                por_visual_slots=(
+                    jax.ShapeDtypeStruct([batch_size, self.por_num_slots, self.por_visual_dim], jnp.float16)
+                    if self.por
+                    else None
+                ),
+                por_geometry=(
+                    jax.ShapeDtypeStruct([batch_size, self.por_num_slots, self.por_geometry_dim], jnp.float16)
+                    if self.por
+                    else None
+                ),
+                por_router_probabilities=(
+                    jax.ShapeDtypeStruct([batch_size, self.por_num_slots], jnp.float16) if self.por else None
+                ),
+                por_phase_probabilities=(
+                    jax.ShapeDtypeStruct(
+                        [
+                            batch_size,
+                            self.phase_guarded_phase_dim
+                            if self.phase_guarded
+                            else self.phase_token_phase_dim
+                            if self.phase_token
+                            else self.phase_moe_phase_dim
+                            if self.phase_moe
+                            else self.phase_only_phase_dim
+                            if self.phase_only
+                            else self.por_phase_dim,
+                        ],
+                        jnp.float16,
+                    )
+                    if (self.por or self.phase_only or self.phase_moe or self.phase_guarded or self.phase_token)
+                    else None
+                ),
+                por_proposal_mask=(
+                    jax.ShapeDtypeStruct([batch_size, self.por_num_slots], jnp.bool_) if self.por else None
+                ),
                 tokenized_prompt=jax.ShapeDtypeStruct([batch_size, self.max_token_len], jnp.int32),
                 tokenized_prompt_mask=jax.ShapeDtypeStruct([batch_size, self.max_token_len], bool),
             )
@@ -110,6 +233,16 @@ class Pi0Config(_model.BaseModelConfig):
 
     def get_freeze_filter(self) -> nnx.filterlib.Filter:
         """Returns the freeze filter based on the model config."""
+        if self.por:
+            return nnx.Not(nnx_utils.PathRegex(".*por_adapter/.*"))
+        if self.phase_only:
+            return nnx.Not(nnx_utils.PathRegex(".*phase_only_adapter/.*"))
+        if self.phase_moe:
+            return nnx.Not(nnx_utils.PathRegex(".*phase_moe_adapter/.*"))
+        if self.phase_guarded:
+            return nnx.Not(nnx_utils.PathRegex(".*phase_guarded_adapter/.*"))
+        if self.phase_token:
+            return nnx.Not(nnx_utils.PathRegex(".*phase_token_adapter/.*"))
         filters = []
         has_lora = False
         gemma_params_filter = nnx_utils.PathRegex(".*llm.*")

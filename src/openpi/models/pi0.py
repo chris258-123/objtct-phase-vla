@@ -9,6 +9,11 @@ from typing_extensions import override
 
 from openpi.models import model as _model
 from openpi.models import pi0_config
+from openpi.models import phase_guarded as _phase_guarded
+from openpi.models import phase_moe as _phase_moe
+from openpi.models import phase_only as _phase_only
+from openpi.models import phase_token as _phase_token
+from openpi.models import por as _por
 from openpi.models import sif as _sif
 import openpi.models.gemma as _gemma
 import openpi.models.siglip as _siglip
@@ -92,6 +97,70 @@ class Pi0(_model.BaseModel):
         )
         img.lazy_init(next(iter(config.fake_obs().images.values())), train=False, rngs=rngs)
         self.PaliGemma = nnx.Dict(llm=llm, img=img)
+        self.por_adapter = (
+            _por.PorAdapter(
+                paligemma_config.width,
+                visual_dim=config.por_visual_dim,
+                geometry_dim=config.por_geometry_dim,
+                phase_dim=config.por_phase_dim,
+                attention_dim=config.por_attention_dim,
+                rngs=rngs,
+            )
+            if config.por
+            else None
+        )
+        self.phase_only_adapter = (
+            _phase_only.PhaseOnlyAdapter(
+                paligemma_config.width,
+                phase_dim=config.phase_only_phase_dim,
+                attention_dim=config.phase_only_attention_dim,
+                rngs=rngs,
+            )
+            if config.phase_only
+            else None
+        )
+        self.phase_moe_adapter = (
+            _phase_moe.PhaseMoEActionAdapter(
+                action_expert_config.width,
+                config.action_dim,
+                phase_dim=config.phase_moe_phase_dim,
+                hidden_dim=config.phase_moe_hidden_dim,
+                expert_dim=config.phase_moe_expert_dim,
+                experts_per_phase=config.phase_moe_experts_per_phase,
+                rngs=rngs,
+            )
+            if config.phase_moe
+            else None
+        )
+        self.phase_moe_phase_weight = config.phase_moe_phase_weight
+        self.phase_moe_route_weight = config.phase_moe_route_weight
+        self.phase_moe_balance_weight = config.phase_moe_balance_weight
+        self.phase_guarded_adapter = (
+            _phase_guarded.PhaseGuardedActionAdapter(
+                action_expert_config.width,
+                config.action_dim,
+                phase_dim=config.phase_guarded_phase_dim,
+                hidden_dim=config.phase_guarded_hidden_dim,
+                expert_dim=config.phase_guarded_expert_dim,
+                residual_cap=config.phase_guarded_residual_cap,
+                rngs=rngs,
+            )
+            if config.phase_guarded
+            else None
+        )
+        self.phase_guarded_consistency_weight = config.phase_guarded_consistency_weight
+        self.phase_token_adapter = (
+            _phase_token.PhaseTokenAdapter(
+                action_expert_config.width,
+                phase_dim=config.phase_token_phase_dim,
+                rank=config.phase_token_rank,
+                residual_cap=config.phase_token_residual_cap,
+                rngs=rngs,
+            )
+            if config.phase_token
+            else None
+        )
+        self.phase_token_consistency_weight = config.phase_token_consistency_weight
         if not config.torfa:
             self.torfa = None
         elif config.torfa_variant == "legacy_v1":
@@ -194,6 +263,33 @@ class Pi0(_model.BaseModel):
         input_mask = jnp.concatenate(input_mask, axis=1)
         ar_mask = jnp.array(ar_mask)
         torfa_output = None
+        if self.por_adapter is not None:
+            required_inputs = {
+                "por_visual_slots": obs.por_visual_slots,
+                "por_geometry": obs.por_geometry,
+                "por_router_probabilities": obs.por_router_probabilities,
+                "por_phase_probabilities": obs.por_phase_probabilities,
+                "por_proposal_mask": obs.por_proposal_mask,
+            }
+            missing_inputs = [name for name, value in required_inputs.items() if value is None]
+            if missing_inputs:
+                raise ValueError(f"POR requires sidecar inputs: {', '.join(missing_inputs)}")
+            dense_tokens = jnp.concatenate(dense_image_tokens, axis=1)
+            por_output = self.por_adapter(
+                dense_tokens,
+                obs.por_visual_slots,
+                obs.por_geometry,
+                obs.por_router_probabilities,
+                obs.por_phase_probabilities,
+                obs.por_proposal_mask,
+            )
+            tokens = tokens.at[:, : dense_tokens.shape[1], :].add(por_output.residual)
+        if self.phase_only_adapter is not None:
+            if obs.por_phase_probabilities is None:
+                raise ValueError("phase_only requires por_phase_probabilities")
+            dense_tokens = jnp.concatenate(dense_image_tokens, axis=1)
+            phase_residual = self.phase_only_adapter(dense_tokens, obs.por_phase_probabilities)
+            tokens = tokens.at[:, : dense_tokens.shape[1], :].add(phase_residual)
         if self.torfa is not None:
             temporal_visual_tokens = jnp.concatenate(
                 [temporal_tokens_by_view[name] for name in torfa_view_names], axis=2
@@ -275,6 +371,7 @@ class Pi0(_model.BaseModel):
         train: bool = False,
         noise: _model.Actions | None = None,
         time: at.Float[at.Array, "*b"] | None = None,
+        phase_moe_aux_scale: at.Float[at.Array, ""] | float = 0.0,
     ) -> tuple[at.Float[at.Array, "*b ah"], dict[str, at.Array]]:
         preprocess_rng, noise_rng, time_rng = jax.random.split(rng, 3)
         # TORFA labels are defined in the unaugmented camera geometry. Spatial
@@ -381,10 +478,79 @@ class Pi0(_model.BaseModel):
         (prefix_out, suffix_out), _ = self.PaliGemma.llm(
             [prefix_tokens, suffix_tokens], mask=attn_mask, positions=positions, adarms_cond=[None, adarms_cond]
         )
-        v_t = self.action_out_proj(suffix_out[:, -self.action_horizon :])
+        action_tokens = suffix_out[:, -self.action_horizon :]
+        phase_token_output = None
+        if self.phase_token_adapter is not None:
+            if observation.por_phase_probabilities is None:
+                raise ValueError("phase_token requires por_phase_probabilities")
+            phase_token_output = self.phase_token_adapter(
+                action_tokens, observation.por_phase_probabilities
+            )
+            action_tokens = action_tokens + phase_token_output.residual
+        v_t = self.action_out_proj(action_tokens)
+        phase_moe_output = None
+        phase_guarded_output = None
+        if self.phase_moe_adapter is not None:
+            if observation.por_phase_probabilities is None:
+                raise ValueError("phase_moe requires por_phase_probabilities")
+            phase_moe_output = self.phase_moe_adapter(action_tokens, observation.por_phase_probabilities)
+            v_t = v_t + phase_moe_output.residual
+        if self.phase_guarded_adapter is not None:
+            if observation.por_phase_probabilities is None:
+                raise ValueError("phase_guarded requires por_phase_probabilities")
+            phase_guarded_output = self.phase_guarded_adapter(action_tokens, observation.por_phase_probabilities)
+            v_t = v_t + phase_guarded_output.residual
 
         flow_loss = jnp.mean(jnp.square(v_t - u_t), axis=-1)
         pure_flow_loss = jnp.mean(flow_loss)
+        if phase_moe_output is not None:
+            aux_loss = phase_moe_aux_scale * (
+                self.phase_moe_phase_weight * phase_moe_output.phase_loss
+                + self.phase_moe_route_weight * phase_moe_output.route_loss
+                + self.phase_moe_balance_weight * phase_moe_output.load_balance_loss
+            )
+            flow_loss = flow_loss + aux_loss
+            diagnostics.update(
+                {
+                    "phase_moe_flow_loss": pure_flow_loss,
+                    "phase_moe_aux_loss": aux_loss,
+                    "phase_moe_phase_loss": phase_moe_output.phase_loss,
+                    "phase_moe_route_loss": phase_moe_output.route_loss,
+                    "phase_moe_load_balance_loss": phase_moe_output.load_balance_loss,
+                    "phase_moe_route_entropy": phase_moe_output.route_entropy,
+                    "phase_moe_expert_usage": phase_moe_output.expert_usage,
+                    "phase_moe_valid_fraction": phase_moe_output.phase_valid_fraction,
+                    "phase_moe_residual_rms": jnp.sqrt(
+                        jnp.mean(jnp.square(phase_moe_output.residual.astype(jnp.float32)))
+                    ),
+                }
+            )
+        if phase_guarded_output is not None:
+            consistency_loss = jnp.mean(jnp.square(phase_guarded_output.residual.astype(jnp.float32)))
+            flow_loss = flow_loss + self.phase_guarded_consistency_weight * consistency_loss
+            diagnostics.update(
+                {
+                    "phase_guarded_flow_loss": pure_flow_loss,
+                    "phase_guarded_consistency_loss": consistency_loss,
+                    "phase_guarded_residual_rms": jnp.sqrt(consistency_loss),
+                    "phase_guarded_residual_max_abs": jnp.max(
+                        jnp.abs(phase_guarded_output.residual.astype(jnp.float32))
+                    ),
+                }
+            )
+        if phase_token_output is not None:
+            consistency_loss = jnp.mean(jnp.square(phase_token_output.residual.astype(jnp.float32)))
+            flow_loss = flow_loss + self.phase_token_consistency_weight * consistency_loss
+            diagnostics.update(
+                {
+                    "phase_token_flow_loss": pure_flow_loss,
+                    "phase_token_consistency_loss": consistency_loss,
+                    "phase_token_residual_rms": jnp.sqrt(consistency_loss),
+                    "phase_token_residual_max_abs": jnp.max(
+                        jnp.abs(phase_token_output.residual.astype(jnp.float32))
+                    ),
+                }
+            )
         if self.torfa is not None:
             flow_loss = self.torfa_flow_weight * flow_loss + self.torfa_structural_weight * structural_loss
             diagnostics.update(
@@ -413,8 +579,17 @@ class Pi0(_model.BaseModel):
         train: bool = False,
         noise: _model.Actions | None = None,
         time: at.Float[at.Array, "*b"] | None = None,
+        phase_moe_aux_scale: at.Float[at.Array, ""] | float = 0.0,
     ) -> tuple[at.Float[at.Array, "*b ah"], dict[str, at.Array]]:
-        return self._compute_loss_impl(rng, observation, actions, train=train, noise=noise, time=time)
+        return self._compute_loss_impl(
+            rng,
+            observation,
+            actions,
+            train=train,
+            noise=noise,
+            time=time,
+            phase_moe_aux_scale=phase_moe_aux_scale,
+        )
 
     @override
     def sample_actions(
@@ -469,7 +644,26 @@ class Pi0(_model.BaseModel):
                 adarms_cond=[None, adarms_cond],
             )
             assert prefix_out is None
-            v_t = self.action_out_proj(suffix_out[:, -self.action_horizon :])
+            action_tokens = suffix_out[:, -self.action_horizon :]
+            if self.phase_token_adapter is not None:
+                if observation.por_phase_probabilities is None:
+                    raise ValueError("phase_token requires por_phase_probabilities")
+                action_tokens = action_tokens + self.phase_token_adapter(
+                    action_tokens, observation.por_phase_probabilities
+                ).residual
+            v_t = self.action_out_proj(action_tokens)
+            if self.phase_moe_adapter is not None:
+                if observation.por_phase_probabilities is None:
+                    raise ValueError("phase_moe requires por_phase_probabilities")
+                v_t = v_t + self.phase_moe_adapter(
+                    action_tokens, observation.por_phase_probabilities
+                ).residual
+            if self.phase_guarded_adapter is not None:
+                if observation.por_phase_probabilities is None:
+                    raise ValueError("phase_guarded requires por_phase_probabilities")
+                v_t = v_t + self.phase_guarded_adapter(
+                    action_tokens, observation.por_phase_probabilities
+                ).residual
 
             return x_t + dt * v_t, time + dt
 

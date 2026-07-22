@@ -147,6 +147,12 @@ def create_torch_dataset(
             max_objects=data_config.libero_plus_max_objects,
             split_manifest=data_config.libero_plus_split_manifest,
             split=data_config.libero_plus_split,
+            por_sidecar=data_config.libero_plus_por_sidecar,
+            por_split=data_config.libero_plus_por_split,
+            por_inputs_only=data_config.libero_plus_por_inputs_only,
+            phase_only_sidecar=data_config.libero_plus_phase_only_sidecar,
+            phase_only_split=data_config.libero_plus_phase_only_split,
+            phase_only_inputs_only=data_config.libero_plus_phase_only_inputs_only,
         )
     if repo_id == "fake":
         return FakeDataset(model_config, num_samples=1024)

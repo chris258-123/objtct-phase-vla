@@ -94,6 +94,14 @@ class Observation(Generic[ArrayT]):
     # Low-dimensional robot state.
     state: at.Float[ArrayT, "*b s"]
 
+    # Optional frozen proposal-Router sidecar inputs. These are inference-time
+    # signals, never ground-truth object labels.
+    por_visual_slots: ArrayT | None = None
+    por_geometry: ArrayT | None = None
+    por_router_probabilities: ArrayT | None = None
+    por_phase_probabilities: ArrayT | None = None
+    por_proposal_mask: ArrayT | None = None
+
     # Optional temporal object-relation supervision. These fields are absent on
     # the official baseline path and are consumed only by TORFA-enabled models.
     object_boxes: ArrayT | None = None
@@ -138,6 +146,11 @@ class Observation(Generic[ArrayT]):
             images=data["image"],
             image_masks=data["image_mask"],
             state=data["state"],
+            por_visual_slots=data.get("por_visual_slots"),
+            por_geometry=data.get("por_geometry"),
+            por_router_probabilities=data.get("por_router_probabilities"),
+            por_phase_probabilities=data.get("por_phase_probabilities"),
+            por_proposal_mask=data.get("por_proposal_mask"),
             object_boxes=data.get("object_boxes"),
             object_masks=data.get("object_masks"),
             object_ids=data.get("object_ids"),
@@ -244,6 +257,11 @@ def preprocess_observation(
         images=out_images,
         image_masks=out_masks,
         state=observation.state,
+        por_visual_slots=observation.por_visual_slots,
+        por_geometry=observation.por_geometry,
+        por_router_probabilities=observation.por_router_probabilities,
+        por_phase_probabilities=observation.por_phase_probabilities,
+        por_proposal_mask=observation.por_proposal_mask,
         object_boxes=observation.object_boxes,
         object_masks=observation.object_masks,
         object_ids=observation.object_ids,
@@ -260,22 +278,40 @@ def preprocess_observation(
     )
 
 
-def _merge_missing_torfa_params(reference: at.Params, params: at.Params) -> at.Params:
-    """Restore only newly added TORFA leaves from the target initialization.
+def _merge_missing_optional_adapter_params(reference: at.Params, params: at.Params) -> at.Params:
+    """Restore only newly added optional-adapter leaves from initialization.
 
-    Checkpoints written before a TORFA parameter was introduced remain valid;
-    every non-TORFA missing or mismatched leaf still fails the normal tree
+    Checkpoints written before TORFA or POR parameters were introduced remain
+    valid; every unrelated missing or mismatched leaf still fails the normal tree
     equality check in ``BaseModelConfig.load``.
     """
     flat_reference = traverse_util.flatten_dict(reference, sep="/")
     flat_params = traverse_util.flatten_dict(params, sep="/")
+    prefixes = ("torfa/", "por_adapter/", "phase_only_adapter/", "phase_moe_adapter/")
+    missing_adapter = {key for key in flat_reference.keys() - flat_params.keys() if key.startswith(prefixes)}
+    if missing_adapter:
+        flat_params.update({key: flat_reference[key] for key in missing_adapter})
+    return traverse_util.unflatten_dict(flat_params, sep="/")
+
+
+def _has_missing_optional_adapter_params(reference: at.Params, params: at.Params) -> bool:
+    flat_reference = traverse_util.flatten_dict(reference, sep="/")
+    flat_params = traverse_util.flatten_dict(params, sep="/")
+    prefixes = ("torfa/", "por_adapter/", "phase_only_adapter/", "phase_moe_adapter/")
+    return any(key.startswith(prefixes) for key in flat_reference.keys() - flat_params.keys())
+
+
+def _merge_missing_torfa_params(reference: at.Params, params: at.Params) -> at.Params:
+    """Backward-compatible name for pre-POR checkpoint tests and callers."""
+    flat_reference = traverse_util.flatten_dict(reference, sep="/")
+    flat_params = traverse_util.flatten_dict(params, sep="/")
     missing_torfa = {key for key in flat_reference.keys() - flat_params.keys() if key.startswith("torfa/")}
-    if missing_torfa:
-        flat_params.update({key: flat_reference[key] for key in missing_torfa})
+    flat_params.update({key: flat_reference[key] for key in missing_torfa})
     return traverse_util.unflatten_dict(flat_params, sep="/")
 
 
 def _has_missing_torfa_params(reference: at.Params, params: at.Params) -> bool:
+    """Backward-compatible name for pre-POR checkpoint tests and callers."""
     flat_reference = traverse_util.flatten_dict(reference, sep="/")
     flat_params = traverse_util.flatten_dict(params, sep="/")
     return any(key.startswith("torfa/") for key in flat_reference.keys() - flat_params.keys())
@@ -310,14 +346,14 @@ class BaseModelConfig(abc.ABC):
         reference_params = state.to_pure_dict()
         if remove_extra_params:
             params = ocp.transform_utils.intersect_trees(reference_params, params)
-        if _has_missing_torfa_params(reference_params, params):
+        if _has_missing_optional_adapter_params(reference_params, params):
             # ``eval_shape`` supplies the tree contract but not values. Only
             # materialize a concrete model when a newly added TORFA leaf is
             # absent; ordinary checkpoint loads retain the memory-efficient
             # abstract initialization path.
             initialized_model = self.create(jax.random.key(0))
             _, initialized_state = nnx.split(initialized_model)
-            params = _merge_missing_torfa_params(initialized_state.to_pure_dict(), params)
+            params = _merge_missing_optional_adapter_params(initialized_state.to_pure_dict(), params)
         at.check_pytree_equality(expected=reference_params, got=params, check_shapes=True, check_dtypes=False)
         state.replace_by_pure_dict(params)
         return nnx.merge(graphdef, state)
