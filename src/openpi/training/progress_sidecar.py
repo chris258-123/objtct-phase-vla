@@ -525,9 +525,9 @@ def build_progress_sidecar(
     unused_aliases = declared_alias_keys(aliases) - used_aliases
     if unused_aliases:
         raise ValueError(f"Declared task-scoped aliases were not exercised: {sorted(unused_aliases)}")
-    mapping_outcomes: dict[tuple[str, str, str], set[tuple[str, str]]] = {}
-    for task, role, source, selector, resolved in mapping_audit:
-        mapping_outcomes.setdefault((task, role, source), set()).add((selector, resolved))
+    mapping_outcomes: dict[tuple[str, str, str], set[tuple[str, str, int]]] = {}
+    for task, role, source, selector, resolved, object_id in mapping_audit:
+        mapping_outcomes.setdefault((task, role, source), set()).add((selector, resolved, object_id))
     ambiguous_mappings = {key: outcomes for key, outcomes in mapping_outcomes.items() if len(outcomes) != 1}
     if ambiguous_mappings:
         raise ValueError(f"Role address mappings change across episodes: {ambiguous_mappings}")
