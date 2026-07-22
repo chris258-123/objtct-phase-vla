@@ -47,7 +47,8 @@ class ObjectProgressQuery(nn.Module):
 
     def __init__(self, config: ProgressQueryConfig | None = None) -> None:
         super().__init__()
-        self.config = ProgressQueryConfig() if config is None else config
+        config = ProgressQueryConfig() if config is None else config
+        self.config = config
         width = config.belief_dim
         self.visual_norm = nn.LayerNorm(config.feature_dim)
         self.slot_norm = nn.LayerNorm(config.feature_dim)
@@ -55,8 +56,10 @@ class ObjectProgressQuery(nn.Module):
         self.slot_projection = nn.Linear(config.feature_dim, width)
         self.geometry_projection = nn.Sequential(nn.Linear(config.geometry_dim, width), nn.GELU())
         self.proprio_projection = nn.Sequential(nn.Linear(PROPRIO_DIM, width), nn.GELU())
-        self.action_projection = nn.Sequential(nn.Linear(ACTION_DIM, width), nn.GELU())
+        self.action_projection = nn.Sequential(nn.Linear(ACTION_DIM + 1, width), nn.GELU())
         self.language_projection = nn.Sequential(nn.LayerNorm(config.feature_dim), nn.Linear(config.feature_dim, width))
+        self.history_embedding = nn.Parameter(torch.empty(config.history, width))
+        self.temporal_fusion = nn.Sequential(nn.LayerNorm(width), nn.GELU())
         self.fusion = nn.Sequential(
             nn.Linear(5 * width, 2 * width),
             nn.LayerNorm(2 * width),
@@ -75,6 +78,7 @@ class ObjectProgressQuery(nn.Module):
         self.role_query = nn.Sequential(nn.Linear(width, width), nn.GELU(), nn.Linear(width, width))
         self.null_address_head = nn.Linear(width, len(ROLE_NAMES))
         nn.init.normal_(self.role_embedding, std=0.02)
+        nn.init.normal_(self.history_embedding, std=0.02)
 
     def initial_belief(self, *, device: torch.device | str, dtype: torch.dtype = torch.float32) -> torch.Tensor:
         return torch.zeros((1, self.config.belief_dim), device=device, dtype=dtype)
@@ -89,6 +93,7 @@ class ObjectProgressQuery(nn.Module):
         slot_mask: torch.Tensor,
         proprio_history: torch.Tensor,
         previous_action: torch.Tensor,
+        previous_action_valid: torch.Tensor,
         language: torch.Tensor,
         initial_belief: torch.Tensor,
     ) -> ProgressQueryOutput:
@@ -101,6 +106,7 @@ class ObjectProgressQuery(nn.Module):
             "slot_mask": (query_count, self.config.max_slots),
             "proprio_history": (query_count, self.config.history, PROPRIO_DIM),
             "previous_action": (query_count, ACTION_DIM),
+            "previous_action_valid": (query_count,),
             "language": (query_count, self.config.feature_dim),
             "initial_belief": (1, self.config.belief_dim),
         }
@@ -112,6 +118,7 @@ class ObjectProgressQuery(nn.Module):
             "slot_mask": tuple(slot_mask.shape),
             "proprio_history": tuple(proprio_history.shape),
             "previous_action": tuple(previous_action.shape),
+            "previous_action_valid": tuple(previous_action_valid.shape),
             "language": tuple(language.shape),
             "initial_belief": tuple(initial_belief.shape),
         }
@@ -123,10 +130,15 @@ class ObjectProgressQuery(nn.Module):
             raise ValueError("Every progress query requires at least one tracked slot")
 
         history_weight = history_valid.to(visual_history.dtype)
-        visual_tokens = self.visual_projection(self.visual_norm(visual_history))
+        history_embedding = self.history_embedding[None, :, None]
+        visual_tokens = self.temporal_fusion(
+            self.visual_projection(self.visual_norm(visual_history)) + history_embedding
+        )
         visual_summary = (visual_tokens * history_weight[:, :, None, None]).sum(dim=(1, 2))
         visual_summary = visual_summary / (2 * history_weight.sum(dim=1, keepdim=True))
-        proprio_tokens = self.proprio_projection(proprio_history)
+        proprio_tokens = self.temporal_fusion(
+            self.proprio_projection(proprio_history) + self.history_embedding[None]
+        )
         proprio_summary = (proprio_tokens * history_weight[:, :, None]).sum(dim=1)
         proprio_summary = proprio_summary / history_weight.sum(dim=1, keepdim=True)
 
@@ -134,7 +146,9 @@ class ObjectProgressQuery(nn.Module):
         slot_weight = slot_mask.to(slot_tokens.dtype)
         slot_tokens = slot_tokens * slot_weight[:, :, None]
         slot_summary = slot_tokens.sum(dim=1) / slot_weight.sum(dim=1, keepdim=True)
-        action_summary = self.action_projection(previous_action)
+        action_summary = self.action_projection(
+            torch.cat([previous_action, previous_action_valid.to(previous_action.dtype)[:, None]], dim=-1)
+        )
         language_summary = self.language_projection(language)
         observation = self.fusion(
             torch.cat([visual_summary, proprio_summary, slot_summary, action_summary, language_summary], dim=-1)

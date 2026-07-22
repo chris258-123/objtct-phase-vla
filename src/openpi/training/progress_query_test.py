@@ -16,6 +16,7 @@ def _inputs(queries=4):
         "slot_mask": torch.ones((queries, 4), dtype=torch.bool),
         "proprio_history": torch.randn((queries, 8, 8), generator=generator),
         "previous_action": torch.randn((queries, 7), generator=generator),
+        "previous_action_valid": torch.ones(queries, dtype=torch.bool),
         "language": torch.randn((queries, 32), generator=generator),
         "initial_belief": torch.zeros((1, 16)),
     }
@@ -101,3 +102,21 @@ def test_progress_query_rejects_implicit_empty_history():
     inputs["history_valid"][0] = False
     with pytest.raises(ValueError, match="causal history"):
         model.forward_episode(**inputs)
+
+
+def test_progress_query_uses_history_order_and_action_validity():
+    model = _model()
+    inputs = _inputs()
+    original = model.forward_episode(**inputs)
+    reversed_history = model.forward_episode(
+        **(
+            inputs
+            | {
+                "visual_history": inputs["visual_history"].flip(1),
+                "proprio_history": inputs["proprio_history"].flip(1),
+            }
+        )
+    )
+    assert not torch.equal(original.belief, reversed_history.belief)
+    invalid_action = model.forward_episode(**(inputs | {"previous_action_valid": torch.zeros(4, dtype=torch.bool)}))
+    assert not torch.equal(original.belief, invalid_action.belief)
