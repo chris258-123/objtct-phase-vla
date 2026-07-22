@@ -179,14 +179,23 @@ def _masked_mean(values: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
     return (values * weights).sum() / weights.sum()
 
 
-def progress_query_loss(output: ProgressQueryOutput, target: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+def progress_query_loss(
+    output: ProgressQueryOutput,
+    target: dict[str, torch.Tensor],
+    *,
+    transition_pos_weight: float = 4.0,
+) -> dict[str, torch.Tensor]:
     certain = ~target["uncertainty"]
     phase = _masked_mean(torch.nn.functional.cross_entropy(output.phase_logits, target["phase"], reduction="none"), certain)
     primitive = _masked_mean(
         torch.nn.functional.cross_entropy(output.primitive_logits, target["primitive"], reduction="none"), certain
     )
     skill = _masked_mean(torch.nn.functional.cross_entropy(output.skill_logits, target["skill"], reduction="none"), certain)
-    transition = torch.nn.functional.binary_cross_entropy_with_logits(output.transition_logits, target["transition"].float())
+    transition = torch.nn.functional.binary_cross_entropy_with_logits(
+        output.transition_logits,
+        target["transition"].float(),
+        pos_weight=output.transition_logits.new_tensor(transition_pos_weight),
+    )
     completion = torch.nn.functional.binary_cross_entropy_with_logits(output.completion_logits, target["completion"].float())
     address_values = torch.nn.functional.cross_entropy(
         output.role_address_logits.flatten(0, 1), target["role_address"].flatten(), reduction="none"
