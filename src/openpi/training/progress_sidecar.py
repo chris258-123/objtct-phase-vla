@@ -325,6 +325,9 @@ class ProgressSidecar:
     def has(self, sample_id: str) -> bool:
         return sample_id in self.row_by_sample_id
 
+    def array(self, name: str) -> np.ndarray:
+        return self._arrays[name]
+
     def lookup(self, sample_id: str) -> dict[str, np.ndarray]:
         try:
             row = self.row_by_sample_id[sample_id]
@@ -622,7 +625,7 @@ def audit_progress_sidecar(
         if sidecar.sample_ids != rebuilt.sample_ids:
             raise ValueError("Progress sidecar sample IDs differ from a source-data rebuild")
         for name in ARRAY_SPECS:
-            if not np.array_equal(sidecar._arrays[name], rebuilt._arrays[name]):
+            if not np.array_equal(sidecar.array(name), rebuilt.array(name)):
                 raise ValueError(f"Progress sidecar {name} differs from a source-data rebuild")
         audited_fields = (
             "annotation_set_sha256",
