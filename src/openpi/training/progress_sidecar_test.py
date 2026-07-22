@@ -1,0 +1,156 @@
+import json
+
+import numpy as np
+import pytest
+
+from openpi.training.progress_sidecar import ARRAY_SPECS
+from openpi.training.progress_sidecar import EXPECTED_ELIGIBLE_EPISODES
+from openpi.training.progress_sidecar import FORMAT_VERSION
+from openpi.training.progress_sidecar import ProgressSidecar
+from openpi.training.progress_sidecar import file_sha256
+from openpi.training.progress_sidecar import resolve_role_address
+from openpi.training.progress_sidecar import schema_sha256
+
+
+def _write_sidecar(path):
+    rows = EXPECTED_ELIGIBLE_EPISODES
+    arrays = {
+        "episode_indices": np.arange(rows, dtype=np.int32),
+        "frame_indices": np.zeros(rows, dtype=np.int32),
+        "primitive_ids": np.zeros(rows, dtype=np.uint8),
+        "skill_ids": np.zeros(rows, dtype=np.uint8),
+        "phase_ids": np.zeros(rows, dtype=np.uint8),
+        "transition": np.zeros(rows, dtype=np.bool_),
+        "completion": np.zeros(rows, dtype=np.bool_),
+        "role_object_ids": np.full((rows, 3), -1, dtype=np.int32),
+        "role_valid": np.zeros((rows, 3), dtype=np.bool_),
+        "uncertainty": np.zeros(rows, dtype=np.bool_),
+    }
+    sample_path = path / "sample_ids.txt"
+    sample_path.write_text("".join(f"suite/task/demo_{row}/0\n" for row in range(rows)))
+    files = {"sample_ids.txt": {"rows": rows, "sha256": file_sha256(sample_path)}}
+    for name, (filename, dtype, tail_shape) in ARRAY_SPECS.items():
+        assert arrays[name].shape == (rows, *tail_shape)
+        assert arrays[name].dtype == dtype
+        array_path = path / filename
+        np.save(array_path, arrays[name], allow_pickle=False)
+        files[filename] = {
+            "dtype": dtype.name,
+            "sha256": file_sha256(array_path),
+            "shape": list(arrays[name].shape),
+        }
+    report = {
+        "status": "PASS",
+        "format_version": FORMAT_VERSION,
+        "schema_sha256": schema_sha256(),
+        "eligible_episodes": rows,
+        "action_horizon": 10,
+        "rows": rows,
+        "files": files,
+    }
+    (path / "report.json").write_text(json.dumps(report))
+
+
+def _aliases(task, role, source, *, candidate, selector):
+    return {
+        "format_version": "progress_role_aliases_v1",
+        "tasks": {task: {role: {source: {"candidate": candidate, "selector": selector}}}},
+    }
+
+
+def test_progress_sidecar_loads_strict_sample_identity(tmp_path):
+    _write_sidecar(tmp_path)
+    sidecar = ProgressSidecar(tmp_path)
+    sample_id = "suite/task/demo_17/0"
+    assert sidecar.has(sample_id)
+    assert sidecar.lookup(sample_id)["progress_role_object_ids"].tolist() == [-1, -1, -1]
+    with pytest.raises(KeyError, match="no progress sidecar row"):
+        sidecar.lookup("suite/task/missing/0")
+
+
+def test_progress_sidecar_rejects_file_tamper(tmp_path):
+    _write_sidecar(tmp_path)
+    path = tmp_path / ARRAY_SPECS["phase_ids"][0]
+    phase = np.load(path)
+    phase[0] = 1
+    np.save(path, phase, allow_pickle=False)
+    with pytest.raises(ValueError, match="file record mismatch"):
+        ProgressSidecar(tmp_path)
+
+
+def test_progress_sidecar_rejects_invalid_role_sentinel(tmp_path):
+    _write_sidecar(tmp_path)
+    path = tmp_path / ARRAY_SPECS["role_object_ids"][0]
+    role_ids = np.load(path)
+    role_ids[0, 0] = 0
+    np.save(path, role_ids, allow_pickle=False)
+    report_path = tmp_path / "report.json"
+    report = json.loads(report_path.read_text())
+    report["files"][path.name]["sha256"] = file_sha256(path)
+    report_path.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="Invalid progress roles"):
+        ProgressSidecar(tmp_path)
+
+
+def test_progress_sidecar_rejects_phase_primitive_disagreement(tmp_path):
+    _write_sidecar(tmp_path)
+    path = tmp_path / ARRAY_SPECS["phase_ids"][0]
+    phase = np.load(path)
+    phase[0] = 1
+    np.save(path, phase, allow_pickle=False)
+    report_path = tmp_path / "report.json"
+    report = json.loads(report_path.read_text())
+    report["files"][path.name]["sha256"] = file_sha256(path)
+    report_path.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="primitive taxonomy"):
+        ProgressSidecar(tmp_path)
+
+
+def test_address_resolution_requires_task_scoped_alias():
+    boxes = {
+        "moka pot 1": [1, [0.8, 0.5, 0.1, 0.1]],
+        "moka pot 2": [2, [0.2, 0.5, 0.1, 0.1]],
+    }
+    aliases = _aliases("task8", "primary", "left moka pot", candidate="moka pot", selector="leftmost")
+    used = set()
+    slot, resolved, selector = resolve_role_address(
+        task="task8",
+        role="primary",
+        source="left moka pot",
+        candidates=sorted(boxes),
+        task_nouns=["moka pot 1", "moka pot 2"],
+        initial_boxes=boxes,
+        aliases=aliases,
+        used_aliases=used,
+    )
+    assert (slot, resolved, selector) == (1, "moka pot 2", "leftmost")
+    assert used == {("task8", "primary", "left moka pot")}
+    with pytest.raises(ValueError, match="No exact address mapping"):
+        resolve_role_address(
+            task="different_task",
+            role="primary",
+            source="left moka pot",
+            candidates=sorted(boxes),
+            task_nouns=["moka pot 1", "moka pot 2"],
+            initial_boxes=boxes,
+            aliases=aliases,
+            used_aliases=set(),
+        )
+
+
+def test_address_resolution_rejects_ambiguous_exact_match():
+    boxes = {
+        "plate 1": [1, [0.2, 0.5, 0.1, 0.1]],
+        "plate 2": [2, [0.8, 0.5, 0.1, 0.1]],
+    }
+    with pytest.raises(ValueError, match="Ambiguous exact address mapping"):
+        resolve_role_address(
+            task="two_plates",
+            role="goal",
+            source="plate",
+            candidates=sorted(boxes),
+            task_nouns=["plate 1", "plate 2"],
+            initial_boxes=boxes,
+            aliases={"format_version": "progress_role_aliases_v1", "tasks": {}},
+            used_aliases=set(),
+        )

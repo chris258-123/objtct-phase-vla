@@ -1,0 +1,134 @@
+{
+  "format_version": "progress_role_aliases_v1",
+  "tasks": {
+    "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it": {
+      "fixture": {
+        "stove knob": {"candidate": "stove", "selector": "unique"}
+      }
+    },
+    "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it": {
+      "fixture": {
+        "cabinet bottom drawer": {"candidate": "bottom drawer", "selector": "unique"}
+      },
+      "goal": {
+        "cabinet bottom drawer": {"candidate": "bottom drawer", "selector": "unique"}
+      },
+      "primary": {
+        "black bowl": {"candidate": "bowl", "selector": "unique"}
+      }
+    },
+    "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it": {
+      "fixture": {
+        "microwave door": {"candidate": "microwave", "selector": "unique"}
+      },
+      "primary": {
+        "yellow and white mug": {"candidate": "white yellow mug", "selector": "unique"}
+      }
+    },
+    "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove": {
+      "primary": {
+        "left moka pot": {"candidate": "moka pot", "selector": "leftmost"},
+        "right moka pot": {"candidate": "moka pot", "selector": "rightmost"}
+      }
+    },
+    "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket": {
+      "primary": {
+        "cream cheese box": {"candidate": "cream cheese", "selector": "unique"}
+      }
+    },
+    "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket": {
+      "primary": {
+        "cream cheese box": {"candidate": "cream cheese", "selector": "unique"}
+      }
+    },
+    "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate": {
+      "goal": {
+        "left plate": {"candidate": "plate", "selector": "leftmost"},
+        "right plate": {"candidate": "plate", "selector": "rightmost"}
+      },
+      "primary": {
+        "white mug": {"candidate": "porcelain mug", "selector": "unique"},
+        "yellow and white mug": {"candidate": "white yellow mug", "selector": "unique"}
+      }
+    },
+    "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate": {
+      "goal": {
+        "right of the plate": {"candidate": "plate", "selector": "unique"}
+      },
+      "primary": {
+        "white mug": {"candidate": "porcelain mug", "selector": "unique"}
+      }
+    },
+    "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy": {
+      "goal": {
+        "back compartment of the caddy": {"candidate": "desk caddy", "selector": "unique"}
+      },
+      "primary": {
+        "book": {"candidate": "black book", "selector": "unique"}
+      }
+    },
+    "open_the_middle_drawer_of_the_cabinet": {
+      "fixture": {
+        "middle cabinet drawer": {"candidate": "middle drawer", "selector": "unique"}
+      }
+    },
+    "open_the_top_drawer_and_put_the_bowl_inside": {
+      "goal": {
+        "top drawer interior": {"candidate": "top drawer", "selector": "unique"}
+      }
+    },
+    "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate": {
+      "primary": {"black bowl": {"candidate": "bowl", "selector": "unique"}}
+    },
+    "push_the_plate_to_the_front_of_the_stove": {
+      "goal": {
+        "front of the stove": {"candidate": "stove", "selector": "unique"}
+      }
+    },
+    "put_the_wine_bottle_on_the_rack": {
+      "primary": {
+        "wine bottle": {"candidate": "bottle", "selector": "unique"}
+      }
+    },
+    "put_the_wine_bottle_on_top_of_the_cabinet": {
+      "goal": {
+        "top of cabinet": {"candidate": "cabinet", "selector": "unique"}
+      },
+      "primary": {
+        "wine bottle": {"candidate": "bottle", "selector": "unique"}
+      }
+    },
+    "turn_on_the_stove": {
+      "fixture": {
+        "stove knob": {"candidate": "stove", "selector": "unique"}
+      }
+    }
+  }
+}
