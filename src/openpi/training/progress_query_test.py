@@ -37,9 +37,42 @@ def test_progress_query_shapes_and_explicit_reset():
     assert first.primitive_logits.shape == (4, 17)
     assert first.skill_logits.shape == (4, 2)
     assert first.role_address_logits.shape == (4, 3, 5)
+    assert first.role_probabilities.shape == (4, 3, 5)
+    assert first.role_slot_probabilities.shape == (4, 3, 4)
+    torch.testing.assert_close(first.role_probabilities.sum(-1), torch.ones((4, 3)))
     torch.testing.assert_close(first.belief, second.belief, rtol=0, atol=0)
     carried = model.forward_episode(**(inputs | {"initial_belief": first.final_belief}))
     assert not torch.equal(first.belief, carried.belief)
+
+
+def test_step_matches_episode_unroll_and_explicit_reset():
+    model = _model()
+    inputs = _inputs()
+    episode = model.forward_episode(**inputs)
+    hidden = inputs["initial_belief"]
+    beliefs = []
+    for index in range(4):
+        step_inputs = {name: value[index : index + 1] for name, value in inputs.items() if name != "initial_belief"}
+        step = model.step(**step_inputs, previous_belief=hidden)
+        beliefs.append(step.belief)
+        hidden = step.final_belief
+    torch.testing.assert_close(torch.cat(beliefs), episode.belief, rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(hidden, episode.final_belief, rtol=1e-5, atol=1e-6)
+
+    second_inputs = {name: value[1:2] for name, value in inputs.items() if name != "initial_belief"}
+    reset = model.step(**second_inputs, previous_belief=model.initial_belief(device="cpu"))
+    carried = model.step(**second_inputs, previous_belief=episode.belief[:1])
+    assert not torch.equal(reset.belief, carried.belief)
+
+
+def test_role_probabilities_mask_padding_but_preserve_null_mass():
+    model = _model()
+    inputs = _inputs()
+    inputs["slot_mask"][:, 2:] = False
+    output = model.forward_episode(**inputs)
+    assert torch.all(output.role_slot_probabilities[..., 2:] == 0)
+    torch.testing.assert_close(output.role_probabilities.sum(-1), torch.ones((4, 3)))
+    assert torch.all(output.role_probabilities[..., -1] > 0)
 
 
 def test_role_address_logits_follow_slot_permutation():
