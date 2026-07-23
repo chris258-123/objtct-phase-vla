@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from openpi.training.progress_query import NULL_SLOT
+from openpi.training.progress_query_index import require_exact_episode_coverage
 from openpi.training.progress_query_index import select_role_slot_targets
-from openpi.training.progress_query_index import select_training_cohort
 
 
 def test_role_slot_targets_use_persistent_object_ids():
@@ -38,24 +38,29 @@ def test_role_slot_targets_emit_null_when_tracker_has_no_identity():
     assert targets.tolist() == [NULL_SLOT, 0, NULL_SLOT]
 
 
-def test_training_cohort_accepts_only_exact_explicit_tracker_gaps():
+def test_episode_coverage_requires_exact_identity_and_order():
     episodes = [
         {"suite": "libero_goal_oc", "episode_id": 30},
         {"suite": "libero_goal_oc", "episode_id": 39},
         {"suite": "libero_object_oc", "episode_id": 361},
     ]
-    exclusions = [
-        {"episode": "libero_goal_oc/0030", "reason": "repair"},
-        {"episode": "libero_goal_oc/0039", "reason": "repair"},
-        {"episode": "libero_object_oc/0361", "reason": "repair"},
+    expected = ["libero_goal_oc/0030", "libero_goal_oc/0039", "libero_object_oc/0361"]
+    assert require_exact_episode_coverage(episodes, expected) == expected
+
+
+@pytest.mark.parametrize(
+    "asset_names",
+    [
+        ["libero_goal_oc/0030"],
+        ["libero_goal_oc/0039", "libero_goal_oc/0030"],
+        ["libero_goal_oc/0030", "libero_goal_oc/0030"],
+        ["libero_goal_oc/0030", "libero_goal_oc/0039", "libero_goal_oc/0040"],
+    ],
+)
+def test_episode_coverage_rejects_gap_reorder_duplicate_or_extra(asset_names):
+    episodes = [
+        {"suite": "libero_goal_oc", "episode_id": 30},
+        {"suite": "libero_goal_oc", "episode_id": 39},
     ]
-    selected, excluded = select_training_cohort(episodes, [], exclusions)
-    assert selected == []
-    assert excluded == [record["episode"] for record in exclusions]
-
-
-def test_training_cohort_rejects_an_unrecorded_tracker_gap():
-    episodes = [{"suite": "libero_goal_oc", "episode_id": 30}, {"suite": "libero_goal_oc", "episode_id": 39}]
-    exclusions = [{"episode": "libero_goal_oc/0030", "reason": "repair"}]
-    with pytest.raises(ValueError, match="differ from explicit cohort exclusions"):
-        select_training_cohort(episodes, [], exclusions)
+    with pytest.raises(ValueError, match="exactly cover|duplicate"):
+        require_exact_episode_coverage(episodes, asset_names)

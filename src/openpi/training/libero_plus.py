@@ -18,10 +18,13 @@ import h5py
 import numpy as np
 import torch
 
-from openpi.training.por_sidecar import PorSidecar
-from openpi.training.por_sidecar import PorSplit
+from openpi.training.object_progress_sidecar import ACTION_HORIZON
+from openpi.training.object_progress_sidecar import ObjectProgressSidecar
+from openpi.training.object_progress_sidecar import ObjectProgressSplit
 from openpi.training.phase_only_sidecar import PhaseOnlySidecar
 from openpi.training.phase_only_sidecar import PhaseOnlySplit
+from openpi.training.por_sidecar import PorSidecar
+from openpi.training.por_sidecar import PorSplit
 
 LiberoPlusSplit = Literal["train", "validation", "evaluation"]
 
@@ -403,6 +406,11 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         phase_only_sidecar: PhaseOnlySidecar | str | pathlib.Path | None = None,
         phase_only_split: PhaseOnlySplit | None = None,
         phase_only_inputs_only: bool = False,
+        object_progress_sidecar: ObjectProgressSidecar | str | pathlib.Path | None = None,
+        object_progress_split: ObjectProgressSplit | None = None,
+        object_progress_inputs_only: bool = False,
+        object_progress_human_finalization_report: str | pathlib.Path | None = None,
+        object_progress_query_index_report: str | pathlib.Path | None = None,
     ):
         index_path = None if isinstance(index, LiberoPlusIndex) else pathlib.Path(index)
         self.index = LiberoPlusIndex.load(index_path) if index_path is not None else index
@@ -435,6 +443,46 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         if phase_only_inputs_only and self.phase_only_sidecar is None:
             raise ValueError("phase_only_inputs_only requires a phase-only sidecar")
         self.phase_only_inputs_only = phase_only_inputs_only
+        if object_progress_sidecar is not None and (
+            object_progress_human_finalization_report is None or object_progress_query_index_report is None
+        ):
+            raise ValueError("Object-progress sidecar requires human finalization and progress-query index reports")
+        self.object_progress_sidecar = (
+            ObjectProgressSidecar(
+                object_progress_sidecar,
+                human_finalization_report=object_progress_human_finalization_report,
+                progress_query_index_report=object_progress_query_index_report,
+            )
+            if object_progress_sidecar is not None and not isinstance(object_progress_sidecar, ObjectProgressSidecar)
+            else object_progress_sidecar
+        )
+        sidecars = (self.por_sidecar, self.phase_only_sidecar, self.object_progress_sidecar)
+        if sum(sidecar is not None for sidecar in sidecars) > 1:
+            raise ValueError("POR, phase-only, and object-progress sidecars are mutually exclusive")
+        if self.object_progress_sidecar is not None and split is not None:
+            raise ValueError("Object-progress sidecar uses its frozen split; do not also provide a LIBERO+ split")
+        if (self.object_progress_sidecar is None) != (object_progress_split is None):
+            raise ValueError("object_progress_sidecar and object_progress_split must be provided together")
+        if self.object_progress_sidecar is not None:
+            if not object_progress_inputs_only:
+                raise ValueError("Object-progress sidecar requires inputs-only training")
+            if index_path is None:
+                raise ValueError("Object-progress sidecar requires an authenticated LIBERO+ index file")
+            if self.index.action_horizon != ACTION_HORIZON:
+                raise ValueError(f"Object-progress LIBERO+ action_horizon must be exactly {ACTION_HORIZON}")
+            self.object_progress_sidecar.validate_libero_plus_index(
+                self.index.entries,
+                index_sha256=_file_sha256(index_path),
+                source_fingerprint=self.index.source_fingerprint,
+                action_horizon=self.index.action_horizon,
+            )
+        elif object_progress_inputs_only:
+            raise ValueError("object_progress_inputs_only requires an object-progress sidecar")
+        if self.object_progress_sidecar is None and (
+            object_progress_human_finalization_report is not None or object_progress_query_index_report is not None
+        ):
+            raise ValueError("Object-progress release reports require an object-progress sidecar")
+        self.object_progress_inputs_only = object_progress_inputs_only
         manifest = (
             LiberoPlusSplitManifest.load(split_manifest)
             if split_manifest is not None and not isinstance(split_manifest, LiberoPlusSplitManifest)
@@ -492,10 +540,23 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         if self.phase_only_sidecar is not None:
             assert phase_only_split is not None
             self.entries = tuple(
-                entry for entry in self.entries if self.phase_only_sidecar.has(_entry_sample_id(entry), phase_only_split)
+                entry
+                for entry in self.entries
+                if self.phase_only_sidecar.has(_entry_sample_id(entry), phase_only_split)
             )
             if not self.entries:
                 raise ValueError(f"Phase-only split {phase_only_split!r} has no action-eligible LIBERO+ samples")
+        if self.object_progress_sidecar is not None:
+            assert object_progress_split is not None
+            self.entries = tuple(
+                entry
+                for entry in self.entries
+                if self.object_progress_sidecar.has(_entry_sample_id(entry), object_progress_split)
+            )
+            if not self.entries:
+                raise ValueError(
+                    f"Object-progress split {object_progress_split!r} has no action-eligible LIBERO+ samples"
+                )
         self._handles: dict[str, h5py.File] = {}
         self._metainfo: dict[str, dict[str, Any]] = {}
 
@@ -536,7 +597,7 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         # Phase-only action controls use the released orientation protocol from
         # Phase Query: horizontal flip before OpenPI image preprocessing. Keep
         # the legacy POR path untouched so old artifacts remain reproducible.
-        if self.phase_only_sidecar is not None:
+        if self.phase_only_sidecar is not None or self.object_progress_sidecar is not None:
             base = np.flip(base, axis=1).copy()
             wrist = np.flip(wrist, axis=1).copy()
             base_history = np.flip(base_history, axis=2).copy()
@@ -546,7 +607,7 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         ).astype(np.float32)
         actions = np.asarray(demo["actions"][frame : frame + self.index.action_horizon], dtype=np.float32)
         sample_id = f"{entry.suite}/{entry.task}/{entry.demo}/{frame}"
-        if self.por_inputs_only or self.phase_only_inputs_only:
+        if self.por_inputs_only or self.phase_only_inputs_only or self.object_progress_inputs_only:
             result = {
                 "observation/image": base,
                 "observation/wrist_image": wrist,
@@ -555,7 +616,7 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
                 "prompt": task_info["task_description"],
                 "sample_id": sample_id,
             }
-            sidecar = self.por_sidecar or self.phase_only_sidecar
+            sidecar = self.por_sidecar or self.phase_only_sidecar or self.object_progress_sidecar
             assert sidecar is not None
             result.update(sidecar.lookup(sample_id))
             return result
@@ -644,4 +705,6 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
             result.update(self.por_sidecar.lookup(sample_id))
         if self.phase_only_sidecar is not None:
             result.update(self.phase_only_sidecar.lookup(sample_id))
+        if self.object_progress_sidecar is not None:
+            result.update(self.object_progress_sidecar.lookup(sample_id))
         return result

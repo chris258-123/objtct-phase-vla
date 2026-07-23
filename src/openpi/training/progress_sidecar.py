@@ -15,6 +15,8 @@ import h5py
 import numpy as np
 
 FORMAT_VERSION = "progress_sidecar_v2"
+HUMAN_FINAL_MANIFEST_FORMAT = "human_final_progress_manifest_v1"
+HUMAN_FINALIZATION_FORMAT = "phase_manual_annotation_finalization_report_v1"
 EXPECTED_TOTAL_EPISODES = 1443
 EXPECTED_ELIGIBLE_EPISODES = 1330
 EXPECTED_EXCLUDED_EPISODES = 113
@@ -78,6 +80,7 @@ ARRAY_SPECS = {
     "role_valid": ("role_valid.bool.npy", np.dtype(np.bool_), (len(ROLE_NAMES),)),
     "uncertainty": ("uncertainty.bool.npy", np.dtype(np.bool_), ()),
 }
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 def file_sha256(path: Path) -> str:
@@ -189,8 +192,7 @@ def resolve_role_address(
     matches = [candidate for candidate in relevant if _normalize_base(candidate) == query_base]
     if not matches:
         raise ValueError(
-            f"No exact address mapping for {task}/{role}/{source!r}; "
-            f"query={candidate_query!r}, relevant={relevant}"
+            f"No exact address mapping for {task}/{role}/{source!r}; query={candidate_query!r}, relevant={relevant}"
         )
     if selector == "unique":
         if len(matches) != 1:
@@ -236,8 +238,20 @@ class ProgressSidecar:
             raise ValueError(f"Unsupported progress sidecar version: {self.report.get('format_version')!r}")
         if self.report.get("schema_sha256") != schema_sha256():
             raise ValueError("Progress sidecar schema hash mismatch")
-        if self.report.get("eligible_episodes") != EXPECTED_ELIGIBLE_EPISODES:
-            raise ValueError("Progress sidecar does not contain exactly 1330 eligible episodes")
+        eligible_episodes = self.report.get("eligible_episodes")
+        if (
+            not isinstance(eligible_episodes, int)
+            or isinstance(eligible_episodes, bool)
+            or eligible_episodes <= 0
+            or eligible_episodes > EXPECTED_TOTAL_EPISODES
+        ):
+            raise ValueError("Progress sidecar eligible episode count is invalid")
+        self.eligible_episodes = eligible_episodes
+        human_report_sha256 = self.report.get("human_finalization_report_sha256")
+        if human_report_sha256 is not None and (
+            not isinstance(human_report_sha256, str) or _SHA256.fullmatch(human_report_sha256) is None
+        ):
+            raise ValueError("Progress sidecar human finalization report SHA256 is invalid")
         if self.report.get("action_horizon") != ACTION_HORIZON:
             raise ValueError("Progress sidecar action horizon mismatch")
 
@@ -252,8 +266,7 @@ class ProgressSidecar:
             raise ValueError("Progress sidecar sample ID hash mismatch")
 
         self._arrays = {
-            name: np.load(self.directory / filename, mmap_mode="r")
-            for name, (filename, _, _) in ARRAY_SPECS.items()
+            name: np.load(self.directory / filename, mmap_mode="r") for name, (filename, _, _) in ARRAY_SPECS.items()
         }
         for name, (filename, dtype, tail_shape) in ARRAY_SPECS.items():
             array = self._arrays[name]
@@ -285,8 +298,8 @@ class ProgressSidecar:
         role_valid = self._arrays["role_valid"]
 
         unique_episode, first_rows, counts = np.unique(episode, return_index=True, return_counts=True)
-        if not np.array_equal(unique_episode, np.arange(EXPECTED_ELIGIBLE_EPISODES, dtype=np.int32)):
-            raise ValueError("Progress sidecar episode indices must be contiguous 0..1329")
+        if not np.array_equal(unique_episode, np.arange(self.eligible_episodes, dtype=np.int32)):
+            raise ValueError("Progress sidecar episode indices must be contiguous and cover every eligible episode")
         if not np.array_equal(first_rows, np.cumsum(np.r_[0, counts[:-1]])):
             raise ValueError("Progress sidecar episode rows must be contiguous")
         for start, count in zip(first_rows, counts, strict=True):
@@ -302,7 +315,7 @@ class ProgressSidecar:
             if len(keys) != 1:
                 raise ValueError(f"Progress sidecar sample identity changes within episode at row {start}")
             episode_keys.append(str(keys[0]))
-        if len(set(episode_keys)) != EXPECTED_ELIGIBLE_EPISODES:
+        if len(set(episode_keys)) != self.eligible_episodes:
             raise ValueError("Progress sidecar episode sample identities are not unique")
         if np.any(primitive >= len(PRIMITIVE_NAMES)) or np.any(skill >= 2) or np.any(phase >= len(PHASE_NAMES)):
             raise ValueError("Progress sidecar categorical label is outside its vocabulary")
@@ -336,26 +349,238 @@ class ProgressSidecar:
         return {f"progress_{name}": np.asarray(array[row]) for name, array in self._arrays.items()}
 
 
-def _manifest_episodes(manifest: dict[str, Any]) -> list[dict[str, Any]]:
-    expected_summary = {
-        "total": EXPECTED_TOTAL_EPISODES,
-        "training_eligible": EXPECTED_ELIGIBLE_EPISODES,
-        "excluded": EXPECTED_EXCLUDED_EPISODES,
-        "unresolved_review": 0,
-    }
-    actual_summary = {key: manifest.get(key) for key in expected_summary}
-    if actual_summary != expected_summary:
-        raise ValueError(f"Adjudicated manifest summary mismatch: {actual_summary} != {expected_summary}")
+def _resolve_report_output(report_path: Path, output: Any, episode: str) -> Path:
+    if not isinstance(output, str) or not output:
+        raise ValueError(f"Human finalization item {episode} has no output")
+    output_path = Path(output).expanduser()
+    if not output_path.is_absolute():
+        output_path = report_path.parent / output_path
+    output_path = output_path.resolve()
+    if not output_path.is_file():
+        raise ValueError(f"Human finalization output does not exist for {episode}: {output_path}")
+    return output_path
+
+
+def _resolve_authenticated_json(
+    manifest_path: Path, manifest: dict[str, Any], *, path_field: str, sha256_field: str
+) -> tuple[Path, dict[str, Any]]:
+    value = manifest.get(path_field)
+    expected_sha256 = manifest.get(sha256_field)
+    if (
+        not isinstance(value, str)
+        or not value
+        or not isinstance(expected_sha256, str)
+        or _SHA256.fullmatch(expected_sha256) is None
+    ):
+        raise ValueError(f"Human-final manifest {path_field} authentication is invalid")
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = manifest_path.parent / path
+    path = path.resolve()
+    if not path.is_file() or file_sha256(path) != expected_sha256:
+        raise ValueError(f"Human-final manifest {path_field} SHA256 mismatch")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError(f"Human-final manifest {path_field} must be a JSON object")
+    return path, payload
+
+
+def load_human_final_manifest(
+    manifest_path: str | Path,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Authenticate the human-final manifest and return its eligible episodes."""
+
+    manifest_path = Path(manifest_path).expanduser().resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("format_version") != HUMAN_FINAL_MANIFEST_FORMAT:
+        raise ValueError(f"Progress builds require {HUMAN_FINAL_MANIFEST_FORMAT!r}")
+    total = manifest.get("total")
+    eligible_count = manifest.get("training_eligible")
+    excluded_count = manifest.get("excluded")
+    if (
+        total != EXPECTED_TOTAL_EPISODES
+        or not isinstance(eligible_count, int)
+        or isinstance(eligible_count, bool)
+        or not isinstance(excluded_count, int)
+        or isinstance(excluded_count, bool)
+        or eligible_count < EXPECTED_ELIGIBLE_EPISODES
+        or eligible_count > EXPECTED_TOTAL_EPISODES
+        or excluded_count < 0
+        or eligible_count + excluded_count != EXPECTED_TOTAL_EPISODES
+        or manifest.get("unresolved_review") != 0
+    ):
+        raise ValueError("Human-final manifest summary is invalid")
+
+    base_path, base_manifest = _resolve_authenticated_json(
+        manifest_path,
+        manifest,
+        path_field="source_base_manifest",
+        sha256_field="source_base_manifest_sha256",
+    )
+    del base_path
+    review_index_path, review_index = _resolve_authenticated_json(
+        manifest_path,
+        manifest,
+        path_field="trusted_review_index",
+        sha256_field="trusted_review_index_sha256",
+    )
+    del review_index_path
+    report_path, report = _resolve_authenticated_json(
+        manifest_path,
+        manifest,
+        path_field="human_finalization_report",
+        sha256_field="human_finalization_report_sha256",
+    )
+    counts = report.get("counts") if isinstance(report, dict) else None
+    if (
+        not isinstance(report, dict)
+        or report.get("format") != HUMAN_FINALIZATION_FORMAT
+        or report.get("total") != EXPECTED_EXCLUDED_EPISODES
+        or report.get("complete") is not True
+        or not isinstance(counts, dict)
+        or set(counts) != {"unstarted", "draft", "completed", "excluded"}
+        or counts.get("unstarted") != 0
+        or counts.get("draft") != 0
+        or not isinstance(counts.get("completed"), int)
+        or isinstance(counts.get("completed"), bool)
+        or not isinstance(counts.get("excluded"), int)
+        or isinstance(counts.get("excluded"), bool)
+        or counts["completed"] < 0
+        or counts["excluded"] < 0
+        or counts["completed"] + counts["excluded"] != EXPECTED_EXCLUDED_EPISODES
+    ):
+        raise ValueError("Human finalization report is incomplete or inconsistent")
+
     episodes = manifest.get("episodes")
     if not isinstance(episodes, list) or len(episodes) != EXPECTED_TOTAL_EPISODES:
-        raise ValueError("Adjudicated manifest must contain exactly 1443 episode records")
+        raise ValueError("Human-final manifest must contain exactly 1443 episode records")
+    indexed: dict[str, dict[str, Any]] = {}
+    for index, episode in enumerate(episodes):
+        if not isinstance(episode, dict):
+            raise ValueError(f"Human-final manifest episode {index} is not an object")
+        suite = episode.get("suite")
+        episode_id = episode.get("episode_id")
+        if (
+            not isinstance(suite, str)
+            or not suite
+            or not isinstance(episode_id, int)
+            or isinstance(episode_id, bool)
+            or episode_id < 0
+        ):
+            raise ValueError(f"Human-final manifest episode {index} has an invalid identity")
+        key = f"{suite}/{episode_id:04d}"
+        if key in indexed:
+            raise ValueError(f"Human-final manifest contains duplicate episode {key}")
+        indexed[key] = episode
+
+    items = report.get("items")
+    if not isinstance(items, list) or len(items) != EXPECTED_EXCLUDED_EPISODES:
+        raise ValueError("Human finalization report must contain exactly 113 items")
+    observed = Counter()
+    report_episodes: set[str] = set()
+    base_episodes = base_manifest.get("episodes")
+    if (
+        base_manifest.get("total") != EXPECTED_TOTAL_EPISODES
+        or base_manifest.get("training_eligible") != EXPECTED_ELIGIBLE_EPISODES
+        or base_manifest.get("excluded") != EXPECTED_EXCLUDED_EPISODES
+        or not isinstance(base_episodes, list)
+        or len(base_episodes) != EXPECTED_TOTAL_EPISODES
+    ):
+        raise ValueError("Human-final manifest is not bound to the trusted 1443/1330/113 base")
+    base_rejected = {
+        f"{item['suite']}/{int(item['episode_id']):04d}"
+        for item in base_episodes
+        if isinstance(item, dict) and item.get("training_eligible") is False
+    }
+    review_cases = review_index.get("cases")
+    review_episodes = (
+        {case.get("episode") for case in review_cases if isinstance(case, dict)}
+        if isinstance(review_cases, list)
+        else set()
+    )
+    if (
+        len(base_rejected) != EXPECTED_EXCLUDED_EPISODES
+        or review_index.get("expected") != EXPECTED_EXCLUDED_EPISODES
+        or review_index.get("ready") != EXPECTED_EXCLUDED_EPISODES
+        or not isinstance(review_cases, list)
+        or len(review_cases) != EXPECTED_EXCLUDED_EPISODES
+        or review_episodes != base_rejected
+    ):
+        raise ValueError("Trusted base and review-index rejected episode identities disagree")
+    for index, item in enumerate(items):
+        if not isinstance(item, dict) or set(item) != {"episode", "status", "output", "sha256"}:
+            raise ValueError(f"Human finalization item {index} violates the exact schema")
+        episode = item["episode"]
+        status = item["status"]
+        if (
+            not isinstance(episode, str)
+            or re.fullmatch(r"[^/]+/\d{4}", episode) is None
+            or episode in report_episodes
+            or episode not in indexed
+            or status not in {"completed", "excluded"}
+        ):
+            raise ValueError(f"Human finalization item {index} has invalid identity or status")
+        expected_sha256 = item["sha256"]
+        output_path = _resolve_report_output(report_path, item["output"], episode)
+        if (
+            not isinstance(expected_sha256, str)
+            or _SHA256.fullmatch(expected_sha256) is None
+            or file_sha256(output_path) != expected_sha256
+        ):
+            raise ValueError(f"Human finalization output SHA256 mismatch for {episode}")
+        row = indexed[episode]
+        if (
+            row.get("human_finalization_status") != status
+            or row.get("human_finalization_output") != str(output_path)
+            or row.get("human_finalization_output_sha256") != expected_sha256
+        ):
+            raise ValueError(f"Human-final manifest row does not match finalization item {episode}")
+        output_payload = json.loads(output_path.read_text(encoding="utf-8"))
+        if status == "completed":
+            if (
+                row.get("training_eligible") is not True
+                or row.get("final_status") != "accepted"
+                or row.get("annotation") != str(output_path)
+                or row.get("annotation_sha256") != expected_sha256
+                or output_payload.get("schema_version") != "2.2"
+                or output_payload.get("provenance", {}).get("pipeline_version") != "phase_manual_annotation_113_v1"
+                or output_payload.get("provenance", {}).get("vlm_model") != "none_human_only"
+            ):
+                raise ValueError(f"Completed human annotation is not an accepted human-only row: {episode}")
+        elif (
+            row.get("training_eligible") is not False
+            or row.get("final_status") != "excluded"
+            or not isinstance(row.get("exclusion_reason"), str)
+            or not row["exclusion_reason"]
+            or output_payload.get("format") != "phase_manual_exclusion_v1"
+            or output_payload.get("episode") != episode
+            or output_payload.get("reason") != row["exclusion_reason"]
+        ):
+            raise ValueError(f"Human exclusion is not an explicit ineligible row: {episode}")
+        report_episodes.add(episode)
+        observed[status] += 1
+    if observed != Counter({"completed": counts["completed"], "excluded": counts["excluded"]}):
+        raise ValueError("Human finalization item statuses disagree with report counts")
+    if report_episodes != base_rejected:
+        raise ValueError("Human finalization identity set differs from the trusted rejected base set")
+    if eligible_count != EXPECTED_ELIGIBLE_EPISODES + counts["completed"] or excluded_count != counts["excluded"]:
+        raise ValueError("Human-final manifest dynamic counts disagree with finalization report")
+
     eligible = [episode for episode in episodes if episode.get("training_eligible") is True]
-    if len(eligible) != EXPECTED_ELIGIBLE_EPISODES:
-        raise ValueError("Adjudicated manifest must contain exactly 1330 eligible records")
-    keys = [(episode["suite"], int(episode["episode_id"])) for episode in eligible]
-    if len(set(keys)) != len(keys):
-        raise ValueError("Adjudicated manifest contains duplicate eligible episode identities")
-    return sorted(eligible, key=lambda episode: (episode["suite"], int(episode["episode_id"])))
+    if len(eligible) != eligible_count:
+        raise ValueError("Human-final manifest eligible rows disagree with its summary")
+    for episode in eligible:
+        annotation_path = Path(episode.get("annotation", "")).expanduser().resolve()
+        annotation_sha256 = episode.get("annotation_sha256")
+        if (
+            episode.get("final_status") != "accepted"
+            or not annotation_path.is_file()
+            or not isinstance(annotation_sha256, str)
+            or _SHA256.fullmatch(annotation_sha256) is None
+            or file_sha256(annotation_path) != annotation_sha256
+        ):
+            raise ValueError(f"Eligible human-final row has invalid annotation authentication: {episode}")
+    return manifest, sorted(eligible, key=lambda episode: (episode["suite"], int(episode["episode_id"])))
 
 
 def _role_source(step: dict[str, Any], role: str) -> str:
@@ -380,8 +605,7 @@ def build_progress_sidecar(
     if output_dir.exists():
         raise FileExistsError(f"Progress sidecar output already exists: {output_dir}")
 
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    episodes = _manifest_episodes(manifest)
+    manifest, episodes = load_human_final_manifest(manifest_path)
     aliases = load_role_aliases(aliases_path)
     used_aliases: set[tuple[str, str, str]] = set()
     primitive_to_id = {name: index for index, name in enumerate(PRIMITIVE_NAMES)}
@@ -541,9 +765,7 @@ def build_progress_sidecar(
     output_dir.mkdir(parents=True, exist_ok=False)
     sample_path = output_dir / "sample_ids.txt"
     sample_path.write_text("\n".join(sample_ids) + "\n", encoding="utf-8")
-    file_records: dict[str, dict[str, Any]] = {
-        "sample_ids.txt": {"rows": rows, "sha256": file_sha256(sample_path)}
-    }
+    file_records: dict[str, dict[str, Any]] = {"sample_ids.txt": {"rows": rows, "sha256": file_sha256(sample_path)}}
     for name, (filename, dtype, tail_shape) in ARRAY_SPECS.items():
         array = concatenated[name]
         expected_shape = (rows, *tail_shape)
@@ -578,9 +800,10 @@ def build_progress_sidecar(
         "aliases_sha256": file_sha256(aliases_path),
         "annotation_set_sha256": _json_sha256(annotation_hashes),
         "action_horizon": ACTION_HORIZON,
-        "total_manifest_episodes": EXPECTED_TOTAL_EPISODES,
-        "eligible_episodes": EXPECTED_ELIGIBLE_EPISODES,
-        "excluded_episodes": EXPECTED_EXCLUDED_EPISODES,
+        "total_manifest_episodes": manifest["total"],
+        "eligible_episodes": manifest["training_eligible"],
+        "excluded_episodes": manifest["excluded"],
+        "human_finalization_report_sha256": manifest["human_finalization_report_sha256"],
         "rows": rows,
         "roles": list(ROLE_NAMES),
         "phase_vocabulary": list(PHASE_NAMES),

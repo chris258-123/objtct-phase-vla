@@ -27,6 +27,8 @@ import openpi.shared.normalize as _normalize
 import openpi.training.droid_rlds_dataset as droid_rlds_dataset
 import openpi.training.misc.polaris_config as polaris_config
 import openpi.training.misc.roboarena_config as roboarena_config
+from openpi.training.object_progress_sidecar import ACTION_HORIZON as OBJECT_PROGRESS_ACTION_HORIZON
+from openpi.training.object_progress_sidecar import validate_human_finalization_report
 import openpi.training.optimizer as _optimizer
 import openpi.training.weight_loaders as weight_loaders
 import openpi.transforms as _transforms
@@ -113,6 +115,11 @@ class DataConfig:
     libero_plus_phase_only_sidecar: str | None = None
     libero_plus_phase_only_split: Literal["train", "validation", "test"] | None = None
     libero_plus_phase_only_inputs_only: bool = False
+    libero_plus_object_progress_sidecar: str | None = None
+    libero_plus_object_progress_split: Literal["train", "validation", "test"] | None = None
+    libero_plus_object_progress_inputs_only: bool = False
+    libero_plus_object_progress_human_finalization_report: str | None = None
+    libero_plus_object_progress_query_index_report: str | None = None
 
 
 class GroupFactory(Protocol):
@@ -389,6 +396,11 @@ class LiberoPlusDataConfig(DataConfigFactory):
     phase_only_sidecar_path: str | None = None
     phase_only_split: Literal["train", "validation", "test"] | None = None
     phase_only_inputs_only: bool = False
+    object_progress_sidecar_path: str | None = None
+    object_progress_split: Literal["train", "validation", "test"] | None = None
+    object_progress_inputs_only: bool = False
+    object_progress_human_finalization_report_path: str | None = None
+    object_progress_query_index_report_path: str | None = None
 
     @override
     def create(self, assets_dirs: pathlib.Path, model_config: _model.BaseModelConfig) -> DataConfig:
@@ -434,6 +446,38 @@ class LiberoPlusDataConfig(DataConfigFactory):
             raise ValueError("phase_only_split requires phase_only_sidecar_path")
         if self.phase_only_inputs_only and self.phase_only_sidecar_path is None:
             raise ValueError("phase_only_inputs_only requires phase_only_sidecar_path")
+        if self.object_progress_sidecar_path is not None:
+            if not getattr(model_config, "object_progress_conditioning", False):
+                raise ValueError("An object-progress sidecar requires object_progress_conditioning=True")
+            if not self.object_progress_inputs_only:
+                raise ValueError("An object-progress sidecar requires inputs-only training")
+            if model_config.action_horizon != OBJECT_PROGRESS_ACTION_HORIZON:
+                raise ValueError(f"Object-progress action_horizon must be exactly {OBJECT_PROGRESS_ACTION_HORIZON}")
+            if self.split is not None or self.object_progress_split is None:
+                raise ValueError("Object-progress data must use split=None and a frozen object_progress_split")
+            if self.por_sidecar_path is not None or self.phase_only_sidecar_path is not None:
+                raise ValueError("Object-progress, POR, and phase-only sidecars cannot be combined")
+            if not pathlib.Path(self.object_progress_sidecar_path).expanduser().exists():
+                raise FileNotFoundError(f"Object-progress sidecar not found at {self.object_progress_sidecar_path}")
+            if self.object_progress_human_finalization_report_path is None:
+                raise ValueError("Object-progress data requires an independent human finalization report")
+            validate_human_finalization_report(self.object_progress_human_finalization_report_path)
+            if self.object_progress_query_index_report_path is None:
+                raise ValueError("Object-progress data requires the bound progress-query index report")
+            if not pathlib.Path(self.object_progress_query_index_report_path).expanduser().is_file():
+                raise FileNotFoundError(
+                    "Object-progress progress-query index report not found at "
+                    f"{self.object_progress_query_index_report_path}"
+                )
+        elif self.object_progress_split is not None:
+            raise ValueError("object_progress_split requires object_progress_sidecar_path")
+        elif (
+            self.object_progress_human_finalization_report_path is not None
+            or self.object_progress_query_index_report_path is not None
+        ):
+            raise ValueError("Object-progress release reports require object_progress_sidecar_path")
+        if self.object_progress_inputs_only and self.object_progress_sidecar_path is None:
+            raise ValueError("object_progress_inputs_only requires object_progress_sidecar_path")
         repack_mapping = {
             "observation/image": "observation/image",
             "observation/wrist_image": "observation/wrist_image",
@@ -442,7 +486,7 @@ class LiberoPlusDataConfig(DataConfigFactory):
             "prompt": "prompt",
             "sample_id": "sample_id",
         }
-        if not (self.por_inputs_only or self.phase_only_inputs_only):
+        if not (self.por_inputs_only or self.phase_only_inputs_only or self.object_progress_inputs_only):
             repack_mapping.update(
                 {
                     "object_boxes": "object_boxes",
@@ -474,6 +518,16 @@ class LiberoPlusDataConfig(DataConfigFactory):
             )
         if self.phase_only_sidecar_path is not None:
             repack_mapping.update({"por_phase_probabilities": "por_phase_probabilities"})
+        if self.object_progress_sidecar_path is not None:
+            repack_mapping.update(
+                {
+                    "progress_belief": "progress_belief",
+                    "progress_role_probabilities": "progress_role_probabilities",
+                    "progress_visual_slots": "progress_visual_slots",
+                    "progress_geometry": "progress_geometry",
+                    "progress_slot_mask": "progress_slot_mask",
+                }
+            )
         repack_transform = _transforms.Group(inputs=[_transforms.RepackTransform(repack_mapping)])
         return dataclasses.replace(
             self.create_base_config(assets_dirs, model_config),
@@ -495,6 +549,11 @@ class LiberoPlusDataConfig(DataConfigFactory):
             libero_plus_phase_only_sidecar=self.phase_only_sidecar_path,
             libero_plus_phase_only_split=self.phase_only_split,
             libero_plus_phase_only_inputs_only=self.phase_only_inputs_only,
+            libero_plus_object_progress_sidecar=self.object_progress_sidecar_path,
+            libero_plus_object_progress_split=self.object_progress_split,
+            libero_plus_object_progress_inputs_only=self.object_progress_inputs_only,
+            libero_plus_object_progress_human_finalization_report=(self.object_progress_human_finalization_report_path),
+            libero_plus_object_progress_query_index_report=self.object_progress_query_index_report_path,
         )
 
 
@@ -1114,9 +1173,7 @@ _CONFIGS = [
         optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
         ema_decay=0.999,
         freeze_filter=nnx.Not(
-            nnx_utils.PathRegex(
-                ".*(action_in_proj|action_out_proj|time_mlp|PaliGemma/llm.*_1|phase_moe_adapter).*"
-            )
+            nnx_utils.PathRegex(".*(action_in_proj|action_out_proj|time_mlp|PaliGemma/llm.*_1|phase_moe_adapter).*")
         ),
         weight_loader=weight_loaders.CheckpointWeightLoader(
             "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params",

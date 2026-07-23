@@ -87,6 +87,11 @@ class LiberoInputs(transforms.DataTransformFn):
             "por_router_probabilities",
             "por_phase_probabilities",
             "por_proposal_mask",
+            "progress_belief",
+            "progress_role_probabilities",
+            "progress_visual_slots",
+            "progress_geometry",
+            "progress_slot_mask",
             "sample_id",
         ):
             if key in data:

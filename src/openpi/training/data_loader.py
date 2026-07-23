@@ -142,6 +142,13 @@ def create_torch_dataset(
     if repo_id is None:
         raise ValueError("Repo ID is not set. Cannot create dataset.")
     if data_config.libero_plus_index is not None:
+        if data_config.libero_plus_object_progress_sidecar is not None:
+            if not getattr(model_config, "object_progress_conditioning", False):
+                raise ValueError(
+                    "Object-progress sidecar cannot be loaded by a model without object_progress_conditioning"
+                )
+            if not data_config.libero_plus_object_progress_inputs_only:
+                raise ValueError("Object-progress sidecar requires inputs-only training")
         return LiberoPlusDataset(
             data_config.libero_plus_index,
             max_objects=data_config.libero_plus_max_objects,
@@ -153,6 +160,13 @@ def create_torch_dataset(
             phase_only_sidecar=data_config.libero_plus_phase_only_sidecar,
             phase_only_split=data_config.libero_plus_phase_only_split,
             phase_only_inputs_only=data_config.libero_plus_phase_only_inputs_only,
+            object_progress_sidecar=data_config.libero_plus_object_progress_sidecar,
+            object_progress_split=data_config.libero_plus_object_progress_split,
+            object_progress_inputs_only=data_config.libero_plus_object_progress_inputs_only,
+            object_progress_human_finalization_report=(
+                data_config.libero_plus_object_progress_human_finalization_report
+            ),
+            object_progress_query_index_report=(data_config.libero_plus_object_progress_query_index_report),
         )
     if repo_id == "fake":
         return FakeDataset(model_config, num_samples=1024)

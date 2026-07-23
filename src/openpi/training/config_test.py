@@ -4,6 +4,7 @@ import flax.nnx as nnx
 import flax.traverse_util as traverse_util
 import jax
 import numpy as np
+import pytest
 
 from openpi.models import sif_manifest
 import openpi.models.pi0_config as pi0_config
@@ -107,6 +108,96 @@ def test_libero_plus_auxiliary_fields_survive_the_complete_transform_pipeline(tm
     )
     assert transformed["sample_id"] == "suite/task/demo_0/0"
     np.testing.assert_array_equal(transformed["structural_domain_valid"], structural_domain_valid)
+
+
+def test_object_progress_fields_survive_the_complete_transform_pipeline(tmp_path, monkeypatch):
+    index_path = tmp_path / "index.json"
+    sidecar_path = tmp_path / "object_progress"
+    human_report_path = tmp_path / "human_finalization_report.json"
+    query_report_path = tmp_path / "progress_query_index_report.json"
+    index_path.write_text("{}")
+    sidecar_path.mkdir()
+    human_report_path.write_text("{}")
+    query_report_path.write_text("{}")
+    monkeypatch.setattr(_config.LiberoPlusDataConfig, "_load_norm_stats", lambda *_: None)
+    monkeypatch.setattr(_config, "validate_human_finalization_report", lambda *_: "a" * 64)
+    model_config = pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        discrete_state_input=False,
+        object_progress_conditioning=True,
+    )
+    data_config = _config.LiberoPlusDataConfig(
+        index_path=str(index_path),
+        split_manifest_path=str(tmp_path / "unused.json"),
+        split=None,
+        object_progress_sidecar_path=str(sidecar_path),
+        object_progress_split="train",
+        object_progress_inputs_only=True,
+        object_progress_human_finalization_report_path=str(human_report_path),
+        object_progress_query_index_report_path=str(query_report_path),
+    ).create(tmp_path, model_config)
+    pipeline = transforms.compose(
+        [
+            *data_config.repack_transforms.inputs,
+            *data_config.data_transforms.inputs,
+            *data_config.model_transforms.inputs,
+        ]
+    )
+    image = np.zeros((4, 4, 3), dtype=np.uint8)
+    progress = {
+        "progress_belief": np.ones((256,), dtype=np.float16),
+        "progress_role_probabilities": np.ones((3, 17), dtype=np.float16) / 17,
+        "progress_visual_slots": np.ones((16, 2048), dtype=np.float16),
+        "progress_geometry": np.ones((16, 8), dtype=np.float16),
+        "progress_slot_mask": np.ones((16,), dtype=np.bool_),
+    }
+    transformed = pipeline(
+        {
+            "observation/image": image,
+            "observation/wrist_image": image,
+            "observation/state": np.zeros((8,), dtype=np.float32),
+            "actions": np.zeros((10, 7), dtype=np.float32),
+            "prompt": "pick the object",
+            "sample_id": "suite/task/demo_0/0",
+            **progress,
+        }
+    )
+    for name, value in progress.items():
+        np.testing.assert_array_equal(transformed[name], value)
+
+
+def test_object_progress_config_fails_closed_for_baseline_or_non_inputs_only(tmp_path, monkeypatch):
+    index_path = tmp_path / "index.json"
+    sidecar_path = tmp_path / "object_progress"
+    human_report_path = tmp_path / "human.json"
+    query_report_path = tmp_path / "query.json"
+    index_path.write_text("{}")
+    sidecar_path.mkdir()
+    human_report_path.write_text("{}")
+    query_report_path.write_text("{}")
+    monkeypatch.setattr(_config.LiberoPlusDataConfig, "_load_norm_stats", lambda *_: None)
+    monkeypatch.setattr(_config, "validate_human_finalization_report", lambda *_: "a" * 64)
+    kwargs = {
+        "index_path": str(index_path),
+        "split_manifest_path": str(tmp_path / "unused.json"),
+        "split": None,
+        "object_progress_sidecar_path": str(sidecar_path),
+        "object_progress_split": "train",
+        "object_progress_human_finalization_report_path": str(human_report_path),
+        "object_progress_query_index_report_path": str(query_report_path),
+    }
+    baseline = pi0_config.Pi0Config(pi05=True, action_horizon=10, discrete_state_input=False)
+    with pytest.raises(ValueError, match="object_progress_conditioning"):
+        _config.LiberoPlusDataConfig(object_progress_inputs_only=True, **kwargs).create(tmp_path, baseline)
+    conditioned = pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        discrete_state_input=False,
+        object_progress_conditioning=True,
+    )
+    with pytest.raises(ValueError, match="inputs-only"):
+        _config.LiberoPlusDataConfig(object_progress_inputs_only=False, **kwargs).create(tmp_path, conditioned)
 
 
 def test_sif_v1_stage1_configs_select_exact_declared_adapter_leaves():

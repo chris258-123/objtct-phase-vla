@@ -12,10 +12,10 @@ import numpy as np
 
 from openpi.training.progress_query import MAX_SLOTS
 from openpi.training.progress_query import NULL_SLOT
-from openpi.training.progress_sidecar import EXPECTED_ELIGIBLE_EPISODES
 from openpi.training.progress_sidecar import ROLE_NAMES
 from openpi.training.progress_sidecar import ProgressSidecar
 from openpi.training.progress_sidecar import file_sha256
+from openpi.training.progress_sidecar import load_human_final_manifest
 
 FORMAT_VERSION = "progress_query_index_v1"
 ARRAY_SPECS = {
@@ -29,36 +29,20 @@ ARRAY_SPECS = {
 }
 
 
-def _eligible_manifest_episodes(manifest: dict[str, Any]) -> list[dict[str, Any]]:
-    if (
-        manifest.get("total") != 1443
-        or manifest.get("training_eligible") != EXPECTED_ELIGIBLE_EPISODES
-        or manifest.get("excluded") != 113
-        or manifest.get("unresolved_review") != 0
-    ):
-        raise ValueError("Progress-query index requires the released 1443/1330/113 adjudicated manifest")
-    episodes = [item for item in manifest["episodes"] if item.get("training_eligible") is True]
-    return sorted(episodes, key=lambda item: (item["suite"], int(item["episode_id"])))
+def require_exact_episode_coverage(episodes: list[dict[str, Any]], asset_episode_names: list[str]) -> list[str]:
+    """Require regenerated assets to cover every eligible episode exactly once and in order."""
 
-
-def select_training_cohort(
-    episodes: list[dict[str, Any]],
-    legacy_episode_names: list[str],
-    exclusion_records: list[dict[str, str]],
-) -> tuple[list[int], list[str]]:
-    latest_names = {f"{item['suite']}/{int(item['episode_id']):04d}" for item in episodes}
-    missing = sorted(latest_names - set(legacy_episode_names))
-    excluded = [record["episode"] for record in exclusion_records]
-    if excluded != sorted(set(excluded)):
-        raise ValueError("Progress-query cohort exclusions must be unique and sorted")
-    if missing != excluded:
-        raise ValueError(f"Released tracker gaps {missing} differ from explicit cohort exclusions {excluded}")
-    selected = [
-        index
-        for index, item in enumerate(episodes)
-        if f"{item['suite']}/{int(item['episode_id']):04d}" not in set(excluded)
-    ]
-    return selected, excluded
+    expected = [f"{item['suite']}/{int(item['episode_id']):04d}" for item in episodes]
+    if len(asset_episode_names) != len(set(asset_episode_names)):
+        raise ValueError("Regenerated proprio assets contain duplicate episode identities")
+    if asset_episode_names != expected:
+        missing = sorted(set(expected) - set(asset_episode_names))
+        unexpected = sorted(set(asset_episode_names) - set(expected))
+        raise ValueError(
+            "Regenerated proprio assets do not exactly cover the human-final eligible episodes: "
+            f"missing={missing}, unexpected={unexpected}"
+        )
+    return expected
 
 
 def select_role_slot_targets(
@@ -97,14 +81,15 @@ class ProgressQueryIndex:
             raise ValueError("Progress-query index is bound to a different progress sidecar")
         rows = int(self.report["rows"])
         self.arrays = {
-            name: np.load(self.directory / filename, mmap_mode="r")
-            for name, (filename, _, _) in ARRAY_SPECS.items()
+            name: np.load(self.directory / filename, mmap_mode="r") for name, (filename, _, _) in ARRAY_SPECS.items()
         }
         for name, (filename, dtype, tail_shape) in ARRAY_SPECS.items():
             array = self.arrays[name]
             expected = (rows, *tail_shape)
             if array.shape != expected or array.dtype != dtype:
-                raise ValueError(f"Progress-query index {name} has {array.shape}/{array.dtype}, expected {expected}/{dtype}")
+                raise ValueError(
+                    f"Progress-query index {name} has {array.shape}/{array.dtype}, expected {expected}/{dtype}"
+                )
             record = self.report["files"][filename]
             if record != {
                 "dtype": dtype.name,
@@ -142,7 +127,6 @@ def build_progress_query_index(
     tracked_slots_path: str | Path,
     proposal_track_ids_path: str | Path,
     gt_assignments_path: str | Path,
-    cohort_exclusions_path: str | Path,
     output_dir: str | Path,
 ) -> ProgressQueryIndex:
     sidecar = ProgressSidecar(sidecar_dir)
@@ -152,34 +136,29 @@ def build_progress_query_index(
     tracked_slots_path = Path(tracked_slots_path).expanduser().resolve()
     proposal_track_ids_path = Path(proposal_track_ids_path).expanduser().resolve()
     gt_assignments_path = Path(gt_assignments_path).expanduser().resolve()
-    cohort_exclusions_path = Path(cohort_exclusions_path).expanduser().resolve()
     output_dir = Path(output_dir).expanduser().resolve()
     if output_dir.exists():
         raise FileExistsError(f"Progress-query index output already exists: {output_dir}")
 
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    episodes = _eligible_manifest_episodes(manifest)
-    if len(episodes) != EXPECTED_ELIGIBLE_EPISODES:
-        raise ValueError("Progress-query index did not find exactly 1330 eligible episodes")
-    with np.load(proprio_path, allow_pickle=False) as proprio_archive:
-        legacy_manifest = str(proprio_archive["manifest_sha256"])
-        legacy_episode_names = [str(name) for name in proprio_archive["episode_names"]]
-        legacy_episode_ids = np.asarray(proprio_archive["episode_indices"])
-        legacy_frame_indices = np.asarray(proprio_archive["frame_indices"])
-        legacy_split_ids = np.asarray(proprio_archive["split_ids"])
-        legacy_task_indices = np.asarray(proprio_archive["task_indices"])
-    cohort_exclusions = json.loads(cohort_exclusions_path.read_text(encoding="utf-8"))
-    if cohort_exclusions.get("format_version") != "progress_query_cohort_exclusions_v1":
-        raise ValueError("Progress-query cohort exclusions have an unsupported format")
-    exclusion_records = cohort_exclusions.get("episodes")
-    if not isinstance(exclusion_records, list) or any(
-        set(record) != {"episode", "reason"} or not all(isinstance(value, str) and value for value in record.values())
-        for record in exclusion_records
+    manifest, episodes = load_human_final_manifest(manifest_path)
+    manifest_sha256 = file_sha256(manifest_path)
+    human_finalization_sha256 = manifest["human_finalization_report_sha256"]
+    if (
+        sidecar.report.get("manifest_sha256") != manifest_sha256
+        or sidecar.report.get("human_finalization_report_sha256") != human_finalization_sha256
+        or sidecar.report.get("eligible_episodes") != len(episodes)
     ):
-        raise ValueError("Progress-query cohort exclusions require non-empty episode and reason fields")
-    selected_episode_indices, excluded_episode_names = select_training_cohort(
-        episodes, legacy_episode_names, exclusion_records
-    )
+        raise ValueError("Progress sidecar is not bound to this human-final manifest")
+    with np.load(proprio_path, allow_pickle=False) as proprio_archive:
+        proprio_manifest = str(proprio_archive["manifest_sha256"])
+        asset_episode_names = [str(name) for name in proprio_archive["episode_names"]]
+        asset_episode_ids = np.asarray(proprio_archive["episode_indices"])
+        asset_frame_indices = np.asarray(proprio_archive["frame_indices"])
+        asset_split_ids = np.asarray(proprio_archive["split_ids"])
+        asset_task_indices = np.asarray(proprio_archive["task_indices"])
+    require_exact_episode_coverage(episodes, asset_episode_names)
+    if proprio_manifest != manifest_sha256:
+        raise ValueError("Regenerated proprio assets are not bound to the human-final manifest")
     with np.load(tracked_slots_path, allow_pickle=False) as tracked_archive:
         tracked_manifest = str(tracked_archive["manifest_sha256"])
         tracked_ids = np.asarray(tracked_archive["track_ids"])
@@ -187,31 +166,31 @@ def build_progress_query_index(
         tracked_geometry = np.asarray(tracked_archive["geometry"])
     proposal_track_ids = np.load(proposal_track_ids_path, mmap_mode="r")
     gt_assignments = np.load(gt_assignments_path, mmap_mode="r")
-    if tracked_manifest != legacy_manifest:
-        raise ValueError("Released proprio and tracked-slot artifacts have different legacy manifests")
-    legacy_rows = len(legacy_frame_indices)
-    if proposal_track_ids.shape != (legacy_rows, MAX_SLOTS) or gt_assignments.shape != (legacy_rows, MAX_SLOTS):
-        raise ValueError("Released tracker arrays do not match the legacy row contract")
+    if tracked_manifest != manifest_sha256:
+        raise ValueError("Regenerated tracked-slot assets are not bound to the human-final manifest")
+    asset_rows = len(asset_frame_indices)
+    if proposal_track_ids.shape != (asset_rows, MAX_SLOTS) or gt_assignments.shape != (asset_rows, MAX_SLOTS):
+        raise ValueError("Regenerated perception arrays do not match the exact proprio row contract")
     if (
-        tracked_ids.shape != (legacy_rows, MAX_SLOTS)
-        or tracked_visible.shape != (legacy_rows, MAX_SLOTS)
-        or tracked_geometry.shape != (legacy_rows, MAX_SLOTS, 8)
+        tracked_ids.shape != (asset_rows, MAX_SLOTS)
+        or tracked_visible.shape != (asset_rows, MAX_SLOTS)
+        or tracked_geometry.shape != (asset_rows, MAX_SLOTS, 8)
     ):
-        raise ValueError("Released tracked-slot arrays do not match the legacy row contract")
-    if legacy_split_ids.shape != (legacy_rows,) or legacy_task_indices.shape != (legacy_rows,):
-        raise ValueError("Released proprio labels do not match the legacy row contract")
+        raise ValueError("Regenerated tracked-slot arrays do not match the exact proprio row contract")
+    if asset_split_ids.shape != (asset_rows,) or asset_task_indices.shape != (asset_rows,):
+        raise ValueError("Regenerated proprio labels do not match the exact row contract")
 
-    legacy_ranges: dict[str, np.ndarray] = {}
-    for episode_index, episode_name in enumerate(legacy_episode_names):
-        rows = np.flatnonzero(legacy_episode_ids == episode_index)
-        if not len(rows) or not np.array_equal(legacy_frame_indices[rows], np.arange(len(rows))):
-            raise ValueError(f"Legacy episode rows are not contiguous: {episode_name}")
-        legacy_ranges[episode_name] = rows
+    asset_ranges: dict[str, np.ndarray] = {}
+    for episode_index, episode_name in enumerate(asset_episode_names):
+        rows = np.flatnonzero(asset_episode_ids == episode_index)
+        if not len(rows) or not np.array_equal(asset_frame_indices[rows], np.arange(len(rows))):
+            raise ValueError(f"Regenerated episode rows are not contiguous: {episode_name}")
+        asset_ranges[episode_name] = rows
+    if np.any(asset_episode_ids < 0) or np.any(asset_episode_ids >= len(asset_episode_names)):
+        raise ValueError("Regenerated proprio episode indices are outside exact episode coverage")
 
     episode_indices = sidecar.array("episode_indices")
-    selected_sidecar_rows = np.concatenate(
-        [np.flatnonzero(episode_indices == episode_index) for episode_index in selected_episode_indices]
-    )
+    selected_sidecar_rows = np.arange(len(sidecar.sample_ids), dtype=np.int64)
     row_count = len(selected_sidecar_rows)
     sidecar_to_output = np.full(len(sidecar.sample_ids), -1, dtype=np.int64)
     sidecar_to_output[selected_sidecar_rows] = np.arange(row_count)
@@ -235,16 +214,16 @@ def build_progress_query_index(
         hdf5_handles: dict[str, h5py.File] = {}
         for episode_index, item in enumerate(episodes):
             episode_name = f"{item['suite']}/{int(item['episode_id']):04d}"
-            if episode_name in excluded_episode_names:
-                continue
             latest_rows = np.flatnonzero(episode_indices == episode_index)
             annotation = json.loads(Path(item["annotation"]).read_text(encoding="utf-8"))
             task = annotation["task_name"]
             demo_key = annotation["source"]["demo_key"]
-            source_rows = legacy_ranges[episode_name]
+            source_rows = asset_ranges[episode_name]
             eligible_rows = len(source_rows) - 10 + 1
-            if len(latest_rows) != eligible_rows or not np.array_equal(frame_indices[latest_rows], np.arange(eligible_rows)):
-                raise ValueError(f"Latest and legacy row counts differ for {episode_name}")
+            if len(latest_rows) != eligible_rows or not np.array_equal(
+                frame_indices[latest_rows], np.arange(eligible_rows)
+            ):
+                raise ValueError(f"Progress sidecar and regenerated asset row counts differ for {episode_name}")
             expected_ids = [f"{item['suite']}/{task}/{demo_key}/{frame}" for frame in range(eligible_rows)]
             if list(sidecar.sample_ids[latest_rows[0] : latest_rows[-1] + 1]) != expected_ids:
                 raise ValueError(f"Progress sidecar identity differs from manifest for {episode_name}")
@@ -294,8 +273,8 @@ def build_progress_query_index(
                     active_track_ids,
                 )
                 arrays["source_rows"][output_row] = source_row
-                arrays["split_ids"][output_row] = legacy_split_ids[source_row]
-                arrays["task_indices"][output_row] = legacy_task_indices[source_row]
+                arrays["split_ids"][output_row] = asset_split_ids[source_row]
+                arrays["task_indices"][output_row] = asset_task_indices[source_row]
                 arrays["role_slot_targets"][output_row] = targets
                 if frame:
                     arrays["previous_actions"][output_row] = np.asarray(actions[frame - 1], dtype=np.float32)
@@ -317,18 +296,17 @@ def build_progress_query_index(
         "status": "PASS",
         "format_version": FORMAT_VERSION,
         "rows": row_count,
-        "manifest_eligible_episodes": EXPECTED_ELIGIBLE_EPISODES,
-        "selected_episodes": len(selected_episode_indices),
-        "excluded_episodes": exclusion_records,
-        "excluded_rows": len(sidecar.sample_ids) - row_count,
-        "legacy_manifest_sha256": legacy_manifest,
-        "manifest_sha256": file_sha256(manifest_path),
+        "manifest_eligible_episodes": len(episodes),
+        "selected_episodes": len(episodes),
+        "excluded_episodes": [],
+        "excluded_rows": 0,
+        "manifest_sha256": manifest_sha256,
+        "human_finalization_report_sha256": human_finalization_sha256,
         "progress_sidecar_report_sha256": file_sha256(sidecar.directory / "report.json"),
         "proprio_sha256": file_sha256(proprio_path),
         "tracked_slots_sha256": file_sha256(tracked_slots_path),
         "proposal_track_ids_sha256": file_sha256(proposal_track_ids_path),
         "gt_assignments_sha256": file_sha256(gt_assignments_path),
-        "cohort_exclusions_sha256": file_sha256(cohort_exclusions_path),
         "required_role_rows": required_roles,
         "observable_role_rows": observable_roles,
         "role_observation_rate": observable_roles / required_roles,

@@ -8,6 +8,7 @@ from openpi.training.progress_sidecar import EXPECTED_ELIGIBLE_EPISODES
 from openpi.training.progress_sidecar import FORMAT_VERSION
 from openpi.training.progress_sidecar import ProgressSidecar
 from openpi.training.progress_sidecar import file_sha256
+from openpi.training.progress_sidecar import load_human_final_manifest
 from openpi.training.progress_sidecar import progress_transition_mask
 from openpi.training.progress_sidecar import resolve_role_address
 from openpi.training.progress_sidecar import schema_sha256
@@ -67,6 +68,24 @@ def test_progress_sidecar_loads_strict_sample_identity(tmp_path):
     assert sidecar.lookup(sample_id)["progress_role_object_ids"].tolist() == [-1, -1, -1]
     with pytest.raises(KeyError, match="no progress sidecar row"):
         sidecar.lookup("suite/task/missing/0")
+
+
+def test_new_build_path_rejects_old_self_authorized_manifest(tmp_path):
+    manifest_path = tmp_path / "automated_1443.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "total": 1443,
+                "training_eligible": 1443,
+                "excluded": 0,
+                "unresolved_review": 0,
+                "episodes": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="human_final_progress_manifest_v1"):
+        load_human_final_manifest(manifest_path)
 
 
 def test_progress_sidecar_rejects_file_tamper(tmp_path):

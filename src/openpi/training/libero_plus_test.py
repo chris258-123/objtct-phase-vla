@@ -2,15 +2,20 @@ import json
 
 import h5py
 import numpy as np
+import pytest
 
 from openpi.training.libero_plus import LiberoPlusDataset
 from openpi.training.libero_plus import LiberoPlusIndex
 from openpi.training.libero_plus import LiberoPlusIndexEntry
 from openpi.training.libero_plus import build_index
 from openpi.training.libero_plus import build_split_manifest
+from openpi.training.object_progress_sidecar import ARRAY_SPECS as OBJECT_PROGRESS_ARRAY_SPECS
+from openpi.training.object_progress_sidecar import FLIP_CONTRACT
+from openpi.training.object_progress_sidecar import SOURCE_FINGERPRINT_KEYS
+from openpi.training.object_progress_sidecar import file_sha256
 
 
-def _write_fixture(root, *, segmentation_dtype=np.uint8, fractional=False):
+def _write_fixture(root, *, segmentation_dtype=np.uint8, fractional=False, num_frames=4):
     suite = root / "libero_goal_oc"
     suite.mkdir(parents=True)
     task = "pick_the_red_cube"
@@ -24,14 +29,14 @@ def _write_fixture(root, *, segmentation_dtype=np.uint8, fractional=False):
                         "blue cube": [5, [0.1, 0.1, 0.2, 0.2]],
                         "red cube": [10, [0.25, 0.25, 0.25, 0.25]],
                     }
-                    for _ in range(4)
+                    for _ in range(num_frames)
                 ],
                 "ego_boxes": [
                     {
                         "blue cube": [5, [0.2, 0.2, 0.2, 0.2]],
                         "red cube": [10, [0.5, 0.5, 0.25, 0.25]],
                     }
-                    for _ in range(4)
+                    for _ in range(num_frames)
                 ],
             }
         }
@@ -40,19 +45,151 @@ def _write_fixture(root, *, segmentation_dtype=np.uint8, fractional=False):
     with h5py.File(suite / f"{task}_demo.hdf5", "w") as shard:
         demo = shard.create_group("data/demo_0")
         obs = demo.create_group("obs")
-        shape = (4, 4, 4, 3)
+        shape = (num_frames, 4, 4, 3)
         for name in ("agentview_rgb", "eye_in_hand_rgb"):
             obs.create_dataset(name, data=np.arange(np.prod(shape), dtype=np.uint8).reshape(shape))
-        segmentation = np.zeros((4, 4, 4), dtype=segmentation_dtype)
+        segmentation = np.zeros((num_frames, 4, 4), dtype=segmentation_dtype)
         segmentation[:, :2, :2] = 10
         if fractional:
             segmentation[:, 3, 3] = 0.5
         for name in ("agentview_seg", "eye_in_hand_seg"):
             obs.create_dataset(name, data=segmentation)
-        obs.create_dataset("ee_states", data=np.ones((4, 6), dtype=np.float64))
-        obs.create_dataset("gripper_states", data=np.ones((4, 2), dtype=np.float64))
-        demo.create_dataset("actions", data=np.ones((4, 7), dtype=np.float64))
+        obs.create_dataset("ee_states", data=np.ones((num_frames, 6), dtype=np.float64))
+        obs.create_dataset("gripper_states", data=np.ones((num_frames, 2), dtype=np.float64))
+        demo.create_dataset("actions", data=np.ones((num_frames, 7), dtype=np.float64))
     return root
+
+
+def _write_object_progress_sidecar(path, *, index_path, index):
+    path.mkdir()
+    rows = 3
+    arrays = {
+        "progress_belief": np.ones((rows, 256), dtype=np.float16),
+        "progress_role_probabilities": np.zeros((rows, 3, 17), dtype=np.float16),
+        "progress_visual_slots": np.ones((rows, 16, 2048), dtype=np.float16),
+        "progress_geometry": np.ones((rows, 16, 8), dtype=np.float16),
+        "progress_slot_mask": np.ones((rows, 16), dtype=np.bool_),
+        "split_ids": np.asarray([0, 0, 0], dtype=np.uint8),
+    }
+    arrays["progress_role_probabilities"][..., 0] = 1
+    records = {}
+    for name, (filename, _, _) in OBJECT_PROGRESS_ARRAY_SPECS.items():
+        np.save(path / filename, arrays[name], allow_pickle=False)
+        records[name] = {
+            "filename": filename,
+            "sha256": file_sha256(path / filename),
+            "shape": list(arrays[name].shape),
+            "dtype": arrays[name].dtype.name,
+        }
+    sample_ids = [f"libero_goal_oc/pick_the_red_cube/demo_0/{row}" for row in range(rows)]
+    sample_path = path / "sample_ids.json"
+    sample_path.write_text(json.dumps(sample_ids))
+    human_report_path = path / "human_finalization_report.json"
+    items = []
+    for row in range(113):
+        episode = f"libero_goal_oc/{row:04d}"
+        output = path / "annotations" / "libero_goal_oc" / f"episode_{row:04d}.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(
+            json.dumps(
+                {
+                    "episode_id": row,
+                    "schema_version": "2.2",
+                    "provenance": {
+                        "pipeline_version": "phase_manual_annotation_113_v1",
+                        "vlm_model": "none_human_only",
+                    },
+                }
+            )
+        )
+        items.append(
+            {
+                "episode": episode,
+                "status": "completed",
+                "output": str(output),
+                "sha256": file_sha256(output),
+            }
+        )
+    human_report_path.write_text(
+        json.dumps(
+            {
+                "format": "phase_manual_annotation_finalization_report_v1",
+                "total": 113,
+                "counts": {"unstarted": 0, "draft": 0, "completed": 113, "excluded": 0},
+                "complete": True,
+                "items": items,
+            }
+        )
+    )
+    human_sha256 = file_sha256(human_report_path)
+    query_report_path = path / "progress_query_index_report.json"
+    query_report_path.write_text(
+        json.dumps(
+            {
+                "status": "PASS",
+                "format_version": "progress_query_index_v1",
+                "manifest_sha256": "a" * 64,
+                "human_finalization_report_sha256": human_sha256,
+                "future_frame_inputs": False,
+            }
+        )
+    )
+    query_report_sha256 = file_sha256(query_report_path)
+    progress_config = {
+        "model": {
+            "feature_dim": 2048,
+            "belief_dim": 256,
+            "geometry_dim": 8,
+            "history": 8,
+            "max_slots": 16,
+            "dropout": 0.1,
+        },
+        "epochs": 1,
+        "query_stride": 1,
+        "episodes_per_step": 1,
+        "learning_rate": 0.001,
+        "weight_decay": 0.0,
+        "seed": 1,
+        "train_episodes": 1,
+        "val_episodes": 1,
+    }
+    normalization = {
+        "proprio_mean": [0.0] * 8,
+        "proprio_std": [1.0] * 8,
+        "action_mean": [0.0] * 7,
+        "action_std": [1.0] * 7,
+        "geometry_mean": [0.0] * 8,
+        "geometry_std": [1.0] * 8,
+    }
+    (path / "progress_config.json").write_text(json.dumps(progress_config))
+    (path / "normalization.json").write_text(json.dumps(normalization))
+    fingerprints = dict.fromkeys(SOURCE_FINGERPRINT_KEYS, "1" * 64)
+    fingerprints["index_report"] = query_report_sha256
+    report = {
+        "status": "PASS",
+        "schema": "object_progress_action_v1",
+        "rows": rows,
+        "manifest_sha256": "a" * 64,
+        "progress_checkpoint_sha256": "b" * 64,
+        "progress_config_sha256": file_sha256(path / "progress_config.json"),
+        "normalization_sha256": file_sha256(path / "normalization.json"),
+        "human_finalization_report_sha256": human_sha256,
+        "progress_query_index_report_sha256": query_report_sha256,
+        "libero_plus_index_sha256": file_sha256(index_path),
+        "libero_plus_index_source_fingerprint": index.source_fingerprint,
+        "orientation": "training_horizontal_flip",
+        "flip_contract": FLIP_CONTRACT,
+        "query_stride": 1,
+        "action_horizon": 10,
+        "causal_episode_traversal": True,
+        "future_frame_inputs": False,
+        "source_fingerprints": fingerprints,
+        "checkpoint_source_fingerprints": fingerprints,
+        "sample_ids": {"filename": sample_path.name, "rows": rows, "sha256": file_sha256(sample_path)},
+        "arrays": records,
+    }
+    (path / "report.json").write_text(json.dumps(report))
+    return path, human_report_path, query_report_path
 
 
 def test_index_join_and_early_history(tmp_path):
@@ -77,6 +214,63 @@ def test_index_join_and_early_history(tmp_path):
     assert sample["image_history"]["base_0_rgb"].shape == (3, 4, 4, 3)
     np.testing.assert_array_equal(sample["structural_domain_valid"], [[False, False], [False, False], [True, True]])
     assert np.all((sample["object_boxes"] >= 0.0) & (sample["object_boxes"] <= 1.0))
+
+
+def test_object_progress_sidecar_filters_split_flips_images_and_returns_inputs_only(tmp_path):
+    root = _write_fixture(tmp_path / "data", num_frames=12)
+    index_path = tmp_path / "index.json"
+    index = build_index(root, index_path, action_horizon=10, history_frames=3, max_objects=2)
+    raw = LiberoPlusDataset(index)[0]
+    sidecar, human_report, query_report = _write_object_progress_sidecar(
+        tmp_path / "object_progress", index_path=index_path, index=index
+    )
+    dataset = LiberoPlusDataset(
+        index_path,
+        object_progress_sidecar=sidecar,
+        object_progress_split="train",
+        object_progress_inputs_only=True,
+        object_progress_human_finalization_report=human_report,
+        object_progress_query_index_report=query_report,
+    )
+    assert len(dataset) == 3
+    sample = dataset[0]
+    np.testing.assert_array_equal(sample["observation/image"], np.flip(raw["observation/image"], axis=1))
+    assert sample["progress_belief"].shape == (256,)
+    assert sample["progress_role_probabilities"].shape == (3, 17)
+    assert sample["progress_visual_slots"].shape == (16, 2048)
+    assert sample["progress_geometry"].shape == (16, 8)
+    assert sample["progress_slot_mask"].shape == (16,)
+    assert "object_boxes" not in sample
+
+
+def test_object_progress_sidecar_cannot_mix_with_legacy_sidecar(tmp_path):
+    root = _write_fixture(tmp_path / "data", num_frames=12)
+    index_path = tmp_path / "index.json"
+    index = build_index(root, index_path, action_horizon=10, history_frames=3, max_objects=2)
+    sidecar, human_report, query_report = _write_object_progress_sidecar(
+        tmp_path / "object_progress", index_path=index_path, index=index
+    )
+    phase_sidecar = tmp_path / "phase_only"
+    phase_sidecar.mkdir()
+    np.save(phase_sidecar / "phase_probabilities.float16.npy", np.full((3, 4), 0.25, dtype=np.float16))
+    np.save(phase_sidecar / "split_ids.uint8.npy", np.asarray([0, 0, 1], dtype=np.uint8))
+    (phase_sidecar / "sample_ids.txt").write_text(
+        "libero_goal_oc/pick_the_red_cube/demo_0/0\n"
+        "libero_goal_oc/pick_the_red_cube/demo_0/1\n"
+        "libero_goal_oc/pick_the_red_cube/demo_0/2\n"
+    )
+    (phase_sidecar / "report.json").write_text(json.dumps({"status": "PASS", "rows": 3}))
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        LiberoPlusDataset(
+            index,
+            phase_only_sidecar=phase_sidecar,
+            phase_only_split="train",
+            object_progress_sidecar=sidecar,
+            object_progress_split="train",
+            object_progress_inputs_only=True,
+            object_progress_human_finalization_report=human_report,
+            object_progress_query_index_report=query_report,
+        )
 
 
 def test_structural_domain_accepts_integral_float_values_and_rejects_fractional_values(tmp_path):
