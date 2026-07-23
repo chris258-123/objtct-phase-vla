@@ -10,6 +10,7 @@ from libero.libero import get_libero_path
 from libero.libero.envs import OffScreenRenderEnv
 import numpy as np
 from openpi_client import image_tools
+from openpi_client import object_progress_client
 from openpi_client import websocket_client_policy as _websocket_client_policy
 import tqdm
 import tyro
@@ -27,7 +28,6 @@ class Args:
     port: int = 8000
     resize_size: int = 224
     replan_steps: int = 5
-    history_frames: int = 3
 
     #################################################################################################################
     # LIBERO environment-specific parameters
@@ -71,7 +71,8 @@ def eval_libero(args: Args) -> None:
     else:
         raise ValueError(f"Unknown task suite: {args.task_suite_name}")
 
-    client = _websocket_client_policy.WebsocketClientPolicy(args.host, args.port)
+    websocket_client = _websocket_client_policy.WebsocketClientPolicy(args.host, args.port)
+    client = object_progress_client.ObjectProgressClientPolicy(websocket_client)
 
     # Start evaluation
     total_episodes, total_successes = 0, 0
@@ -93,8 +94,7 @@ def eval_libero(args: Args) -> None:
             # Reset environment
             env.reset()
             action_plan = collections.deque()
-            base_history = collections.deque(maxlen=args.history_frames)
-            wrist_history = collections.deque(maxlen=args.history_frames)
+            client.start_episode(f"{args.task_suite_name}/{task_id}/{episode_idx}")
 
             # Set initial states
             obs = env.set_init_state(initial_states[episode_idx])
@@ -115,8 +115,18 @@ def eval_libero(args: Args) -> None:
 
                     # Get preprocessed image
                     # IMPORTANT: rotate 180 degrees to match train preprocessing
-                    img = np.ascontiguousarray(obs["agentview_image"][::-1, ::-1])
-                    wrist_img = np.ascontiguousarray(obs["robot0_eye_in_hand_image"][::-1, ::-1])
+                    progress_img = np.ascontiguousarray(obs["agentview_image"][::-1, ::-1])
+                    progress_wrist_img = np.ascontiguousarray(obs["robot0_eye_in_hand_image"][::-1, ::-1])
+                    state = np.concatenate(
+                        (
+                            obs["robot0_eef_pos"],
+                            _quat2axisangle(obs["robot0_eef_quat"]),
+                            obs["robot0_gripper_qpos"],
+                        )
+                    ).astype(np.float32)
+                    client.observe(base=progress_img, wrist=progress_wrist_img, state=state)
+                    img = progress_img
+                    wrist_img = progress_wrist_img
                     img = image_tools.convert_to_uint8(
                         image_tools.resize_with_pad(img, args.resize_size, args.resize_size)
                     )
@@ -126,11 +136,6 @@ def eval_libero(args: Args) -> None:
 
                     # Save preprocessed image for replay video
                     replay_images.append(img)
-                    base_history.append(img)
-                    wrist_history.append(wrist_img)
-                    while len(base_history) < args.history_frames:
-                        base_history.appendleft(img)
-                        wrist_history.appendleft(wrist_img)
 
                     if not action_plan:
                         # Finished executing previous action chunk -- compute new chunk
@@ -138,21 +143,8 @@ def eval_libero(args: Args) -> None:
                         element = {
                             "observation/image": img,
                             "observation/wrist_image": wrist_img,
-                            "observation/state": np.concatenate(
-                                (
-                                    obs["robot0_eef_pos"],
-                                    _quat2axisangle(obs["robot0_eef_quat"]),
-                                    obs["robot0_gripper_qpos"],
-                                )
-                            ),
+                            "observation/state": state,
                             "prompt": str(task_description),
-                            # Keep temporal context within the episode. The
-                            # first observation is repeated to fill the fixed
-                            # window; reset creates fresh deques above.
-                            "image_history": {
-                                "base_0_rgb": np.stack(tuple(base_history), axis=0),
-                                "left_wrist_0_rgb": np.stack(tuple(wrist_history), axis=0),
-                            },
                         }
 
                         # Query model to get action
@@ -162,10 +154,11 @@ def eval_libero(args: Args) -> None:
                         )
                         action_plan.extend(action_chunk[: args.replan_steps])
 
-                    action = action_plan.popleft()
+                    action = np.asarray(action_plan.popleft(), dtype=np.float32)
 
                     # Execute action in environment
                     obs, reward, done, info = env.step(action.tolist())
+                    client.record_executed_action(action)
                     if done:
                         task_successes += 1
                         total_successes += 1
