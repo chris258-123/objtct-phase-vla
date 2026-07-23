@@ -143,7 +143,7 @@ def main() -> None:
     config = model_config()
     print(f"[{args.condition}] restoring official pi0.5", flush=True)
     base_params = _model.restore_params(args.checkpoint, dtype=jnp.bfloat16)
-    model = config.load(base_params)
+    model = config.load(base_params, allow_missing_optional_adapter_params=True)
     trainable_filter = nnx.All(nnx.Param, nnx.Not(config.get_freeze_filter()))
     trainable = nnx.state(model, trainable_filter)
     initial_sha = state_sha256(trainable)

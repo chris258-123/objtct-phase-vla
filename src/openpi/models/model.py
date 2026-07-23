@@ -102,6 +102,13 @@ class Observation(Generic[ArrayT]):
     por_phase_probabilities: ArrayT | None = None
     por_proposal_mask: ArrayT | None = None
 
+    # Frozen causal ObjectProgressQuery outputs for unified pi0.5 conditioning.
+    progress_belief: ArrayT | None = None
+    progress_role_probabilities: ArrayT | None = None
+    progress_visual_slots: ArrayT | None = None
+    progress_geometry: ArrayT | None = None
+    progress_slot_mask: ArrayT | None = None
+
     # Optional temporal object-relation supervision. These fields are absent on
     # the official baseline path and are consumed only by TORFA-enabled models.
     object_boxes: ArrayT | None = None
@@ -151,6 +158,11 @@ class Observation(Generic[ArrayT]):
             por_router_probabilities=data.get("por_router_probabilities"),
             por_phase_probabilities=data.get("por_phase_probabilities"),
             por_proposal_mask=data.get("por_proposal_mask"),
+            progress_belief=data.get("progress_belief"),
+            progress_role_probabilities=data.get("progress_role_probabilities"),
+            progress_visual_slots=data.get("progress_visual_slots"),
+            progress_geometry=data.get("progress_geometry"),
+            progress_slot_mask=data.get("progress_slot_mask"),
             object_boxes=data.get("object_boxes"),
             object_masks=data.get("object_masks"),
             object_ids=data.get("object_ids"),
@@ -262,6 +274,11 @@ def preprocess_observation(
         por_router_probabilities=observation.por_router_probabilities,
         por_phase_probabilities=observation.por_phase_probabilities,
         por_proposal_mask=observation.por_proposal_mask,
+        progress_belief=observation.progress_belief,
+        progress_role_probabilities=observation.progress_role_probabilities,
+        progress_visual_slots=observation.progress_visual_slots,
+        progress_geometry=observation.progress_geometry,
+        progress_slot_mask=observation.progress_slot_mask,
         object_boxes=observation.object_boxes,
         object_masks=observation.object_masks,
         object_ids=observation.object_ids,
@@ -287,7 +304,15 @@ def _merge_missing_optional_adapter_params(reference: at.Params, params: at.Para
     """
     flat_reference = traverse_util.flatten_dict(reference, sep="/")
     flat_params = traverse_util.flatten_dict(params, sep="/")
-    prefixes = ("torfa/", "por_adapter/", "phase_only_adapter/", "phase_moe_adapter/")
+    prefixes = (
+        "torfa/",
+        "por_adapter/",
+        "phase_only_adapter/",
+        "phase_moe_adapter/",
+        "phase_guarded_adapter/",
+        "phase_token_adapter/",
+        "object_progress_conditioner/",
+    )
     missing_adapter = {key for key in flat_reference.keys() - flat_params.keys() if key.startswith(prefixes)}
     if missing_adapter:
         flat_params.update({key: flat_reference[key] for key in missing_adapter})
@@ -297,7 +322,15 @@ def _merge_missing_optional_adapter_params(reference: at.Params, params: at.Para
 def _has_missing_optional_adapter_params(reference: at.Params, params: at.Params) -> bool:
     flat_reference = traverse_util.flatten_dict(reference, sep="/")
     flat_params = traverse_util.flatten_dict(params, sep="/")
-    prefixes = ("torfa/", "por_adapter/", "phase_only_adapter/", "phase_moe_adapter/")
+    prefixes = (
+        "torfa/",
+        "por_adapter/",
+        "phase_only_adapter/",
+        "phase_moe_adapter/",
+        "phase_guarded_adapter/",
+        "phase_token_adapter/",
+        "object_progress_conditioner/",
+    )
     return any(key.startswith(prefixes) for key in flat_reference.keys() - flat_params.keys())
 
 
@@ -339,14 +372,30 @@ class BaseModelConfig(abc.ABC):
     def create(self, rng: at.KeyArrayLike) -> "BaseModel":
         """Create a new model, initializing parameters."""
 
-    def load(self, params: at.Params, *, remove_extra_params: bool = True) -> "BaseModel":
-        """Create a model with the given parameters."""
+    def load(
+        self,
+        params: at.Params,
+        *,
+        remove_extra_params: bool = True,
+        allow_missing_optional_adapter_params: bool = False,
+    ) -> "BaseModel":
+        """Create a model with the given parameters.
+
+        Missing optional adapter leaves are only bootstrapped when the caller
+        explicitly opts in. This prevents a base checkpoint from silently
+        becoming a random adapter model at inference or training time.
+        """
         model = nnx.eval_shape(self.create, jax.random.key(0))
         graphdef, state = nnx.split(model)
         reference_params = state.to_pure_dict()
         if remove_extra_params:
             params = ocp.transform_utils.intersect_trees(reference_params, params)
         if _has_missing_optional_adapter_params(reference_params, params):
+            if not allow_missing_optional_adapter_params:
+                raise ValueError(
+                    "Checkpoint is missing optional adapter parameters; pass "
+                    "allow_missing_optional_adapter_params=True for an explicit zero-init bootstrap"
+                )
             # ``eval_shape`` supplies the tree contract but not values. Only
             # materialize a concrete model when a newly added TORFA leaf is
             # absent; ordinary checkpoint loads retain the memory-efficient

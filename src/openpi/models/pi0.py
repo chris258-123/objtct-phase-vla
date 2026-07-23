@@ -8,11 +8,12 @@ import jax.numpy as jnp
 from typing_extensions import override
 
 from openpi.models import model as _model
-from openpi.models import pi0_config
+from openpi.models import object_progress_conditioning as _object_progress_conditioning
 from openpi.models import phase_guarded as _phase_guarded
 from openpi.models import phase_moe as _phase_moe
 from openpi.models import phase_only as _phase_only
 from openpi.models import phase_token as _phase_token
+from openpi.models import pi0_config
 from openpi.models import por as _por
 from openpi.models import sif as _sif
 import openpi.models.gemma as _gemma
@@ -97,6 +98,24 @@ class Pi0(_model.BaseModel):
         )
         img.lazy_init(next(iter(config.fake_obs().images.values())), train=False, rngs=rngs)
         self.PaliGemma = nnx.Dict(llm=llm, img=img)
+        self.object_progress_conditioner = (
+            _object_progress_conditioning.UnifiedObjectProgressConditioner(
+                paligemma_config.width,
+                action_expert_config.width,
+                belief_dim=config.object_progress_belief_dim,
+                visual_dim=config.object_progress_visual_dim,
+                geometry_dim=config.object_progress_geometry_dim,
+                num_slots=config.object_progress_num_slots,
+                num_roles=config.object_progress_num_roles,
+                attention_dim=config.object_progress_attention_dim,
+                adarms_hidden_dim=config.object_progress_adarms_hidden_dim,
+                adarms_delta_cap=config.object_progress_adarms_delta_cap,
+                rngs=rngs,
+            )
+            if config.object_progress_conditioning
+            else None
+        )
+        self.object_progress_consistency_weight = config.object_progress_consistency_weight
         self.por_adapter = (
             _por.PorAdapter(
                 paligemma_config.width,
@@ -263,6 +282,28 @@ class Pi0(_model.BaseModel):
         input_mask = jnp.concatenate(input_mask, axis=1)
         ar_mask = jnp.array(ar_mask)
         torfa_output = None
+        object_progress_output = None
+        if self.object_progress_conditioner is not None:
+            required_inputs = {
+                "progress_belief": obs.progress_belief,
+                "progress_role_probabilities": obs.progress_role_probabilities,
+                "progress_visual_slots": obs.progress_visual_slots,
+                "progress_geometry": obs.progress_geometry,
+                "progress_slot_mask": obs.progress_slot_mask,
+            }
+            missing_inputs = [name for name, value in required_inputs.items() if value is None]
+            if missing_inputs:
+                raise ValueError(f"Object-progress conditioning requires: {', '.join(missing_inputs)}")
+            dense_tokens = jnp.concatenate(dense_image_tokens, axis=1)
+            object_progress_output = self.object_progress_conditioner(
+                dense_tokens,
+                obs.progress_belief,
+                obs.progress_visual_slots,
+                obs.progress_geometry,
+                obs.progress_role_probabilities,
+                obs.progress_slot_mask,
+            )
+            tokens = tokens.at[:, : dense_tokens.shape[1], :].add(object_progress_output.visual_residual)
         if self.por_adapter is not None:
             required_inputs = {
                 "por_visual_slots": obs.por_visual_slots,
@@ -304,18 +345,23 @@ class Pi0(_model.BaseModel):
             # Dense image tokens query the 16 structured tokens. Prefix length,
             # attention topology, language tokens, and positions stay intact.
             tokens = tokens.at[:, : torfa_output.residual.shape[1], :].add(torfa_output.residual)
-        return tokens, input_mask, ar_mask, torfa_output
+        return tokens, input_mask, ar_mask, torfa_output, object_progress_output
 
     @at.typecheck
     def embed_prefix(
         self, obs: _model.Observation
     ) -> tuple[at.Float[at.Array, "b s emb"], at.Bool[at.Array, "b s"], at.Bool[at.Array, " s"]]:
-        tokens, input_mask, ar_mask, _ = self._embed_prefix_with_aux(obs)
+        tokens, input_mask, ar_mask, _, _ = self._embed_prefix_with_aux(obs)
         return tokens, input_mask, ar_mask
 
     @at.typecheck
     def embed_suffix(
-        self, obs: _model.Observation, noisy_actions: _model.Actions, timestep: at.Float[at.Array, " b"]
+        self,
+        obs: _model.Observation,
+        noisy_actions: _model.Actions,
+        timestep: at.Float[at.Array, " b"],
+        *,
+        progress_adarms_delta: at.Float[at.Array, "b emb"] | None = None,
     ) -> tuple[
         at.Float[at.Array, "b s emb"],
         at.Bool[at.Array, "b s"],
@@ -344,7 +390,13 @@ class Pi0(_model.BaseModel):
             time_emb = nnx.swish(time_emb)
             action_expert_tokens = action_tokens
             adarms_cond = time_emb
+            if self.object_progress_conditioner is not None:
+                if progress_adarms_delta is None:
+                    raise ValueError("Object-progress conditioning requires its recurrent belief AdaRMS delta")
+                adarms_cond = adarms_cond + progress_adarms_delta.astype(adarms_cond.dtype)
         else:
+            if progress_adarms_delta is not None:
+                raise ValueError("Object-progress AdaRMS conditioning is unavailable for pi0")
             # mix timestep + action information using an MLP (no adaRMS)
             time_tokens = einops.repeat(time_emb, "b emb -> b s emb", s=self.action_horizon)
             action_time_tokens = jnp.concatenate([action_tokens, time_tokens], axis=-1)
@@ -382,7 +434,9 @@ class Pi0(_model.BaseModel):
             train=train and self.train_spatial_augmentation,
         )
 
-        prefix_tokens, prefix_mask, prefix_ar_mask, torfa_output = self._embed_prefix_with_aux(observation)
+        prefix_tokens, prefix_mask, prefix_ar_mask, torfa_output, object_progress_output = self._embed_prefix_with_aux(
+            observation
+        )
         structural_loss = jnp.asarray(0.0, dtype=jnp.float32)
         diagnostics: dict[str, at.Array] = {}
         if self.torfa is not None:
@@ -470,7 +524,12 @@ class Pi0(_model.BaseModel):
         u_t = noise - actions
 
         # one big forward pass of prefix + suffix at once
-        suffix_tokens, suffix_mask, suffix_ar_mask, adarms_cond = self.embed_suffix(observation, x_t, time)
+        suffix_tokens, suffix_mask, suffix_ar_mask, adarms_cond = self.embed_suffix(
+            observation,
+            x_t,
+            time,
+            progress_adarms_delta=(None if object_progress_output is None else object_progress_output.adarms_delta),
+        )
         input_mask = jnp.concatenate([prefix_mask, suffix_mask], axis=1)
         ar_mask = jnp.concatenate([prefix_ar_mask, suffix_ar_mask], axis=0)
         attn_mask = make_attn_mask(input_mask, ar_mask)
@@ -483,9 +542,7 @@ class Pi0(_model.BaseModel):
         if self.phase_token_adapter is not None:
             if observation.por_phase_probabilities is None:
                 raise ValueError("phase_token requires por_phase_probabilities")
-            phase_token_output = self.phase_token_adapter(
-                action_tokens, observation.por_phase_probabilities
-            )
+            phase_token_output = self.phase_token_adapter(action_tokens, observation.por_phase_probabilities)
             action_tokens = action_tokens + phase_token_output.residual
         v_t = self.action_out_proj(action_tokens)
         phase_moe_output = None
@@ -503,6 +560,26 @@ class Pi0(_model.BaseModel):
 
         flow_loss = jnp.mean(jnp.square(v_t - u_t), axis=-1)
         pure_flow_loss = jnp.mean(flow_loss)
+        if object_progress_output is not None:
+            visual_consistency = jnp.mean(jnp.square(object_progress_output.visual_residual.astype(jnp.float32)))
+            adarms_consistency = jnp.mean(jnp.square(object_progress_output.adarms_delta.astype(jnp.float32)))
+            consistency_loss = visual_consistency + adarms_consistency
+            flow_loss = flow_loss + self.object_progress_consistency_weight * consistency_loss
+            diagnostics.update(
+                {
+                    "object_progress_flow_loss": pure_flow_loss,
+                    "object_progress_consistency_loss": consistency_loss,
+                    "object_progress_visual_residual_rms": jnp.sqrt(visual_consistency),
+                    "object_progress_adarms_delta_rms": jnp.sqrt(adarms_consistency),
+                    "object_progress_role_attention_entropy": -jnp.mean(
+                        jnp.sum(
+                            object_progress_output.role_attention
+                            * jnp.log(jnp.maximum(object_progress_output.role_attention, 1e-8)),
+                            axis=-1,
+                        )
+                    ),
+                }
+            )
         if phase_moe_output is not None:
             aux_loss = phase_moe_aux_scale * (
                 self.phase_moe_phase_weight * phase_moe_output.phase_loss
@@ -546,9 +623,7 @@ class Pi0(_model.BaseModel):
                     "phase_token_flow_loss": pure_flow_loss,
                     "phase_token_consistency_loss": consistency_loss,
                     "phase_token_residual_rms": jnp.sqrt(consistency_loss),
-                    "phase_token_residual_max_abs": jnp.max(
-                        jnp.abs(phase_token_output.residual.astype(jnp.float32))
-                    ),
+                    "phase_token_residual_max_abs": jnp.max(jnp.abs(phase_token_output.residual.astype(jnp.float32))),
                 }
             )
         if self.torfa is not None:
@@ -609,7 +684,7 @@ class Pi0(_model.BaseModel):
             noise = jax.random.normal(rng, (batch_size, self.action_horizon, self.action_dim))
 
         # first fill KV cache with a forward pass of the prefix
-        prefix_tokens, prefix_mask, prefix_ar_mask, _ = self._embed_prefix_with_aux(observation)
+        prefix_tokens, prefix_mask, prefix_ar_mask, _, object_progress_output = self._embed_prefix_with_aux(observation)
         prefix_attn_mask = make_attn_mask(prefix_mask, prefix_ar_mask)
         positions = jnp.cumsum(prefix_mask, axis=1) - 1
         _, kv_cache = self.PaliGemma.llm([prefix_tokens, None], mask=prefix_attn_mask, positions=positions)
@@ -617,7 +692,10 @@ class Pi0(_model.BaseModel):
         def step(carry):
             x_t, time = carry
             suffix_tokens, suffix_mask, suffix_ar_mask, adarms_cond = self.embed_suffix(
-                observation, x_t, jnp.broadcast_to(time, batch_size)
+                observation,
+                x_t,
+                jnp.broadcast_to(time, batch_size),
+                progress_adarms_delta=(None if object_progress_output is None else object_progress_output.adarms_delta),
             )
             # `suffix_attn_mask` is shape (b, suffix_len, suffix_len) indicating how the suffix tokens can attend to each
             # other
@@ -648,22 +726,19 @@ class Pi0(_model.BaseModel):
             if self.phase_token_adapter is not None:
                 if observation.por_phase_probabilities is None:
                     raise ValueError("phase_token requires por_phase_probabilities")
-                action_tokens = action_tokens + self.phase_token_adapter(
-                    action_tokens, observation.por_phase_probabilities
-                ).residual
+                action_tokens = (
+                    action_tokens
+                    + self.phase_token_adapter(action_tokens, observation.por_phase_probabilities).residual
+                )
             v_t = self.action_out_proj(action_tokens)
             if self.phase_moe_adapter is not None:
                 if observation.por_phase_probabilities is None:
                     raise ValueError("phase_moe requires por_phase_probabilities")
-                v_t = v_t + self.phase_moe_adapter(
-                    action_tokens, observation.por_phase_probabilities
-                ).residual
+                v_t = v_t + self.phase_moe_adapter(action_tokens, observation.por_phase_probabilities).residual
             if self.phase_guarded_adapter is not None:
                 if observation.por_phase_probabilities is None:
                     raise ValueError("phase_guarded requires por_phase_probabilities")
-                v_t = v_t + self.phase_guarded_adapter(
-                    action_tokens, observation.por_phase_probabilities
-                ).residual
+                v_t = v_t + self.phase_guarded_adapter(action_tokens, observation.por_phase_probabilities).residual
 
             return x_t + dt * v_t, time + dt
 

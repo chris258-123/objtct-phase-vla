@@ -62,7 +62,7 @@ def main() -> None:
     gc.collect()
     jax.clear_caches()
 
-    phase_model = phase_config.load(params)
+    phase_model = phase_config.load(params, allow_missing_optional_adapter_params=True)
     phase_prefix = phase_model.embed_prefix(observation)[0]
     phase_loss = phase_model.compute_loss_with_diagnostics(jax.random.key(13), observation, actions, noise=noise, time=time)[0]
     phase_actions = phase_model.sample_actions(jax.random.key(15), observation, noise=noise, num_steps=1)

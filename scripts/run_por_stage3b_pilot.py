@@ -129,7 +129,7 @@ def main() -> None:
     )
     print(f"[{args.condition}] restoring official pi0.5", flush=True)
     base_params = _model.restore_params(args.checkpoint, dtype=jnp.bfloat16)
-    model = model_config.load(base_params)
+    model = model_config.load(base_params, allow_missing_optional_adapter_params=True)
     model.por_adapter = por_lib.PorAdapter(
         2048,
         visual_dim=model_config.por_visual_dim,

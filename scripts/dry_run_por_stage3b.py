@@ -201,7 +201,7 @@ def main() -> None:
     condition_reports = {}
     for condition in conditions:
         print(f"training: {condition}", flush=True)
-        model = model_config.load(base_params)
+        model = model_config.load(base_params, allow_missing_optional_adapter_params=True)
         trainable = nnx.state(model, trainable_filter)
         initial_adapter_sha[condition] = state_sha256(trainable)
         trainable_parameter_count = sum(variable.value.size for _, variable in trainable.flat_state().items())
@@ -247,7 +247,7 @@ def main() -> None:
         del model, trained_state, trainable, opt_state
         gc.collect()
 
-        reloaded = model_config.load(base_params)
+        reloaded = model_config.load(base_params, allow_missing_optional_adapter_params=True)
         reload_contract = restore_adapter(reloaded, checkpoint_path, trainable_filter)
         reloaded_loss = jnp.mean(
             reloaded.compute_loss_with_diagnostics(

@@ -63,7 +63,7 @@ def main() -> None:
 
     config = model_config()
     params = _model.restore_params(args.checkpoint, dtype=jnp.bfloat16)
-    model = config.load(params)
+    model = config.load(params, allow_missing_optional_adapter_params=True)
     trainable_filter = nnx.All(nnx.Param, nnx.Not(config.get_freeze_filter()))
     trainable = nnx.state(model, trainable_filter)
     initial_sha = base.state_sha256(trainable)

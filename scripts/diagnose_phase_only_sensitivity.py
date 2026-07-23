@@ -98,7 +98,7 @@ def main() -> None:
         phase_only=True,
     )
     params = _model.restore_params(args.checkpoint, dtype=jnp.bfloat16)
-    model = config.load(params)
+    model = config.load(params, allow_missing_optional_adapter_params=True)
     trainable_filter = nnx.All(nnx.Param, nnx.Not(config.get_freeze_filter()))
     restore_adapter(model, args.adapter, trainable_filter)
     conditions = ("zero", "oracle", "predicted", "shuffled")

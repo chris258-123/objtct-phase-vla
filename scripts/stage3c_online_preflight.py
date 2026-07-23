@@ -165,7 +165,7 @@ def main() -> None:
         por=True,
     )
     base_params = model_lib.restore_params(args.base_checkpoint, dtype=jnp.bfloat16)
-    model = model_config.load(base_params)
+    model = model_config.load(base_params, allow_missing_optional_adapter_params=True)
     trainable_filter = nnx.All(nnx.Param, nnx.Not(model_config.get_freeze_filter()))
     adapter_contract = restore_adapter(model, args.adapter_checkpoint, trainable_filter)
 

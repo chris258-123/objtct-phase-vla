@@ -84,3 +84,22 @@ def test_nonzero_outputs_respond_to_role_and_belief_inputs():
     belief_perturbed = conditioner(inputs[0], inputs[1] + 0.5, inputs[2], inputs[3], inputs[4], inputs[5])
     assert not jnp.allclose(original.adarms_delta, belief_perturbed.adarms_delta)
     assert jnp.max(jnp.abs(belief_perturbed.adarms_delta)) <= 0.05
+
+
+def test_null_role_probability_gates_visual_conditioning_mass():
+    conditioner = _conditioner()
+    conditioner.visual_output.kernel.value = (
+        jax.random.normal(jax.random.key(10), conditioner.visual_output.kernel.shape) * 1e-2
+    )
+    inputs = _inputs()
+    real_only = jnp.zeros_like(inputs[4]).at[..., 0].set(1.0)
+    low_real_mass = jnp.zeros_like(inputs[4]).at[..., 0].set(0.1).at[..., -1].set(0.9)
+    null_only = jnp.zeros_like(inputs[4]).at[..., -1].set(1.0)
+
+    full = conditioner(inputs[0], inputs[1], inputs[2], inputs[3], real_only, inputs[5])
+    low = conditioner(inputs[0], inputs[1], inputs[2], inputs[3], low_real_mass, inputs[5])
+    null = conditioner(inputs[0], inputs[1], inputs[2], inputs[3], null_only, inputs[5])
+
+    np.testing.assert_allclose(low.visual_residual, 0.1 * full.visual_residual, rtol=2e-2, atol=5e-6)
+    np.testing.assert_array_equal(null.visual_residual, jnp.zeros_like(null.visual_residual))
+    np.testing.assert_array_equal(null.role_attention, jnp.zeros_like(null.role_attention))

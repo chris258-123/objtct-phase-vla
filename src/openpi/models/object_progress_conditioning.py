@@ -127,20 +127,21 @@ class UnifiedObjectProgressConditioner(nnx.Module):
         role_mass = jnp.sum(real_probabilities, axis=-1, keepdims=True)
         normalized_real = real_probabilities / jnp.maximum(role_mass, 1e-8)
         role_tokens = jnp.einsum("brs,bsd->brd", normalized_real, slot_tokens)
-        role_tokens = role_tokens + self.role_embedding.value[None]
-        role_tokens = role_tokens * role_mass
-
-        role_valid = role_mass[..., 0] > 0.0
+        role_content = role_tokens + self.role_embedding.value[None]
+        role_valid = role_mass[..., 0] > 1e-6
         queries = self.query(rms_normalize(dense_image_tokens))
-        keys = self.key(rms_normalize(role_tokens))
-        values = self.value(rms_normalize(role_tokens))
+        keys = self.key(rms_normalize(role_content))
+        values = self.value(rms_normalize(role_content)) * role_mass
         logits = jnp.einsum("btd,brd->btr", queries, keys) / math.sqrt(self.attention_dim)
+        logits = logits + jnp.log(jnp.maximum(role_mass[..., 0], 1e-8))[:, None, :]
         logits = jnp.where(role_valid[:, None, :], logits, -1e30)
         attention = jax.nn.softmax(logits.astype(jnp.float32), axis=-1)
         attention = jnp.where(role_valid[:, None, :], attention, 0.0)
         attention /= jnp.maximum(jnp.sum(attention, axis=-1, keepdims=True), 1e-8)
         context = jnp.einsum("btr,brd->btd", attention, values)
-        visual_residual = self.visual_output(rms_normalize(context)).astype(dense_image_tokens.dtype)
+        attended_role_mass = jnp.einsum("btr,br->bt", attention, role_mass[..., 0])[..., None]
+        visual_residual = self.visual_output(rms_normalize(context)) * attended_role_mass
+        visual_residual = visual_residual.astype(dense_image_tokens.dtype)
 
         belief_hidden = jax.nn.gelu(self.belief_hidden(belief.astype(jnp.float32)))
         raw_delta = self.belief_output(belief_hidden)
@@ -148,6 +149,6 @@ class UnifiedObjectProgressConditioner(nnx.Module):
         return ObjectProgressConditioningOutput(
             visual_residual=visual_residual,
             adarms_delta=adarms_delta,
-            role_tokens=role_tokens,
+            role_tokens=role_content * role_mass,
             role_attention=attention,
         )

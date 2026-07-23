@@ -113,7 +113,7 @@ def test_por_zero_projection_preserves_prefix_loss_and_actions_exactly():
     )
     baseline = baseline_config.create(key)
     _, baseline_state = nnx.split(baseline)
-    por_model = por_config.load(baseline_state.to_pure_dict())
+    por_model = por_config.load(baseline_state.to_pure_dict(), allow_missing_optional_adapter_params=True)
     observation = por_config.fake_obs(1)
     actions = por_config.fake_act(1)
     noise = jax.random.normal(jax.random.key(21), actions.shape)
@@ -181,6 +181,80 @@ def test_por_optimizer_step_does_not_update_frozen_parameters():
     )
 
 
+def _object_progress_config(**kwargs):
+    return _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        object_progress_conditioning=True,
+        object_progress_belief_dim=16,
+        object_progress_num_slots=4,
+        object_progress_visual_dim=24,
+        object_progress_attention_dim=16,
+        object_progress_adarms_hidden_dim=16,
+        train_spatial_augmentation=False,
+        **kwargs,
+    )
+
+
+def test_object_progress_freezes_everything_except_unified_conditioner():
+    config = _object_progress_config()
+    abstract_model = nnx.eval_shape(config.create, jax.random.key(0))
+    frozen = nnx.state(abstract_model, nnx.All(nnx.Param, config.get_freeze_filter())).flat_state()
+    trainable = nnx.state(
+        abstract_model,
+        nnx.All(nnx.Param, nnx.Not(config.get_freeze_filter())),
+    ).flat_state()
+    assert frozen
+    assert trainable
+    assert all("object_progress_conditioner" not in path for path in frozen)
+    assert all("object_progress_conditioner" in path for path in trainable)
+
+
+def test_object_progress_zero_init_migrates_checkpoint_and_preserves_baseline_exactly():
+    key = jax.random.key(40)
+    baseline_config = _pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+        train_spatial_augmentation=False,
+    )
+    config = _object_progress_config()
+    baseline = baseline_config.create(key)
+    _, baseline_state = nnx.split(baseline)
+    model = config.load(baseline_state.to_pure_dict(), allow_missing_optional_adapter_params=True)
+    observation = config.fake_obs(1)
+    actions = config.fake_act(1)
+    noise = jax.random.normal(jax.random.key(41), actions.shape)
+    time = jnp.asarray([0.35], dtype=jnp.float32)
+
+    baseline_prefix = baseline.embed_prefix(observation)[0]
+    conditioned_prefix = model.embed_prefix(observation)[0]
+    baseline_loss, _ = baseline.compute_loss_with_diagnostics(
+        jax.random.key(42), observation, actions, noise=noise, time=time
+    )
+    conditioned_loss, diagnostics = model.compute_loss_with_diagnostics(
+        jax.random.key(43), observation, actions, noise=noise, time=time
+    )
+    baseline_actions = baseline.sample_actions(key, observation, noise=noise, num_steps=2)
+    conditioned_actions = model.sample_actions(key, observation, noise=noise, num_steps=2)
+
+    assert jnp.array_equal(baseline_prefix, conditioned_prefix)
+    assert jnp.array_equal(baseline_loss, conditioned_loss)
+    assert jnp.array_equal(baseline_actions, conditioned_actions)
+    assert diagnostics["object_progress_visual_residual_rms"] == 0.0
+    assert diagnostics["object_progress_adarms_delta_rms"] == 0.0
+
+
+def test_object_progress_config_rejects_non_pi05_and_competing_runtime_branches():
+    with pytest.raises(ValueError, match="requires pi05"):
+        _pi0_config.Pi0Config(object_progress_conditioning=True)
+    with pytest.raises(ValueError, match="cannot be enabled together"):
+        _object_progress_config(por=True)
+
+
 def test_torfa_zero_projection_preserves_dummy_pi05_actions():
     key = jax.random.key(0)
     baseline_config = _pi0_config.Pi0Config(
@@ -198,7 +272,7 @@ def test_torfa_zero_projection_preserves_dummy_pi05_actions():
     )
     baseline = baseline_config.create(key)
     _, baseline_state = nnx.split(baseline)
-    torfa = torfa_config.load(baseline_state.to_pure_dict())
+    torfa = torfa_config.load(baseline_state.to_pure_dict(), allow_missing_optional_adapter_params=True)
     observation = baseline_config.fake_obs(1)
     noise = jax.random.normal(jax.random.key(1), (1, 10, baseline_config.action_dim))
 
@@ -292,7 +366,7 @@ def test_fixed_noise_and_time_make_flow_evaluation_paired_and_repeatable():
     )
     baseline = baseline_config.create(jax.random.key(0))
     _, baseline_state = nnx.split(baseline)
-    torfa = torfa_config.load(baseline_state.to_pure_dict())
+    torfa = torfa_config.load(baseline_state.to_pure_dict(), allow_missing_optional_adapter_params=True)
     observation = baseline_config.fake_obs(2)
     actions = baseline_config.fake_act(2)
     noise = jax.random.normal(jax.random.key(2), actions.shape)

@@ -41,7 +41,7 @@ def main() -> None:
     )
     params = _model.restore_params(args.checkpoint, dtype=jnp.bfloat16)
     baseline = baseline_config.load(params)
-    por_model = por_config.load(params)
+    por_model = por_config.load(params, allow_missing_optional_adapter_params=True)
     observation = por_config.fake_obs(1)
     actions = por_config.fake_act(1)
     noise = jax.random.normal(jax.random.key(11), actions.shape)

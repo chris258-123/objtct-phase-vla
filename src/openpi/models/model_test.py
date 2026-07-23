@@ -23,14 +23,14 @@ def test_merge_missing_torfa_params_only_fills_torfa_leaves():
         "torfa": {"kernel": jnp.zeros((2, 2), dtype=jnp.float32)},
     }
 
-    merged = _model._merge_missing_torfa_params(reference, loaded)
+    merged = _model._merge_missing_torfa_params(reference, loaded)  # noqa: SLF001
 
     assert jnp.array_equal(merged["backbone"]["weight"], loaded["backbone"]["weight"])
     assert jnp.array_equal(merged["torfa"]["kernel"], loaded["torfa"]["kernel"])
     assert jnp.array_equal(merged["torfa"]["residual_gate"], reference["torfa"]["residual_gate"])
 
 
-def test_model_load_accepts_checkpoint_missing_torfa_gate():
+def test_model_load_requires_explicit_opt_in_for_missing_optional_adapter_params():
     class Toy(nnx.Module):
         def __init__(self):
             self.backbone = nnx.Param(jnp.ones((2,), dtype=jnp.float32))
@@ -48,7 +48,10 @@ def test_model_load_accepts_checkpoint_missing_torfa_gate():
     old_params = state.to_pure_dict()
     del old_params["torfa"]["residual_gate"]
 
-    loaded = _model.BaseModelConfig.load(Config(), old_params)
+    with pytest.raises(ValueError, match="missing optional adapter parameters"):
+        _model.BaseModelConfig.load(Config(), old_params)
+
+    loaded = _model.BaseModelConfig.load(Config(), old_params, allow_missing_optional_adapter_params=True)
     loaded_state = nnx.state(loaded).to_pure_dict()
     gate = loaded_state["torfa"]["residual_gate"]
     assert gate.shape == ()

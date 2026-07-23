@@ -42,6 +42,19 @@ class Pi0Config(_model.BaseModelConfig):
     por_phase_dim: int = 4
     por_attention_dim: int = 256
 
+    # One recurrent object-progress belief conditions both visual prefix tokens
+    # and pi0.5's native action-expert adaptive RMSNorm path.
+    object_progress_conditioning: bool = False
+    object_progress_belief_dim: int = 256
+    object_progress_num_slots: int = 16
+    object_progress_num_roles: int = 3
+    object_progress_visual_dim: int = 2048
+    object_progress_geometry_dim: int = 8
+    object_progress_attention_dim: int = 256
+    object_progress_adarms_hidden_dim: int = 256
+    object_progress_adarms_delta_cap: float = 0.1
+    object_progress_consistency_weight: float = 0.01
+
     # Clean control adapter: consumes only phase probabilities, never object
     # proposals, geometry, Router probabilities, or tracking fields.
     phase_only: bool = False
@@ -113,10 +126,25 @@ class Pi0Config(_model.BaseModelConfig):
             ]
         if self.torfa_variant not in ("legacy_v1", "sif_v1"):
             raise ValueError(f"Unsupported TORFA variant: {self.torfa_variant!r}")
-        if sum((self.por, self.phase_only, self.phase_moe, self.phase_guarded, self.phase_token, self.torfa)) > 1:
-            raise ValueError(
-                "POR, phase_only, phase_moe, phase_guarded, phase_token, and TORFA adapters cannot be enabled together"
+        if (
+            sum(
+                (
+                    self.por,
+                    self.object_progress_conditioning,
+                    self.phase_only,
+                    self.phase_moe,
+                    self.phase_guarded,
+                    self.phase_token,
+                    self.torfa,
+                )
             )
+            > 1
+        ):
+            raise ValueError(
+                "Object-progress conditioning and legacy POR/Phase/TORFA adapters cannot be enabled together"
+            )
+        if self.object_progress_conditioning and not self.pi05:
+            raise ValueError("object_progress_conditioning requires pi05=True")
         if (
             min(
                 self.por_num_slots,
@@ -130,18 +158,41 @@ class Pi0Config(_model.BaseModelConfig):
             raise ValueError("POR dimensions must be positive")
         if min(self.phase_only_phase_dim, self.phase_only_attention_dim) <= 0:
             raise ValueError("Phase-only dimensions must be positive")
-        if min(
-            self.phase_moe_phase_dim,
-            self.phase_moe_hidden_dim,
-            self.phase_moe_expert_dim,
-            self.phase_moe_experts_per_phase,
-        ) <= 0:
+        if (
+            min(
+                self.object_progress_belief_dim,
+                self.object_progress_num_slots,
+                self.object_progress_num_roles,
+                self.object_progress_visual_dim,
+                self.object_progress_geometry_dim,
+                self.object_progress_attention_dim,
+                self.object_progress_adarms_hidden_dim,
+            )
+            <= 0
+        ):
+            raise ValueError("Object-progress conditioning dimensions must be positive")
+        if self.object_progress_adarms_delta_cap <= 0.0:
+            raise ValueError("object_progress_adarms_delta_cap must be positive")
+        if self.object_progress_consistency_weight < 0.0:
+            raise ValueError("object_progress_consistency_weight must be non-negative")
+        if (
+            min(
+                self.phase_moe_phase_dim,
+                self.phase_moe_hidden_dim,
+                self.phase_moe_expert_dim,
+                self.phase_moe_experts_per_phase,
+            )
+            <= 0
+        ):
             raise ValueError("Phase-MoE dimensions must be positive")
-        if min(
-            self.phase_guarded_phase_dim,
-            self.phase_guarded_hidden_dim,
-            self.phase_guarded_expert_dim,
-        ) <= 0:
+        if (
+            min(
+                self.phase_guarded_phase_dim,
+                self.phase_guarded_hidden_dim,
+                self.phase_guarded_expert_dim,
+            )
+            <= 0
+        ):
             raise ValueError("Phase-guarded dimensions must be positive")
         if self.phase_guarded_residual_cap <= 0.0:
             raise ValueError("phase_guarded_residual_cap must be positive")
@@ -224,6 +275,44 @@ class Pi0Config(_model.BaseModelConfig):
                 por_proposal_mask=(
                     jax.ShapeDtypeStruct([batch_size, self.por_num_slots], jnp.bool_) if self.por else None
                 ),
+                progress_belief=(
+                    jax.ShapeDtypeStruct([batch_size, self.object_progress_belief_dim], jnp.float16)
+                    if self.object_progress_conditioning
+                    else None
+                ),
+                progress_role_probabilities=(
+                    jax.ShapeDtypeStruct(
+                        [
+                            batch_size,
+                            self.object_progress_num_roles,
+                            self.object_progress_num_slots + 1,
+                        ],
+                        jnp.float16,
+                    )
+                    if self.object_progress_conditioning
+                    else None
+                ),
+                progress_visual_slots=(
+                    jax.ShapeDtypeStruct(
+                        [batch_size, self.object_progress_num_slots, self.object_progress_visual_dim],
+                        jnp.float16,
+                    )
+                    if self.object_progress_conditioning
+                    else None
+                ),
+                progress_geometry=(
+                    jax.ShapeDtypeStruct(
+                        [batch_size, self.object_progress_num_slots, self.object_progress_geometry_dim],
+                        jnp.float16,
+                    )
+                    if self.object_progress_conditioning
+                    else None
+                ),
+                progress_slot_mask=(
+                    jax.ShapeDtypeStruct([batch_size, self.object_progress_num_slots], jnp.bool_)
+                    if self.object_progress_conditioning
+                    else None
+                ),
                 tokenized_prompt=jax.ShapeDtypeStruct([batch_size, self.max_token_len], jnp.int32),
                 tokenized_prompt_mask=jax.ShapeDtypeStruct([batch_size, self.max_token_len], bool),
             )
@@ -233,6 +322,8 @@ class Pi0Config(_model.BaseModelConfig):
 
     def get_freeze_filter(self) -> nnx.filterlib.Filter:
         """Returns the freeze filter based on the model config."""
+        if self.object_progress_conditioning:
+            return nnx.Not(nnx_utils.PathRegex(".*object_progress_conditioner/.*"))
         if self.por:
             return nnx.Not(nnx_utils.PathRegex(".*por_adapter/.*"))
         if self.phase_only:
