@@ -101,7 +101,6 @@ class Pi0(_model.BaseModel):
         self.object_progress_conditioner = (
             _object_progress_conditioning.UnifiedObjectProgressConditioner(
                 paligemma_config.width,
-                action_expert_config.width,
                 phase_dim=config.object_progress_phase_dim,
                 visual_dim=config.object_progress_visual_dim,
                 geometry_dim=config.object_progress_geometry_dim,

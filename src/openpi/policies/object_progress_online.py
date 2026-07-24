@@ -167,9 +167,13 @@ class PersistentObjectProgressWorker:
                 if dtype != np.bool_ and not np.all(np.isfinite(value)):
                     raise ValueError(f"Worker {name} contains non-finite values")
             probabilities = result["progress_role_probabilities"]
+            if np.any(probabilities < 0) or np.any(probabilities > 1):
+                raise ValueError("Worker role probabilities must be in [0,1]")
             if not np.allclose(probabilities.sum(axis=-1), 1.0, atol=2e-3, rtol=0):
                 raise ValueError("Worker role probabilities are not normalized")
             phase_probabilities = result["progress_phase_probabilities"]
+            if np.any(phase_probabilities < 0) or np.any(phase_probabilities > 1):
+                raise ValueError("Worker phase probabilities must be in [0,1]")
             if not np.allclose(phase_probabilities.sum(axis=-1), 1.0, atol=2e-3, rtol=0):
                 raise ValueError("Worker phase probabilities are not normalized")
             return result

@@ -27,7 +27,6 @@ class UnifiedObjectProgressConditioner(nnx.Module):
     def __init__(
         self,
         embedding_dim: int,
-        condition_dim: int,
         *,
         phase_dim: int = 4,
         visual_dim: int = 2048,
@@ -40,7 +39,6 @@ class UnifiedObjectProgressConditioner(nnx.Module):
     ) -> None:
         dimensions = (
             embedding_dim,
-            condition_dim,
             phase_dim,
             visual_dim,
             geometry_dim,
@@ -67,7 +65,6 @@ class UnifiedObjectProgressConditioner(nnx.Module):
         self.visual_output.bias.value = jnp.zeros_like(self.visual_output.bias.value)
 
         self.embedding_dim = embedding_dim
-        self.condition_dim = condition_dim
         self.phase_dim = phase_dim
         self.visual_dim = visual_dim
         self.geometry_dim = geometry_dim
