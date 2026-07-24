@@ -858,10 +858,10 @@ def _object_phase_pi05_libero_matched_flow_config() -> TrainConfig:
         seed=42,
         batch_size=8,
         lr_schedule=_optimizer.CosineDecaySchedule(
-            warmup_steps=100,
-            peak_lr=3e-4,
-            decay_steps=5_000,
-            decay_lr=3e-5,
+            warmup_steps=500,
+            peak_lr=1e-5,
+            decay_steps=30_000,
+            decay_lr=1e-6,
         ),
         optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
         ema_decay=0.999,
@@ -870,7 +870,7 @@ def _object_phase_pi05_libero_matched_flow_config() -> TrainConfig:
             "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params",
             missing_regex=".*object_progress_conditioner.*",
         ),
-        num_train_steps=5_000,
+        num_train_steps=30_000,
         save_interval=1_000,
         keep_period=1_000,
     )

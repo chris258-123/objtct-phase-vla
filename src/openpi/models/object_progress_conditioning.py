@@ -134,6 +134,11 @@ class UnifiedObjectProgressConditioner(nnx.Module):
         raw_residual = self.visual_output(rms_normalize(context)) * attended_role_mass
         visual_residual = self.residual_cap * jnp.tanh(raw_residual / self.residual_cap)
         visual_residual = visual_residual.astype(dense_image_tokens.dtype)
+        dtype_cap = jnp.nextafter(
+            jnp.asarray(self.residual_cap, dtype=dense_image_tokens.dtype),
+            jnp.asarray(0.0, dtype=dense_image_tokens.dtype),
+        )
+        visual_residual = jnp.clip(visual_residual, -dtype_cap, dtype_cap)
         return ObjectProgressConditioningOutput(
             visual_residual=visual_residual,
             role_tokens=role_content * role_mass,

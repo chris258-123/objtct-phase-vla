@@ -99,3 +99,16 @@ def test_null_role_probability_gates_visual_conditioning_mass():
     assert jnp.max(jnp.abs(low.visual_residual)) < jnp.max(jnp.abs(full.visual_residual))
     np.testing.assert_array_equal(null.visual_residual, jnp.zeros_like(null.visual_residual))
     np.testing.assert_array_equal(null.role_attention, jnp.zeros_like(null.role_attention))
+
+
+def test_bfloat16_residual_respects_hard_cap_after_cast():
+    conditioner = _conditioner()
+    conditioner.visual_output.kernel.value = jnp.zeros_like(conditioner.visual_output.kernel.value)
+    conditioner.visual_output.bias.value = jnp.full_like(conditioner.visual_output.bias.value, 100.0)
+    inputs = _inputs()
+    output = conditioner(
+        inputs[0].astype(jnp.bfloat16),
+        *inputs[1:],
+    )
+
+    assert jnp.max(jnp.abs(output.visual_residual)) <= conditioner.residual_cap
