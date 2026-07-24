@@ -213,6 +213,14 @@ def test_sidecar_fails_closed_on_release_contract_mutation(tmp_path, mutation, m
         _load(tmp_path, human_report, query_report)
 
 
+def test_sidecar_rejects_v1_schema(tmp_path):
+    _, report, human_report, query_report = _write_sidecar(tmp_path)
+    report["schema"] = "object_progress_action_v1"
+    _write_json(tmp_path / "report.json", report)
+    with pytest.raises(ValueError, match="Unsupported"):
+        _load(tmp_path, human_report, query_report)
+
+
 def test_human_report_requires_complete_113_and_authenticates_each_output(tmp_path):
     report_path = tmp_path / "finalization_report.json"
     report = _write_human_report(report_path, complete=False)

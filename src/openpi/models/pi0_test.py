@@ -212,6 +212,43 @@ def test_object_progress_freezes_everything_except_unified_conditioner():
     assert all("object_progress_conditioner" in path for path in trainable)
 
 
+def test_object_progress_optimizer_step_does_not_update_frozen_parameters():
+    config = _object_progress_config()
+    model = config.create(jax.random.key(31))
+    freeze_filter = config.get_freeze_filter()
+    trainable_filter = nnx.All(nnx.Param, nnx.Not(freeze_filter))
+    params = nnx.state(model, trainable_filter)
+    frozen_before = jax.tree.map(
+        lambda value: np.array(jax.device_get(value), copy=True),
+        nnx.state(model, nnx.All(nnx.Param, freeze_filter)).to_pure_dict(),
+    )
+    trainable_before = jax.tree.map(
+        lambda value: np.array(jax.device_get(value), copy=True),
+        params.to_pure_dict(),
+    )
+    gradients = jax.tree.map(jnp.ones_like, params)
+    optimizer = optax.sgd(1e-3)
+    updates, _ = optimizer.update(gradients, optimizer.init(params), params)
+    nnx.update(model, optax.apply_updates(params, updates))
+    frozen_after = jax.tree.map(
+        lambda value: np.asarray(jax.device_get(value)),
+        nnx.state(model, nnx.All(nnx.Param, freeze_filter)).to_pure_dict(),
+    )
+    trainable_after = jax.tree.map(
+        lambda value: np.asarray(jax.device_get(value)),
+        nnx.state(model, trainable_filter).to_pure_dict(),
+    )
+
+    assert all(
+        np.array_equal(before, after)
+        for before, after in zip(jax.tree.leaves(frozen_before), jax.tree.leaves(frozen_after), strict=True)
+    )
+    assert any(
+        not np.array_equal(before, after)
+        for before, after in zip(jax.tree.leaves(trainable_before), jax.tree.leaves(trainable_after), strict=True)
+    )
+
+
 def test_object_progress_zero_init_migrates_checkpoint_and_preserves_baseline_exactly():
     key = jax.random.key(40)
     baseline_config = _pi0_config.Pi0Config(

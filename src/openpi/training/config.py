@@ -446,6 +446,17 @@ class LiberoPlusDataConfig(DataConfigFactory):
             raise ValueError("phase_only_split requires phase_only_sidecar_path")
         if self.phase_only_inputs_only and self.phase_only_sidecar_path is None:
             raise ValueError("phase_only_inputs_only requires phase_only_sidecar_path")
+        if any(
+            path is tyro.MISSING
+            for path in (
+                self.object_progress_sidecar_path,
+                self.object_progress_human_finalization_report_path,
+                self.object_progress_query_index_report_path,
+            )
+        ):
+            raise ValueError(
+                "Object-progress training requires bound sidecar, human-finalization, and query-index artifacts"
+            )
         if self.object_progress_sidecar_path is not None:
             if not getattr(model_config, "object_progress_conditioning", False):
                 raise ValueError("An object-progress sidecar requires object_progress_conditioning=True")
@@ -818,6 +829,53 @@ def _sif_v1_stage1_config(name: str, variant: _sif_manifest.SifV1Variant) -> Tra
     )
 
 
+def _object_phase_pi05_libero_matched_flow_config() -> TrainConfig:
+    """Train only the zero-init object-phase prefix adapter from frozen pi0.5."""
+    model = pi0_config.Pi0Config(
+        pi05=True,
+        action_horizon=10,
+        discrete_state_input=False,
+        object_progress_conditioning=True,
+        train_spatial_augmentation=False,
+    )
+    return TrainConfig(
+        name="object_phase_pi05_libero_matched_flow",
+        model=model,
+        data=LiberoPlusDataConfig(
+            assets=AssetsConfig(
+                assets_dir="/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/assets",
+                asset_id="physical-intelligence/libero",
+            ),
+            split=None,
+            # These release-bound artifacts are intentionally required at
+            # invocation time; no training can start against an unbound sidecar.
+            object_progress_sidecar_path=tyro.MISSING,
+            object_progress_split="train",
+            object_progress_inputs_only=True,
+            object_progress_human_finalization_report_path=tyro.MISSING,
+            object_progress_query_index_report_path=tyro.MISSING,
+        ),
+        seed=42,
+        batch_size=8,
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=100,
+            peak_lr=3e-4,
+            decay_steps=5_000,
+            decay_lr=3e-5,
+        ),
+        optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
+        ema_decay=0.999,
+        freeze_filter=model.get_freeze_filter(),
+        weight_loader=weight_loaders.CheckpointWeightLoader(
+            "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params",
+            missing_regex=".*object_progress_conditioner.*",
+        ),
+        num_train_steps=5_000,
+        save_interval=1_000,
+        keep_period=1_000,
+    )
+
+
 # Use `get_config` if you need to get a config by name in your code.
 _CONFIGS = [
     #
@@ -1141,6 +1199,7 @@ _CONFIGS = [
         ),
         num_train_steps=30_000,
     ),
+    _object_phase_pi05_libero_matched_flow_config(),
     TrainConfig(
         name="phase_moe_pi05_libero_matched_flow",
         model=pi0_config.Pi0Config(

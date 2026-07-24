@@ -5,6 +5,7 @@ import flax.traverse_util as traverse_util
 import jax
 import numpy as np
 import pytest
+import tyro
 
 from openpi.models import sif_manifest
 import openpi.models.pi0_config as pi0_config
@@ -58,6 +59,36 @@ def test_matched_flow_config_has_native_tree_and_stage2_shared_leaves():
     torfa_shared_paths = {path for path in torfa_paths if "torfa" not in "/".join(map(str, path))}
     assert baseline_paths == torfa_shared_paths
     assert any("torfa" in "/".join(map(str, path)) for path in torfa_paths)
+
+
+def test_object_phase_matched_flow_preset_is_frozen_and_requires_bound_artifacts(tmp_path):
+    train_config = _config.get_config("object_phase_pi05_libero_matched_flow")
+    assert train_config.model.pi05
+    assert train_config.model.object_progress_conditioning
+    assert not train_config.model.train_spatial_augmentation
+    assert train_config.data.split is None
+    assert train_config.data.object_progress_split == "train"
+    assert train_config.data.object_progress_inputs_only
+    assert train_config.data.object_progress_sidecar_path is tyro.MISSING
+    assert train_config.data.object_progress_human_finalization_report_path is tyro.MISSING
+    assert train_config.data.object_progress_query_index_report_path is tyro.MISSING
+    assert train_config.weight_loader.params_path == "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params"
+    assert train_config.weight_loader.missing_regex == ".*object_progress_conditioner.*"
+
+    model_config = dataclasses.replace(
+        train_config.model,
+        paligemma_variant="dummy",
+        action_expert_variant="dummy",
+    )
+    trainable = _trainable_paths(model_config, train_config)
+    assert trainable
+    assert all("object_progress_conditioner" in "/".join(map(str, path)) for path in trainable)
+
+    index_path = tmp_path / "index.json"
+    index_path.write_text("{}")
+    data_config = dataclasses.replace(train_config.data, index_path=str(index_path))
+    with pytest.raises(ValueError, match="requires bound sidecar"):
+        data_config.create(tmp_path, train_config.model)
 
 
 def test_libero_plus_auxiliary_fields_survive_the_complete_transform_pipeline(tmp_path, monkeypatch):

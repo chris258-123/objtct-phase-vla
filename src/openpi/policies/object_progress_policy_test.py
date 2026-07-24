@@ -132,6 +132,11 @@ def test_camera_order_and_horizontal_flip_match_training_contract():
     # [H,W,C] flips width (axis 1), also preserving channels.
     np.testing.assert_array_equal(base_policy.observation["observation/image"][5, 224 - 1 - 7], [4, 5, 6])
     np.testing.assert_array_equal(worker.arrays["current_base"], encoder.base[-1])
+    np.testing.assert_array_equal(
+        base_policy.observation["progress_phase_probabilities"],
+        np.full(4, 0.25, dtype=np.float32),
+    )
+    assert "progress_belief" not in base_policy.observation
     assert worker.arrays["task_index"] == 7
     assert result["object_progress_state"] == {"episode_id": "episode", "request_index": 0}
 
@@ -149,6 +154,22 @@ def test_camera_contract_fails_closed_and_resets_worker():
     with pytest.raises(ValueError, match="camera_order"):
         policy.infer(observation)
     assert worker.reset_count == 1
+
+
+def test_v1_protocol_is_rejected_and_resets_worker():
+    worker = FakeWorker()
+    policy = ObjectProgressOnlinePolicy(
+        FakePolicy(),
+        encoder=FakeEncoder(),
+        worker=worker,
+        task_map={"pick object": 7},
+    )
+    observation = _observation()
+    observation["object_progress"]["version"] = "object_progress_online_v1"
+    with pytest.raises(ValueError, match="Unsupported"):
+        policy.infer(observation)
+    assert worker.reset_count == 1
+    assert worker.request is None
 
 
 def test_inference_error_resets_online_worker_state():
