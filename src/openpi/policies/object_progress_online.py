@@ -25,7 +25,7 @@ from openpi.training.object_progress_online import HISTORY
 from openpi.training.object_progress_online import MAX_SLOTS
 from openpi.training.object_progress_online import PROPRIO_DIM
 
-PROTOCOL_VERSION = "object_progress_online_v1"
+PROTOCOL_VERSION = "object_progress_online_v2"
 SOURCE_ORIENTATION = "libero_canonical_unflipped"
 PROTOCOL_FIELDS = {
     "version",
@@ -40,7 +40,7 @@ PROTOCOL_FIELDS = {
 }
 HISTORY_FIELDS = {"base", "wrist", "state", "valid"}
 OUTPUT_SPECS = {
-    "progress_belief": ((256,), np.dtype(np.float32)),
+    "progress_phase_probabilities": ((4,), np.dtype(np.float32)),
     "progress_role_probabilities": ((3, MAX_SLOTS + 1), np.dtype(np.float32)),
     "progress_visual_slots": ((MAX_SLOTS, FEATURE_DIM), np.dtype(np.float32)),
     "progress_geometry": ((MAX_SLOTS, GEOMETRY_DIM), np.dtype(np.float32)),
@@ -169,6 +169,9 @@ class PersistentObjectProgressWorker:
             probabilities = result["progress_role_probabilities"]
             if not np.allclose(probabilities.sum(axis=-1), 1.0, atol=2e-3, rtol=0):
                 raise ValueError("Worker role probabilities are not normalized")
+            phase_probabilities = result["progress_phase_probabilities"]
+            if not np.allclose(phase_probabilities.sum(axis=-1), 1.0, atol=2e-3, rtol=0):
+                raise ValueError("Worker phase probabilities are not normalized")
             return result
         finally:
             input_path.unlink(missing_ok=True)

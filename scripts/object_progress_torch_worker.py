@@ -227,7 +227,7 @@ class Worker:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         np.savez(
             output_path,
-            progress_belief=result.progress_belief.astype(np.float32),
+            progress_phase_probabilities=result.progress_phase_probabilities.astype(np.float32),
             progress_role_probabilities=result.progress_role_probabilities.astype(np.float32),
             progress_visual_slots=result.progress_visual_slots.astype(np.float32),
             progress_geometry=result.progress_geometry.astype(np.float32),

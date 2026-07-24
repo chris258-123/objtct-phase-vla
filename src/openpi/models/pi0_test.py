@@ -188,11 +188,11 @@ def _object_progress_config(**kwargs):
         paligemma_variant="dummy",
         action_expert_variant="dummy",
         object_progress_conditioning=True,
-        object_progress_belief_dim=16,
+        object_progress_phase_dim=4,
         object_progress_num_slots=4,
         object_progress_visual_dim=24,
         object_progress_attention_dim=16,
-        object_progress_adarms_hidden_dim=16,
+        object_progress_residual_cap=0.05,
         train_spatial_augmentation=False,
         **kwargs,
     )
@@ -245,7 +245,6 @@ def test_object_progress_zero_init_migrates_checkpoint_and_preserves_baseline_ex
     assert jnp.array_equal(baseline_loss, conditioned_loss)
     assert jnp.array_equal(baseline_actions, conditioned_actions)
     assert diagnostics["object_progress_visual_residual_rms"] == 0.0
-    assert diagnostics["object_progress_adarms_delta_rms"] == 0.0
 
 
 def test_object_progress_config_rejects_non_pi05_and_competing_runtime_branches():

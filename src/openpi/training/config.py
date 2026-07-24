@@ -521,7 +521,7 @@ class LiberoPlusDataConfig(DataConfigFactory):
         if self.object_progress_sidecar_path is not None:
             repack_mapping.update(
                 {
-                    "progress_belief": "progress_belief",
+                    "progress_phase_probabilities": "progress_phase_probabilities",
                     "progress_role_probabilities": "progress_role_probabilities",
                     "progress_visual_slots": "progress_visual_slots",
                     "progress_geometry": "progress_geometry",

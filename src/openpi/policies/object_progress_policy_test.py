@@ -54,7 +54,7 @@ class FakeWorker:
         roles = np.zeros((3, 17), dtype=np.float32)
         roles[:, -1] = 1
         return {
-            "progress_belief": np.zeros(256, dtype=np.float32),
+            "progress_phase_probabilities": np.full(4, 0.25, dtype=np.float32),
             "progress_role_probabilities": roles,
             "progress_visual_slots": np.zeros((16, 2048), dtype=np.float32),
             "progress_geometry": np.zeros((16, 8), dtype=np.float32),

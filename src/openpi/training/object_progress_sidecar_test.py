@@ -86,7 +86,7 @@ def _write_sidecar(path, *, rows=3):
     query_report_sha256 = file_sha256(query_report_path)
 
     arrays = {
-        "progress_belief": np.ones((rows, 256), dtype=np.float16),
+        "progress_phase_probabilities": np.full((rows, 4), 0.25, dtype=np.float16),
         "progress_role_probabilities": np.zeros((rows, 3, 17), dtype=np.float16),
         "progress_visual_slots": np.ones((rows, 16, 2048), dtype=np.float16),
         "progress_geometry": np.ones((rows, 16, 8), dtype=np.float16),
@@ -140,7 +140,7 @@ def _write_sidecar(path, *, rows=3):
     source_fingerprints["index_report"] = query_report_sha256
     report = {
         "status": "PASS",
-        "schema": "object_progress_action_v1",
+        "schema": "object_progress_action_v2",
         "rows": rows,
         "manifest_sha256": manifest_sha256,
         "progress_checkpoint_sha256": "b" * 64,
@@ -185,7 +185,7 @@ def test_sidecar_authenticates_and_returns_observation_fields(tmp_path):
     assert sidecar.has("suite/task/demo_0/0", "train")
     observation = sidecar.lookup("suite/task/demo_0/10")
     assert set(observation) == {
-        "progress_belief",
+        "progress_phase_probabilities",
         "progress_role_probabilities",
         "progress_visual_slots",
         "progress_geometry",

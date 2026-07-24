@@ -10,14 +10,13 @@ def _conditioner():
     return UnifiedObjectProgressConditioner(
         32,
         24,
-        belief_dim=16,
+        phase_dim=4,
         visual_dim=20,
         geometry_dim=8,
         num_slots=4,
         num_roles=3,
         attention_dim=12,
-        adarms_hidden_dim=10,
-        adarms_delta_cap=0.05,
+        residual_cap=0.05,
         rngs=nnx.Rngs(0),
     )
 
@@ -27,7 +26,7 @@ def _inputs():
     mask = jnp.asarray([[True, True, True, False], [True, True, False, False]])
     return (
         jax.random.normal(jax.random.key(1), (2, 7, 32)),
-        jax.random.normal(jax.random.key(2), (2, 16)),
+        jax.nn.softmax(jax.random.normal(jax.random.key(2), (2, 4)), axis=-1),
         jax.random.normal(jax.random.key(3), (2, 4, 20)),
         jax.random.uniform(jax.random.key(4), (2, 4, 8)),
         role,
@@ -38,7 +37,6 @@ def _inputs():
 def test_zero_init_is_an_exact_dual_path_bypass():
     output = _conditioner()(*_inputs())
     assert jnp.all(output.visual_residual == 0.0)
-    assert jnp.all(output.adarms_delta == 0.0)
 
 
 def test_padding_and_slot_permutation_do_not_change_outputs():
@@ -66,13 +64,10 @@ def test_padding_and_slot_permutation_do_not_change_outputs():
     np.testing.assert_array_equal(expected.visual_residual, padded.visual_residual)
 
 
-def test_nonzero_outputs_respond_to_role_and_belief_inputs():
+def test_nonzero_outputs_respond_to_role_and_phase_inputs():
     conditioner = _conditioner()
     conditioner.visual_output.kernel.value = (
         jax.random.normal(jax.random.key(8), conditioner.visual_output.kernel.shape) * 1e-2
-    )
-    conditioner.belief_output.kernel.value = (
-        jax.random.normal(jax.random.key(9), conditioner.belief_output.kernel.shape) * 1e-2
     )
     inputs = _inputs()
     original = conditioner(*inputs)
@@ -81,9 +76,11 @@ def test_nonzero_outputs_respond_to_role_and_belief_inputs():
     role_perturbed = conditioner(inputs[0], inputs[1], inputs[2], inputs[3], changed_role, inputs[5])
     assert not jnp.allclose(original.visual_residual, role_perturbed.visual_residual)
 
-    belief_perturbed = conditioner(inputs[0], inputs[1] + 0.5, inputs[2], inputs[3], inputs[4], inputs[5])
-    assert not jnp.allclose(original.adarms_delta, belief_perturbed.adarms_delta)
-    assert jnp.max(jnp.abs(belief_perturbed.adarms_delta)) <= 0.05
+    phase_perturbed = inputs[1].at[:, 0].add(0.5)
+    phase_perturbed = phase_perturbed / jnp.sum(phase_perturbed, axis=-1, keepdims=True)
+    changed = conditioner(inputs[0], phase_perturbed, inputs[2], inputs[3], inputs[4], inputs[5])
+    assert not jnp.allclose(original.visual_residual, changed.visual_residual)
+    assert jnp.max(jnp.abs(changed.visual_residual)) <= 0.05
 
 
 def test_null_role_probability_gates_visual_conditioning_mass():

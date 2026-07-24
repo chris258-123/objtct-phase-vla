@@ -146,7 +146,7 @@ def test_object_progress_fields_survive_the_complete_transform_pipeline(tmp_path
     )
     image = np.zeros((4, 4, 3), dtype=np.uint8)
     progress = {
-        "progress_belief": np.ones((256,), dtype=np.float16),
+        "progress_phase_probabilities": np.ones((4,), dtype=np.float16) / 4,
         "progress_role_probabilities": np.ones((3, 17), dtype=np.float16) / 17,
         "progress_visual_slots": np.ones((16, 2048), dtype=np.float16),
         "progress_geometry": np.ones((16, 8), dtype=np.float16),

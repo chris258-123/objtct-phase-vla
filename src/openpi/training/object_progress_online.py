@@ -110,7 +110,7 @@ class OnlineProgressInputs:
 
 @dataclass(frozen=True)
 class OnlineProgressResult:
-    progress_belief: np.ndarray
+    progress_phase_probabilities: np.ndarray
     progress_role_probabilities: np.ndarray
     progress_visual_slots: np.ndarray
     progress_geometry: np.ndarray
@@ -330,7 +330,7 @@ class OnlineObjectProgressEngine:
                 return np.asarray(value).astype(np.float16).astype(np.float32)
 
             return OnlineProgressResult(
-                progress_belief=released(output.belief),
+                progress_phase_probabilities=released(output.phase_probabilities),
                 progress_role_probabilities=released(output.role_probabilities),
                 progress_visual_slots=released(tracked.features),
                 progress_geometry=released(normalized_geometry),

@@ -103,7 +103,9 @@ class Observation(Generic[ArrayT]):
     por_proposal_mask: ArrayT | None = None
 
     # Frozen causal ObjectProgressQuery outputs for unified pi0.5 conditioning.
-    progress_belief: ArrayT | None = None
+    # The recurrent 256-d belief remains inside the progress engine and is not
+    # part of the action-model boundary.
+    progress_phase_probabilities: ArrayT | None = None
     progress_role_probabilities: ArrayT | None = None
     progress_visual_slots: ArrayT | None = None
     progress_geometry: ArrayT | None = None
@@ -158,7 +160,7 @@ class Observation(Generic[ArrayT]):
             por_router_probabilities=data.get("por_router_probabilities"),
             por_phase_probabilities=data.get("por_phase_probabilities"),
             por_proposal_mask=data.get("por_proposal_mask"),
-            progress_belief=data.get("progress_belief"),
+            progress_phase_probabilities=data.get("progress_phase_probabilities"),
             progress_role_probabilities=data.get("progress_role_probabilities"),
             progress_visual_slots=data.get("progress_visual_slots"),
             progress_geometry=data.get("progress_geometry"),
@@ -274,7 +276,7 @@ def preprocess_observation(
         por_router_probabilities=observation.por_router_probabilities,
         por_phase_probabilities=observation.por_phase_probabilities,
         por_proposal_mask=observation.por_proposal_mask,
-        progress_belief=observation.progress_belief,
+        progress_phase_probabilities=observation.progress_phase_probabilities,
         progress_role_probabilities=observation.progress_role_probabilities,
         progress_visual_slots=observation.progress_visual_slots,
         progress_geometry=observation.progress_geometry,

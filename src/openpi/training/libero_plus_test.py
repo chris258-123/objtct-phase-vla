@@ -64,7 +64,7 @@ def _write_object_progress_sidecar(path, *, index_path, index):
     path.mkdir()
     rows = 3
     arrays = {
-        "progress_belief": np.ones((rows, 256), dtype=np.float16),
+        "progress_phase_probabilities": np.full((rows, 4), 0.25, dtype=np.float16),
         "progress_role_probabilities": np.zeros((rows, 3, 17), dtype=np.float16),
         "progress_visual_slots": np.ones((rows, 16, 2048), dtype=np.float16),
         "progress_geometry": np.ones((rows, 16, 8), dtype=np.float16),
@@ -167,7 +167,7 @@ def _write_object_progress_sidecar(path, *, index_path, index):
     fingerprints["index_report"] = query_report_sha256
     report = {
         "status": "PASS",
-        "schema": "object_progress_action_v1",
+        "schema": "object_progress_action_v2",
         "rows": rows,
         "manifest_sha256": "a" * 64,
         "progress_checkpoint_sha256": "b" * 64,
@@ -235,7 +235,7 @@ def test_object_progress_sidecar_filters_split_flips_images_and_returns_inputs_o
     assert len(dataset) == 3
     sample = dataset[0]
     np.testing.assert_array_equal(sample["observation/image"], np.flip(raw["observation/image"], axis=1))
-    assert sample["progress_belief"].shape == (256,)
+    assert sample["progress_phase_probabilities"].shape == (4,)
     assert sample["progress_role_probabilities"].shape == (3, 17)
     assert sample["progress_visual_slots"].shape == (16, 2048)
     assert sample["progress_geometry"].shape == (16, 8)

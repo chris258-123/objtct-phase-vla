@@ -88,11 +88,11 @@ def test_two_episode_reset_and_carry_are_deterministic():
         index=1,
         inputs=_inputs(2, previous_action=np.arange(7, dtype=np.float32), previous_action_valid=True),
     )
-    assert not np.array_equal(first.progress_belief, carried.progress_belief)
+    assert not np.array_equal(first.progress_phase_probabilities, carried.progress_phase_probabilities)
 
     episode_b = _step(engine, episode="episode-b", index=0, inputs=_inputs(3))
     fresh = _step(_engine(model), episode="episode-b", index=0, inputs=_inputs(3))
-    np.testing.assert_array_equal(episode_b.progress_belief, fresh.progress_belief)
+    np.testing.assert_array_equal(episode_b.progress_phase_probabilities, fresh.progress_phase_probabilities)
     np.testing.assert_array_equal(episode_b.progress_visual_slots, fresh.progress_visual_slots)
 
 
@@ -111,7 +111,7 @@ def test_any_error_drops_tracker_and_belief_state():
     assert engine.next_request_index == 0
     restarted = _step(engine, episode="episode", index=0, reset=True, inputs=_inputs(3))
     fresh = _step(_engine(model), episode="episode", index=0, reset=True, inputs=_inputs(3))
-    np.testing.assert_array_equal(restarted.progress_belief, fresh.progress_belief)
+    np.testing.assert_array_equal(restarted.progress_phase_probabilities, fresh.progress_phase_probabilities)
 
 
 def test_previous_action_is_required_after_first_query_and_must_be_actual_shape():
@@ -169,13 +169,13 @@ def test_offline_episode_and_online_steps_are_equivalent():
             language=torch.from_numpy(np.stack([item.language for item in inputs])),
             initial_belief=model.initial_belief(device="cpu"),
         )
-    expected_belief = offline.belief.numpy().astype(np.float16).astype(np.float32)
+    expected_phase = offline.phase_probabilities.numpy().astype(np.float16).astype(np.float32)
     expected_roles = offline.role_probabilities.numpy().astype(np.float16).astype(np.float32)
     # Batched GRU sequence and one-step GRU kernels can differ by one float16
     # ULP after the released serialization boundary.
     np.testing.assert_allclose(
-        np.stack([value.progress_belief for value in online]),
-        expected_belief,
+        np.stack([value.progress_phase_probabilities for value in online]),
+        expected_phase,
         atol=4e-5,
         rtol=0,
     )
@@ -212,4 +212,4 @@ def test_future_mutation_cannot_change_prior_online_outputs():
         inputs=_inputs(999, previous_action=np.ones(7, dtype=np.float32), previous_action_valid=True),
     )
     for left_value, right_value in zip(left_prefix, right_prefix, strict=True):
-        np.testing.assert_array_equal(left_value.progress_belief, right_value.progress_belief)
+        np.testing.assert_array_equal(left_value.progress_phase_probabilities, right_value.progress_phase_probabilities)

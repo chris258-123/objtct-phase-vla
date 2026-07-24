@@ -215,10 +215,10 @@ def export(args: argparse.Namespace) -> ObjectProgressSidecar:
                 episode_sample_ids = [sources.sidecar.sample_ids[int(row)] for row in sidecar_rows]
                 if len(episode_sample_ids) != count or len(set(episode_sample_ids)) != count:
                     raise ValueError(f"Progress query identity is invalid for episode {episode}")
-                belief = output.belief.detach().float().cpu().numpy()
+                phase_probabilities = output.phase_probabilities.detach().float().cpu().numpy()
                 role_probabilities = output.role_probabilities.detach().float().cpu().numpy()
                 values = {
-                    "progress_belief": belief,
+                    "progress_phase_probabilities": phase_probabilities,
                     "progress_role_probabilities": role_probabilities,
                     "progress_visual_slots": batch.tracked_slots,
                     "progress_geometry": batch.geometry,

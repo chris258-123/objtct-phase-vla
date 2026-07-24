@@ -102,14 +102,13 @@ class Pi0(_model.BaseModel):
             _object_progress_conditioning.UnifiedObjectProgressConditioner(
                 paligemma_config.width,
                 action_expert_config.width,
-                belief_dim=config.object_progress_belief_dim,
+                phase_dim=config.object_progress_phase_dim,
                 visual_dim=config.object_progress_visual_dim,
                 geometry_dim=config.object_progress_geometry_dim,
                 num_slots=config.object_progress_num_slots,
                 num_roles=config.object_progress_num_roles,
                 attention_dim=config.object_progress_attention_dim,
-                adarms_hidden_dim=config.object_progress_adarms_hidden_dim,
-                adarms_delta_cap=config.object_progress_adarms_delta_cap,
+                residual_cap=config.object_progress_residual_cap,
                 rngs=rngs,
             )
             if config.object_progress_conditioning
@@ -285,7 +284,7 @@ class Pi0(_model.BaseModel):
         object_progress_output = None
         if self.object_progress_conditioner is not None:
             required_inputs = {
-                "progress_belief": obs.progress_belief,
+                "progress_phase_probabilities": obs.progress_phase_probabilities,
                 "progress_role_probabilities": obs.progress_role_probabilities,
                 "progress_visual_slots": obs.progress_visual_slots,
                 "progress_geometry": obs.progress_geometry,
@@ -297,7 +296,7 @@ class Pi0(_model.BaseModel):
             dense_tokens = jnp.concatenate(dense_image_tokens, axis=1)
             object_progress_output = self.object_progress_conditioner(
                 dense_tokens,
-                obs.progress_belief,
+                obs.progress_phase_probabilities,
                 obs.progress_visual_slots,
                 obs.progress_geometry,
                 obs.progress_role_probabilities,
@@ -360,8 +359,6 @@ class Pi0(_model.BaseModel):
         obs: _model.Observation,
         noisy_actions: _model.Actions,
         timestep: at.Float[at.Array, " b"],
-        *,
-        progress_adarms_delta: at.Float[at.Array, "b emb"] | None = None,
     ) -> tuple[
         at.Float[at.Array, "b s emb"],
         at.Bool[at.Array, "b s"],
@@ -390,13 +387,7 @@ class Pi0(_model.BaseModel):
             time_emb = nnx.swish(time_emb)
             action_expert_tokens = action_tokens
             adarms_cond = time_emb
-            if self.object_progress_conditioner is not None:
-                if progress_adarms_delta is None:
-                    raise ValueError("Object-progress conditioning requires its recurrent belief AdaRMS delta")
-                adarms_cond = adarms_cond + progress_adarms_delta.astype(adarms_cond.dtype)
         else:
-            if progress_adarms_delta is not None:
-                raise ValueError("Object-progress AdaRMS conditioning is unavailable for pi0")
             # mix timestep + action information using an MLP (no adaRMS)
             time_tokens = einops.repeat(time_emb, "b emb -> b s emb", s=self.action_horizon)
             action_time_tokens = jnp.concatenate([action_tokens, time_tokens], axis=-1)
@@ -528,7 +519,6 @@ class Pi0(_model.BaseModel):
             observation,
             x_t,
             time,
-            progress_adarms_delta=(None if object_progress_output is None else object_progress_output.adarms_delta),
         )
         input_mask = jnp.concatenate([prefix_mask, suffix_mask], axis=1)
         ar_mask = jnp.concatenate([prefix_ar_mask, suffix_ar_mask], axis=0)
@@ -562,15 +552,13 @@ class Pi0(_model.BaseModel):
         pure_flow_loss = jnp.mean(flow_loss)
         if object_progress_output is not None:
             visual_consistency = jnp.mean(jnp.square(object_progress_output.visual_residual.astype(jnp.float32)))
-            adarms_consistency = jnp.mean(jnp.square(object_progress_output.adarms_delta.astype(jnp.float32)))
-            consistency_loss = visual_consistency + adarms_consistency
+            consistency_loss = visual_consistency
             flow_loss = flow_loss + self.object_progress_consistency_weight * consistency_loss
             diagnostics.update(
                 {
                     "object_progress_flow_loss": pure_flow_loss,
                     "object_progress_consistency_loss": consistency_loss,
                     "object_progress_visual_residual_rms": jnp.sqrt(visual_consistency),
-                    "object_progress_adarms_delta_rms": jnp.sqrt(adarms_consistency),
                     "object_progress_role_attention_entropy": -jnp.mean(
                         jnp.sum(
                             object_progress_output.role_attention
@@ -695,7 +683,6 @@ class Pi0(_model.BaseModel):
                 observation,
                 x_t,
                 jnp.broadcast_to(time, batch_size),
-                progress_adarms_delta=(None if object_progress_output is None else object_progress_output.adarms_delta),
             )
             # `suffix_attn_mask` is shape (b, suffix_len, suffix_len) indicating how the suffix tokens can attend to each
             # other

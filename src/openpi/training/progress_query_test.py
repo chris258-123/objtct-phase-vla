@@ -33,6 +33,8 @@ def test_progress_query_shapes_and_explicit_reset():
     first = model.forward_episode(**inputs)
     second = model.forward_episode(**inputs)
     assert first.belief.shape == (4, 16)
+    assert first.phase_probabilities.shape == (4, 4)
+    torch.testing.assert_close(first.phase_probabilities.sum(dim=-1), torch.ones(4), rtol=0, atol=1e-6)
     assert first.phase_logits.shape == (4, 4)
     assert first.primitive_logits.shape == (4, 17)
     assert first.skill_logits.shape == (4, 2)

@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 import numpy as np
 
-SCHEMA = "object_progress_action_v1"
+SCHEMA = "object_progress_action_v2"
 ORIENTATION = "training_horizontal_flip"
 HUMAN_FINALIZATION_FORMAT = "phase_manual_annotation_finalization_report_v1"
 PROGRESS_QUERY_INDEX_FORMAT = "progress_query_index_v1"
@@ -39,7 +39,11 @@ ObjectProgressSplit = Literal["train", "validation", "test"]
 SPLIT_IDS: dict[ObjectProgressSplit, int] = {"train": 0, "validation": 1, "test": 2}
 
 ARRAY_SPECS = {
-    "progress_belief": ("progress_belief.float16.npy", np.dtype(np.float16), (256,)),
+    "progress_phase_probabilities": (
+        "progress_phase_probabilities.float16.npy",
+        np.dtype(np.float16),
+        (4,),
+    ),
     "progress_role_probabilities": (
         "progress_role_probabilities.float16.npy",
         np.dtype(np.float16),
@@ -477,7 +481,7 @@ class ObjectProgressSidecar:
             arrays[name] = array
 
         for name in (
-            "progress_belief",
+            "progress_phase_probabilities",
             "progress_role_probabilities",
             "progress_visual_slots",
             "progress_geometry",
@@ -489,6 +493,11 @@ class ObjectProgressSidecar:
             raise ValueError("Object-progress sidecar role probabilities must be in [0,1]")
         if not np.allclose(np.sum(probabilities, axis=-1, dtype=np.float32), 1.0, atol=2e-3, rtol=0):
             raise ValueError("Object-progress sidecar role probabilities are not normalized")
+        phase_probabilities = arrays["progress_phase_probabilities"]
+        if np.any(phase_probabilities < 0) or np.any(phase_probabilities > 1):
+            raise ValueError("Object-progress sidecar phase probabilities must be in [0,1]")
+        if not np.allclose(np.sum(phase_probabilities, axis=-1, dtype=np.float32), 1.0, atol=2e-3, rtol=0):
+            raise ValueError("Object-progress sidecar phase probabilities are not normalized")
         if not np.all(np.any(arrays["progress_slot_mask"], axis=1)):
             raise ValueError("Object-progress sidecar contains a row with no active slot")
         if np.any(arrays["split_ids"] > max(SPLIT_IDS.values())):

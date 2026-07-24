@@ -9,7 +9,7 @@ import numpy as np
 
 from openpi_client import base_policy
 
-PROTOCOL_VERSION = "object_progress_online_v1"
+PROTOCOL_VERSION = "object_progress_online_v2"
 CAMERA_ORDER = ("base", "wrist")
 SOURCE_ORIENTATION = "libero_canonical_unflipped"
 HISTORY = 8

@@ -42,17 +42,16 @@ class Pi0Config(_model.BaseModelConfig):
     por_phase_dim: int = 4
     por_attention_dim: int = 256
 
-    # One recurrent object-progress belief conditions both visual prefix tokens
-    # and pi0.5's native action-expert adaptive RMSNorm path.
+    # ObjectProgress phase/role conditioning is a single bounded visual-prefix
+    # residual. The 256-d recurrent belief never enters this model boundary.
     object_progress_conditioning: bool = False
-    object_progress_belief_dim: int = 256
+    object_progress_phase_dim: int = 4
     object_progress_num_slots: int = 16
     object_progress_num_roles: int = 3
     object_progress_visual_dim: int = 2048
     object_progress_geometry_dim: int = 8
     object_progress_attention_dim: int = 256
-    object_progress_adarms_hidden_dim: int = 256
-    object_progress_adarms_delta_cap: float = 0.1
+    object_progress_residual_cap: float = 0.1
     object_progress_consistency_weight: float = 0.01
 
     # Clean control adapter: consumes only phase probabilities, never object
@@ -160,19 +159,18 @@ class Pi0Config(_model.BaseModelConfig):
             raise ValueError("Phase-only dimensions must be positive")
         if (
             min(
-                self.object_progress_belief_dim,
+                self.object_progress_phase_dim,
                 self.object_progress_num_slots,
                 self.object_progress_num_roles,
                 self.object_progress_visual_dim,
                 self.object_progress_geometry_dim,
                 self.object_progress_attention_dim,
-                self.object_progress_adarms_hidden_dim,
             )
             <= 0
         ):
             raise ValueError("Object-progress conditioning dimensions must be positive")
-        if self.object_progress_adarms_delta_cap <= 0.0:
-            raise ValueError("object_progress_adarms_delta_cap must be positive")
+        if self.object_progress_residual_cap <= 0.0:
+            raise ValueError("object_progress_residual_cap must be positive")
         if self.object_progress_consistency_weight < 0.0:
             raise ValueError("object_progress_consistency_weight must be non-negative")
         if (
@@ -275,8 +273,8 @@ class Pi0Config(_model.BaseModelConfig):
                 por_proposal_mask=(
                     jax.ShapeDtypeStruct([batch_size, self.por_num_slots], jnp.bool_) if self.por else None
                 ),
-                progress_belief=(
-                    jax.ShapeDtypeStruct([batch_size, self.object_progress_belief_dim], jnp.float16)
+                progress_phase_probabilities=(
+                    jax.ShapeDtypeStruct([batch_size, self.object_progress_phase_dim], jnp.float16)
                     if self.object_progress_conditioning
                     else None
                 ),

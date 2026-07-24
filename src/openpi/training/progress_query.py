@@ -35,6 +35,7 @@ class ProgressQueryOutput:
     belief: torch.Tensor
     final_belief: torch.Tensor
     phase_logits: torch.Tensor
+    phase_probabilities: torch.Tensor
     primitive_logits: torch.Tensor
     skill_logits: torch.Tensor
     transition_logits: torch.Tensor
@@ -190,10 +191,12 @@ class ObjectProgressQuery(nn.Module):
         null_logits = self.null_address_head(belief)[:, :, None]
         role_address_logits = torch.cat([address_logits, null_logits], dim=-1)
         role_probabilities = torch.softmax(role_address_logits.float(), dim=-1).to(role_address_logits.dtype)
+        phase_logits = self.phase_head(belief)
         return ProgressQueryOutput(
             belief=belief,
             final_belief=final_belief,
-            phase_logits=self.phase_head(belief),
+            phase_logits=phase_logits,
+            phase_probabilities=torch.softmax(phase_logits.float(), dim=-1).to(belief.dtype),
             primitive_logits=self.primitive_head(belief),
             skill_logits=self.skill_head(belief),
             transition_logits=self.transition_head(belief).squeeze(-1),
