@@ -164,6 +164,13 @@ class ProgressQuerySources:
             manifest = str(archive["manifest_sha256"])
             self.full_proprio = np.asarray(archive["full_proprio"], dtype=np.float32)
             self.legacy_episode_indices = np.asarray(archive["episode_indices"])
+            self.episode_names = np.asarray(archive["episode_names"]).astype(str)
+        if self.full_proprio.ndim != 2 or self.legacy_episode_indices.shape != (len(self.full_proprio),):
+            raise ValueError("Progress-query proprio episode indices are not row-aligned")
+        if self.episode_names.ndim != 1 or len(set(self.episode_names.tolist())) != len(self.episode_names):
+            raise ValueError("Progress-query proprio episode names must be unique")
+        if np.any(self.legacy_episode_indices < 0) or np.any(self.legacy_episode_indices >= len(self.episode_names)):
+            raise ValueError("Progress-query proprio episode indices point outside episode names")
         if manifest != self.index.report["training_manifest_fingerprint"]:
             raise ValueError("Progress-query proprio source has a different approved manifest")
         if file_sha256(self.paths["proprio"]) != self.index.report["proprio_sha256"]:

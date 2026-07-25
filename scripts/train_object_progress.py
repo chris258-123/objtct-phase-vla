@@ -61,8 +61,11 @@ def parse_args() -> argparse.Namespace:
 def source_episode_name_map(sources: ProgressQuerySources) -> dict[str, int]:
     result = {}
     for episode_id, rows in sources.episode_ranges.items():
-        sidecar_row = int(sources.sidecar_rows[rows[0]])
-        episode_name = sources.sidecar.sample_ids[sidecar_row].rsplit("/", 1)[0]
+        source_rows = np.asarray(sources.source_rows[rows], dtype=np.int64)
+        canonical_episode_ids = np.asarray(sources.legacy_episode_indices[source_rows], dtype=np.int64)
+        if len(np.unique(canonical_episode_ids)) != 1:
+            raise ValueError(f"Query episode {episode_id} maps to multiple canonical proprio episodes")
+        episode_name = str(sources.episode_names[int(canonical_episode_ids[0])])
         if episode_name in result:
             raise ValueError(f"Duplicate source episode name: {episode_name}")
         result[episode_name] = int(episode_id)
