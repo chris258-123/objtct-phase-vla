@@ -28,8 +28,8 @@ import openpi.training.droid_rlds_dataset as droid_rlds_dataset
 import openpi.training.misc.polaris_config as polaris_config
 import openpi.training.misc.roboarena_config as roboarena_config
 from openpi.training.object_progress_sidecar import ACTION_HORIZON as OBJECT_PROGRESS_ACTION_HORIZON
-from openpi.training.object_progress_sidecar import validate_human_finalization_report
 import openpi.training.optimizer as _optimizer
+from openpi.training.progress_sidecar import validate_annotation_approval_report
 import openpi.training.weight_loaders as weight_loaders
 import openpi.transforms as _transforms
 
@@ -118,7 +118,7 @@ class DataConfig:
     libero_plus_object_progress_sidecar: str | None = None
     libero_plus_object_progress_split: Literal["train", "validation", "test"] | None = None
     libero_plus_object_progress_inputs_only: bool = False
-    libero_plus_object_progress_human_finalization_report: str | None = None
+    libero_plus_object_progress_annotation_approval_report: str | None = None
     libero_plus_object_progress_query_index_report: str | None = None
 
 
@@ -399,7 +399,7 @@ class LiberoPlusDataConfig(DataConfigFactory):
     object_progress_sidecar_path: str | None = None
     object_progress_split: Literal["train", "validation", "test"] | None = None
     object_progress_inputs_only: bool = False
-    object_progress_human_finalization_report_path: str | None = None
+    object_progress_annotation_approval_report_path: str | None = None
     object_progress_query_index_report_path: str | None = None
 
     @override
@@ -450,12 +450,12 @@ class LiberoPlusDataConfig(DataConfigFactory):
             path is tyro.MISSING
             for path in (
                 self.object_progress_sidecar_path,
-                self.object_progress_human_finalization_report_path,
+                self.object_progress_annotation_approval_report_path,
                 self.object_progress_query_index_report_path,
             )
         ):
             raise ValueError(
-                "Object-progress training requires bound sidecar, human-finalization, and query-index artifacts"
+                "Object-progress training requires bound sidecar, annotation-approval, and query-index artifacts"
             )
         if self.object_progress_sidecar_path is not None:
             if not getattr(model_config, "object_progress_conditioning", False):
@@ -470,9 +470,9 @@ class LiberoPlusDataConfig(DataConfigFactory):
                 raise ValueError("Object-progress, POR, and phase-only sidecars cannot be combined")
             if not pathlib.Path(self.object_progress_sidecar_path).expanduser().exists():
                 raise FileNotFoundError(f"Object-progress sidecar not found at {self.object_progress_sidecar_path}")
-            if self.object_progress_human_finalization_report_path is None:
-                raise ValueError("Object-progress data requires an independent human finalization report")
-            validate_human_finalization_report(self.object_progress_human_finalization_report_path)
+            if self.object_progress_annotation_approval_report_path is None:
+                raise ValueError("Object-progress data requires an explicit annotation approval report")
+            validate_annotation_approval_report(self.object_progress_annotation_approval_report_path)
             if self.object_progress_query_index_report_path is None:
                 raise ValueError("Object-progress data requires the bound progress-query index report")
             if not pathlib.Path(self.object_progress_query_index_report_path).expanduser().is_file():
@@ -483,7 +483,7 @@ class LiberoPlusDataConfig(DataConfigFactory):
         elif self.object_progress_split is not None:
             raise ValueError("object_progress_split requires object_progress_sidecar_path")
         elif (
-            self.object_progress_human_finalization_report_path is not None
+            self.object_progress_annotation_approval_report_path is not None
             or self.object_progress_query_index_report_path is not None
         ):
             raise ValueError("Object-progress release reports require object_progress_sidecar_path")
@@ -563,7 +563,7 @@ class LiberoPlusDataConfig(DataConfigFactory):
             libero_plus_object_progress_sidecar=self.object_progress_sidecar_path,
             libero_plus_object_progress_split=self.object_progress_split,
             libero_plus_object_progress_inputs_only=self.object_progress_inputs_only,
-            libero_plus_object_progress_human_finalization_report=(self.object_progress_human_finalization_report_path),
+            libero_plus_object_progress_annotation_approval_report=(self.object_progress_annotation_approval_report_path),
             libero_plus_object_progress_query_index_report=self.object_progress_query_index_report_path,
         )
 
@@ -852,7 +852,7 @@ def _object_phase_pi05_libero_matched_flow_config() -> TrainConfig:
             object_progress_sidecar_path=tyro.MISSING,
             object_progress_split="train",
             object_progress_inputs_only=True,
-            object_progress_human_finalization_report_path=tyro.MISSING,
+            object_progress_annotation_approval_report_path=tyro.MISSING,
             object_progress_query_index_report_path=tyro.MISSING,
         ),
         seed=42,

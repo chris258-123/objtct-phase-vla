@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections import Counter
 from contextlib import ExitStack
+import copy
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -14,11 +16,24 @@ from typing import Any
 import h5py
 import numpy as np
 
-FORMAT_VERSION = "progress_sidecar_v2"
+FORMAT_VERSION = "progress_sidecar_v3"
 HUMAN_FINAL_MANIFEST_FORMAT = "human_final_progress_manifest_v1"
 HUMAN_FINALIZATION_FORMAT = "phase_manual_annotation_finalization_report_v1"
+APPROVED_MANIFEST_FORMAT = "approved_progress_manifest_v2"
+ANNOTATION_APPROVAL_REPORT_FORMAT = "phase_agent_assisted_annotation_approval_v1"
+ANNOTATION_RELEASE_ID = "full_remaining_113_agent_assisted_v1"
+ANNOTATION_CLASS = "vlm_agent_assisted"
+APPROVED_PIPELINES = {
+    "phase_annotation_v2.8_strict_retry_reannotation_v1",
+    "phase_annotation_v2.7_agent_short_segment_repair_v1",
+    "phase_annotation_v2.7_agent_retry_repair_v1",
+}
+APPROVED_PROMPT = "provla_coarse_alignment_v1"
+APPROVED_VLM_MODEL = "doubao-seed-2-0-pro-260215"
+UNCERTAINTY_NORMALIZATION = "segment_start_boundary_radius_v1"
 EXPECTED_TOTAL_EPISODES = 1443
-EXPECTED_ELIGIBLE_EPISODES = 1330
+EXPECTED_BASE_ELIGIBLE_EPISODES = 1330
+EXPECTED_ELIGIBLE_EPISODES = 1443
 EXPECTED_EXCLUDED_EPISODES = 113
 ACTION_HORIZON = 10
 MAX_SLOTS = 16
@@ -247,11 +262,9 @@ class ProgressSidecar:
         ):
             raise ValueError("Progress sidecar eligible episode count is invalid")
         self.eligible_episodes = eligible_episodes
-        human_report_sha256 = self.report.get("human_finalization_report_sha256")
-        if human_report_sha256 is not None and (
-            not isinstance(human_report_sha256, str) or _SHA256.fullmatch(human_report_sha256) is None
-        ):
-            raise ValueError("Progress sidecar human finalization report SHA256 is invalid")
+        approval_report_sha256 = self.report.get("annotation_approval_report_sha256")
+        if not isinstance(approval_report_sha256, str) or _SHA256.fullmatch(approval_report_sha256) is None:
+            raise ValueError("Progress sidecar annotation approval report SHA256 is invalid")
         if self.report.get("action_horizon") != ACTION_HORIZON:
             raise ValueError("Progress sidecar action horizon mismatch")
 
@@ -403,7 +416,7 @@ def load_human_final_manifest(
         or isinstance(eligible_count, bool)
         or not isinstance(excluded_count, int)
         or isinstance(excluded_count, bool)
-        or eligible_count < EXPECTED_ELIGIBLE_EPISODES
+        or eligible_count < EXPECTED_BASE_ELIGIBLE_EPISODES
         or eligible_count > EXPECTED_TOTAL_EPISODES
         or excluded_count < 0
         or eligible_count + excluded_count != EXPECTED_TOTAL_EPISODES
@@ -481,7 +494,7 @@ def load_human_final_manifest(
     base_episodes = base_manifest.get("episodes")
     if (
         base_manifest.get("total") != EXPECTED_TOTAL_EPISODES
-        or base_manifest.get("training_eligible") != EXPECTED_ELIGIBLE_EPISODES
+        or base_manifest.get("training_eligible") != EXPECTED_BASE_ELIGIBLE_EPISODES
         or base_manifest.get("excluded") != EXPECTED_EXCLUDED_EPISODES
         or not isinstance(base_episodes, list)
         or len(base_episodes) != EXPECTED_TOTAL_EPISODES
@@ -563,7 +576,7 @@ def load_human_final_manifest(
         raise ValueError("Human finalization item statuses disagree with report counts")
     if report_episodes != base_rejected:
         raise ValueError("Human finalization identity set differs from the trusted rejected base set")
-    if eligible_count != EXPECTED_ELIGIBLE_EPISODES + counts["completed"] or excluded_count != counts["excluded"]:
+    if eligible_count != EXPECTED_BASE_ELIGIBLE_EPISODES + counts["completed"] or excluded_count != counts["excluded"]:
         raise ValueError("Human-final manifest dynamic counts disagree with finalization report")
 
     eligible = [episode for episode in episodes if episode.get("training_eligible") is True]
@@ -581,6 +594,332 @@ def load_human_final_manifest(
         ):
             raise ValueError(f"Eligible human-final row has invalid annotation authentication: {episode}")
     return manifest, sorted(eligible, key=lambda episode: (episode["suite"], int(episode["episode_id"])))
+
+
+def _require_rfc3339_utc(value: Any, label: str) -> None:
+    if not isinstance(value, str) or not value.endswith("Z"):
+        raise ValueError(f"{label} must be RFC3339 UTC")
+    try:
+        parsed = datetime.fromisoformat(value[:-1] + "+00:00")
+    except ValueError as error:
+        raise ValueError(f"{label} must be RFC3339 UTC") from error
+    if parsed.tzinfo is None:
+        raise ValueError(f"{label} must include UTC")
+
+
+def _resolve_approval_output(report_path: Path, value: Any, episode: str, field: str) -> Path:
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"Annotation approval item {episode} has no {field}")
+    output_path = Path(value).expanduser()
+    if not output_path.is_absolute():
+        output_path = report_path.parent / output_path
+    output_path = output_path.resolve()
+    if not output_path.is_file():
+        raise ValueError(f"Annotation approval item {episode} {field} does not exist: {output_path}")
+    return output_path
+
+
+def validate_annotation_approval_report(path: str | Path) -> str:
+    """Authenticate the explicit research-owner VLM/agent-assisted approval release."""
+
+    report_path = Path(path).expanduser().resolve()
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    expected_fields = {
+        "format",
+        "release_id",
+        "annotation_class",
+        "total",
+        "complete",
+        "approval",
+        "source_finalization_report",
+        "source_finalization_report_sha256",
+        "normalization",
+        "human_review_claimed",
+        "items",
+    }
+    if not isinstance(report, dict) or set(report) != expected_fields:
+        raise ValueError("Annotation approval report schema is invalid")
+    if (
+        report["format"] != ANNOTATION_APPROVAL_REPORT_FORMAT
+        or report["release_id"] != ANNOTATION_RELEASE_ID
+        or report["annotation_class"] != ANNOTATION_CLASS
+        or report["total"] != EXPECTED_EXCLUDED_EPISODES
+        or report["complete"] is not True
+        or report["human_review_claimed"] is not False
+    ):
+        raise ValueError("Annotation approval report release identity is invalid")
+    approval = report["approval"]
+    if (
+        not isinstance(approval, dict)
+        or approval
+        != {
+            "status": "approved",
+            "authority": "research_owner",
+            "approved_by": "research_owner",
+            "approved_at": approval.get("approved_at"),
+            "purpose": "object_progress_training",
+        }
+    ):
+        raise ValueError("Annotation approval authority is invalid")
+    _require_rfc3339_utc(approval["approved_at"], "Annotation approval timestamp")
+    normalization = report["normalization"]
+    if normalization != {
+        "method": UNCERTAINTY_NORMALIZATION,
+        "field": "frame_labels.uncertainty_mask",
+        "source_provenance_preserved": True,
+    }:
+        raise ValueError("Annotation approval normalization contract is invalid")
+    source_report_path = _resolve_approval_output(
+        report_path, report["source_finalization_report"], "source_report", "source finalization report"
+    )
+    source_report_sha256 = report["source_finalization_report_sha256"]
+    if not isinstance(source_report_sha256, str) or _SHA256.fullmatch(source_report_sha256) is None:
+        raise ValueError("Annotation approval source finalization SHA256 is invalid")
+    if file_sha256(source_report_path) != source_report_sha256:
+        raise ValueError("Annotation approval source finalization SHA256 mismatch")
+    source_report = json.loads(source_report_path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(source_report, dict)
+        or source_report.get("format") != HUMAN_FINALIZATION_FORMAT
+        or source_report.get("total") != EXPECTED_EXCLUDED_EPISODES
+        or source_report.get("complete") is not True
+    ):
+        raise ValueError("Annotation approval source finalization report is invalid")
+    source_items = source_report.get("items")
+    if not isinstance(source_items, list) or len(source_items) != EXPECTED_EXCLUDED_EPISODES:
+        raise ValueError("Annotation approval source finalization item count is invalid")
+    source_by_episode: dict[str, dict[str, Any]] = {}
+    for source_item in source_items:
+        if (
+            not isinstance(source_item, dict)
+            or set(source_item) != {"episode", "status", "output", "sha256"}
+            or not isinstance(source_item.get("episode"), str)
+            or source_item["episode"] in source_by_episode
+            or source_item.get("status") != "completed"
+            or not isinstance(source_item.get("sha256"), str)
+            or _SHA256.fullmatch(source_item["sha256"]) is None
+        ):
+            raise ValueError("Annotation approval source finalization items are invalid")
+        source_by_episode[source_item["episode"]] = source_item
+    items = report["items"]
+    if not isinstance(items, list) or len(items) != EXPECTED_EXCLUDED_EPISODES:
+        raise ValueError("Annotation approval report must contain exactly 113 items")
+    previous_episode: str | None = None
+    seen: set[str] = set()
+    for index, item in enumerate(items):
+        expected_item_fields = {
+            "episode",
+            "decision",
+            "output",
+            "sha256",
+            "source_output",
+            "source_sha256",
+            "transformation",
+        }
+        if not isinstance(item, dict) or set(item) != expected_item_fields:
+            raise ValueError(f"Annotation approval item {index} schema is invalid")
+        episode = item["episode"]
+        if (
+            not isinstance(episode, str)
+            or re.fullmatch(r"[^/]+/\d{4}", episode) is None
+            or episode in seen
+            or (previous_episode is not None and previous_episode >= episode)
+            or item["decision"] != "approved"
+            or item["transformation"] != UNCERTAINTY_NORMALIZATION
+        ):
+            raise ValueError("Annotation approval identities are missing, duplicated, or reordered")
+        output_path = _resolve_approval_output(report_path, item["output"], episode, "output")
+        source_output_path = _resolve_approval_output(report_path, item["source_output"], episode, "source output")
+        output_sha256 = item["sha256"]
+        source_sha256 = item["source_sha256"]
+        if (
+            not isinstance(output_sha256, str)
+            or _SHA256.fullmatch(output_sha256) is None
+            or file_sha256(output_path) != output_sha256
+            or not isinstance(source_sha256, str)
+            or _SHA256.fullmatch(source_sha256) is None
+            or file_sha256(source_output_path) != source_sha256
+        ):
+            raise ValueError(f"Annotation approval output SHA256 mismatch for {episode}")
+        source_item = source_by_episode.get(episode)
+        if (
+            source_item is None
+            or str(source_output_path) != str(_resolve_approval_output(
+                source_report_path, source_item["output"], episode, "source output"
+            ))
+            or source_sha256 != source_item["sha256"]
+        ):
+            raise ValueError(f"Annotation approval source output is not bound to source report for {episode}")
+        output_payload = json.loads(output_path.read_text(encoding="utf-8"))
+        source_payload = json.loads(source_output_path.read_text(encoding="utf-8"))
+        provenance = output_payload.get("provenance") if isinstance(output_payload, dict) else None
+        if (
+            not isinstance(provenance, dict)
+            or provenance.get("pipeline_version") not in APPROVED_PIPELINES
+            or provenance.get("prompt_version") != APPROVED_PROMPT
+            or provenance.get("vlm_model") != APPROVED_VLM_MODEL
+            or provenance.get("vlm_model") == "none_human_only"
+        ):
+            raise ValueError(f"Annotation approval provenance is not VLM/agent-assisted for {episode}")
+        if not isinstance(source_payload, dict) or source_payload.get("provenance") != provenance:
+            raise ValueError(f"Annotation approval provenance was not preserved for {episode}")
+        source_without_mask = copy.deepcopy(source_payload)
+        output_without_mask = copy.deepcopy(output_payload)
+        try:
+            del source_without_mask["frame_labels"]["uncertainty_mask"]
+            del output_without_mask["frame_labels"]["uncertainty_mask"]
+        except (KeyError, TypeError) as error:
+            raise ValueError(f"Annotation approval uncertainty mask is missing for {episode}") from error
+        if source_without_mask != output_without_mask:
+            raise ValueError(f"Annotation approval changed fields other than uncertainty_mask for {episode}")
+        seen.add(episode)
+        previous_episode = episode
+    return file_sha256(report_path)
+
+
+def load_approved_progress_manifest(manifest_path: str | Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Authenticate the explicit 1443-episode owner-approved training manifest."""
+
+    manifest_path = Path(manifest_path).expanduser().resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("format_version") != APPROVED_MANIFEST_FORMAT:
+        raise ValueError(f"Progress builds require {APPROVED_MANIFEST_FORMAT!r}")
+    if (
+        manifest.get("release_id") != ANNOTATION_RELEASE_ID
+        or manifest.get("total") != EXPECTED_TOTAL_EPISODES
+        or manifest.get("training_eligible") != EXPECTED_ELIGIBLE_EPISODES
+        or manifest.get("excluded") != 0
+        or manifest.get("unresolved_review") != 0
+    ):
+        raise ValueError("Approved progress manifest summary is invalid")
+    annotation_release = manifest.get("annotation_release")
+    if (
+        not isinstance(annotation_release, dict)
+        or annotation_release
+        != {
+            "class": ANNOTATION_CLASS,
+            "authority": "research_owner",
+            "report_sha256": annotation_release.get("report_sha256"),
+            "complete": True,
+            "human_review_claimed": False,
+        }
+        or not isinstance(annotation_release["report_sha256"], str)
+        or _SHA256.fullmatch(annotation_release["report_sha256"]) is None
+    ):
+        raise ValueError("Approved progress manifest release identity is invalid")
+    base_path, base_manifest = _resolve_authenticated_json(
+        manifest_path,
+        manifest,
+        path_field="source_base_manifest",
+        sha256_field="source_base_manifest_sha256",
+    )
+    del base_path
+    approval_path, approval_report = _resolve_authenticated_json(
+        manifest_path,
+        manifest,
+        path_field="annotation_approval_report",
+        sha256_field="annotation_approval_report_sha256",
+    )
+    approval_sha256 = validate_annotation_approval_report(approval_path)
+    if (
+        approval_report.get("release_id") != ANNOTATION_RELEASE_ID
+        or approval_sha256 != annotation_release["report_sha256"]
+        or approval_sha256 != manifest["annotation_approval_report_sha256"]
+    ):
+        raise ValueError("Approved progress manifest is not bound to its approval report")
+    base_episodes = base_manifest.get("episodes")
+    if (
+        base_manifest.get("total") != EXPECTED_TOTAL_EPISODES
+        or base_manifest.get("training_eligible") != EXPECTED_BASE_ELIGIBLE_EPISODES
+        or base_manifest.get("excluded") != EXPECTED_EXCLUDED_EPISODES
+        or base_manifest.get("unresolved_review") != 0
+        or not isinstance(base_episodes, list)
+        or len(base_episodes) != EXPECTED_TOTAL_EPISODES
+    ):
+        raise ValueError("Approved progress manifest is not bound to the trusted 1443/1330/113 base")
+    base_by_key: dict[str, dict[str, Any]] = {}
+    base_rejected: list[str] = []
+    previous_base: tuple[str, int] | None = None
+    for index, row in enumerate(base_episodes):
+        if not isinstance(row, dict):
+            raise ValueError(f"Base manifest row {index} is invalid")
+        suite = row.get("suite")
+        episode_id = row.get("episode_id")
+        if (
+            not isinstance(suite, str)
+            or not suite
+            or not isinstance(episode_id, int)
+            or isinstance(episode_id, bool)
+            or episode_id < 0
+        ):
+            raise ValueError(f"Base manifest row {index} identity is invalid")
+        order = (suite, episode_id)
+        if previous_base is not None and previous_base >= order:
+            raise ValueError("Base manifest episode order is not canonical")
+        previous_base = order
+        key = f"{suite}/{episode_id:04d}"
+        base_by_key[key] = row
+        if row.get("training_eligible") is False:
+            base_rejected.append(key)
+    if len(base_by_key) != EXPECTED_TOTAL_EPISODES or len(base_rejected) != EXPECTED_EXCLUDED_EPISODES:
+        raise ValueError("Base manifest episode identity contract is invalid")
+    approval_items = approval_report["items"]
+    approval_by_key = {item["episode"]: item for item in approval_items}
+    if list(approval_by_key) != base_rejected:
+        raise ValueError("Approval report identities differ from the rejected base set")
+    episodes = manifest.get("episodes")
+    if not isinstance(episodes, list) or len(episodes) != EXPECTED_TOTAL_EPISODES:
+        raise ValueError("Approved progress manifest must contain exactly 1443 episode records")
+    eligible: list[dict[str, Any]] = []
+    previous_manifest: tuple[str, int] | None = None
+    for index, row in enumerate(episodes):
+        if not isinstance(row, dict):
+            raise ValueError(f"Approved progress manifest row {index} is invalid")
+        suite = row.get("suite")
+        episode_id = row.get("episode_id")
+        if (
+            not isinstance(suite, str)
+            or not suite
+            or not isinstance(episode_id, int)
+            or isinstance(episode_id, bool)
+            or episode_id < 0
+        ):
+            raise ValueError(f"Approved progress manifest row {index} identity is invalid")
+        order = (suite, episode_id)
+        if previous_manifest is not None and previous_manifest >= order:
+            raise ValueError("Approved progress manifest identities are missing, duplicated, or reordered")
+        previous_manifest = order
+        key = f"{suite}/{episode_id:04d}"
+        if key not in base_by_key:
+            raise ValueError(f"Approved progress manifest contains an unknown episode {key}")
+        annotation_path = Path(row.get("annotation", "")).expanduser().resolve()
+        annotation_sha256 = row.get("annotation_sha256")
+        if (
+            row.get("training_eligible") is not True
+            or row.get("final_status") != "accepted"
+            or not annotation_path.is_file()
+            or not isinstance(annotation_sha256, str)
+            or _SHA256.fullmatch(annotation_sha256) is None
+            or file_sha256(annotation_path) != annotation_sha256
+        ):
+            raise ValueError(f"Approved manifest row has invalid annotation authentication for {key}")
+        if key in approval_by_key:
+            item = approval_by_key[key]
+            if (
+                row.get("annotation_approval_decision") != "approved"
+                or row.get("annotation_approval_output") != str(annotation_path)
+                or row.get("annotation_approval_output_sha256") != annotation_sha256
+                or row.get("annotation_approval_source_output") != item["source_output"]
+                or row.get("annotation_approval_source_output_sha256") != item["source_sha256"]
+                or row.get("annotation_approval_transformation") != UNCERTAINTY_NORMALIZATION
+                or str(annotation_path) != item["output"]
+                or annotation_sha256 != item["sha256"]
+            ):
+                raise ValueError(f"Approved manifest row is not bound to the approval decision for {key}")
+        eligible.append(row)
+    if len(eligible) != EXPECTED_ELIGIBLE_EPISODES:
+        raise ValueError("Approved manifest eligible rows disagree with summary")
+    return manifest, eligible
 
 
 def _role_source(step: dict[str, Any], role: str) -> str:
@@ -605,7 +944,7 @@ def build_progress_sidecar(
     if output_dir.exists():
         raise FileExistsError(f"Progress sidecar output already exists: {output_dir}")
 
-    manifest, episodes = load_human_final_manifest(manifest_path)
+    manifest, episodes = load_approved_progress_manifest(manifest_path)
     aliases = load_role_aliases(aliases_path)
     used_aliases: set[tuple[str, str, str]] = set()
     primitive_to_id = {name: index for index, name in enumerate(PRIMITIVE_NAMES)}
@@ -803,7 +1142,7 @@ def build_progress_sidecar(
         "total_manifest_episodes": manifest["total"],
         "eligible_episodes": manifest["training_eligible"],
         "excluded_episodes": manifest["excluded"],
-        "human_finalization_report_sha256": manifest["human_finalization_report_sha256"],
+        "annotation_approval_report_sha256": manifest["annotation_approval_report_sha256"],
         "rows": rows,
         "roles": list(ROLE_NAMES),
         "phase_vocabulary": list(PHASE_NAMES),

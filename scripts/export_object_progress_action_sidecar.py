@@ -23,13 +23,13 @@ from openpi.training.object_progress_sidecar import SCHEMA
 from openpi.training.object_progress_sidecar import ObjectProgressSidecar
 from openpi.training.object_progress_sidecar import file_sha256
 from openpi.training.object_progress_sidecar import resolve_query_stride
-from openpi.training.object_progress_sidecar import validate_human_finalization_report
 from openpi.training.object_progress_sidecar import validate_orientation_source_report
 from openpi.training.progress_query import ObjectProgressQuery
 from openpi.training.progress_query import ProgressQueryConfig
 from openpi.training.progress_query_data import ProgressNormalization
 from openpi.training.progress_query_data import ProgressQuerySources
 from openpi.training.progress_query_data import fixed_query_positions
+from openpi.training.progress_sidecar import validate_annotation_approval_report
 
 
 def parse_args() -> argparse.Namespace:
@@ -45,7 +45,7 @@ def parse_args() -> argparse.Namespace:
         "learned_slots_report",
         "tracked_slots",
         "checkpoint",
-        "human_finalization_report",
+        "annotation_approval_report",
         "libero_plus_index",
         "output_dir",
     ):
@@ -152,14 +152,14 @@ def export(args: argparse.Namespace) -> ObjectProgressSidecar:
         learned_slots_report_path=args.learned_slots_report,
         tracked_slots_path=args.tracked_slots,
     )
-    human_finalization_sha256 = validate_human_finalization_report(args.human_finalization_report)
+    approval_report_sha256 = validate_annotation_approval_report(args.annotation_approval_report)
     progress_query_index_report_path = args.index_dir.expanduser().resolve() / "report.json"
     progress_query_index_report = json.loads(progress_query_index_report_path.read_text(encoding="utf-8"))
     if (
         not isinstance(progress_query_index_report, dict)
-        or progress_query_index_report.get("human_finalization_report_sha256") != human_finalization_sha256
+        or progress_query_index_report.get("annotation_approval_report_sha256") != approval_report_sha256
     ):
-        raise ValueError("Progress-query index is not bound to the requested finalized human annotation report")
+        raise ValueError("Progress-query index is not bound to the requested annotation approval report")
     libero_plus_index_path = args.libero_plus_index.expanduser().resolve()
     libero_plus_index = LiberoPlusIndex.load(libero_plus_index_path)
     if libero_plus_index.action_horizon != ACTION_HORIZON:
@@ -269,7 +269,7 @@ def export(args: argparse.Namespace) -> ObjectProgressSidecar:
             "action_horizon": ACTION_HORIZON,
             "causal_episode_traversal": True,
             "future_frame_inputs": False,
-            "human_finalization_report_sha256": human_finalization_sha256,
+            "annotation_approval_report_sha256": approval_report_sha256,
             "progress_query_index_report_sha256": file_sha256(progress_query_index_report_path),
             "libero_plus_index_sha256": libero_plus_index_sha256,
             "libero_plus_index_source_fingerprint": libero_plus_index.source_fingerprint,
@@ -285,7 +285,7 @@ def export(args: argparse.Namespace) -> ObjectProgressSidecar:
         _write_json(build_dir / "report.json", report)
         built = ObjectProgressSidecar(
             build_dir,
-            human_finalization_report=args.human_finalization_report,
+            annotation_approval_report=args.annotation_approval_report,
             progress_query_index_report=progress_query_index_report_path,
         )
         built.validate_libero_plus_index(
@@ -297,7 +297,7 @@ def export(args: argparse.Namespace) -> ObjectProgressSidecar:
         build_dir.replace(output_dir)
     result = ObjectProgressSidecar(
         output_dir,
-        human_finalization_report=args.human_finalization_report,
+        annotation_approval_report=args.annotation_approval_report,
         progress_query_index_report=progress_query_index_report_path,
     )
     result.validate_libero_plus_index(

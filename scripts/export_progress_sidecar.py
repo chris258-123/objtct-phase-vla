@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the audited progress sidecar from a complete human-final manifest."""
+"""Export the audited progress sidecar from the explicit approved manifest."""
 
 from __future__ import annotations
 

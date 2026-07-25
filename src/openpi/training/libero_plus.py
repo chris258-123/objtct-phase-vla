@@ -409,7 +409,7 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         object_progress_sidecar: ObjectProgressSidecar | str | pathlib.Path | None = None,
         object_progress_split: ObjectProgressSplit | None = None,
         object_progress_inputs_only: bool = False,
-        object_progress_human_finalization_report: str | pathlib.Path | None = None,
+        object_progress_annotation_approval_report: str | pathlib.Path | None = None,
         object_progress_query_index_report: str | pathlib.Path | None = None,
     ):
         index_path = None if isinstance(index, LiberoPlusIndex) else pathlib.Path(index)
@@ -444,13 +444,13 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
             raise ValueError("phase_only_inputs_only requires a phase-only sidecar")
         self.phase_only_inputs_only = phase_only_inputs_only
         if object_progress_sidecar is not None and (
-            object_progress_human_finalization_report is None or object_progress_query_index_report is None
+            object_progress_annotation_approval_report is None or object_progress_query_index_report is None
         ):
-            raise ValueError("Object-progress sidecar requires human finalization and progress-query index reports")
+            raise ValueError("Object-progress sidecar requires annotation approval and progress-query index reports")
         self.object_progress_sidecar = (
             ObjectProgressSidecar(
                 object_progress_sidecar,
-                human_finalization_report=object_progress_human_finalization_report,
+                annotation_approval_report=object_progress_annotation_approval_report,
                 progress_query_index_report=object_progress_query_index_report,
             )
             if object_progress_sidecar is not None and not isinstance(object_progress_sidecar, ObjectProgressSidecar)
@@ -479,7 +479,7 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         elif object_progress_inputs_only:
             raise ValueError("object_progress_inputs_only requires an object-progress sidecar")
         if self.object_progress_sidecar is None and (
-            object_progress_human_finalization_report is not None or object_progress_query_index_report is not None
+            object_progress_annotation_approval_report is not None or object_progress_query_index_report is not None
         ):
             raise ValueError("Object-progress release reports require an object-progress sidecar")
         self.object_progress_inputs_only = object_progress_inputs_only

@@ -13,6 +13,7 @@ from openpi.training.object_progress_sidecar import ARRAY_SPECS as OBJECT_PROGRE
 from openpi.training.object_progress_sidecar import FLIP_CONTRACT
 from openpi.training.object_progress_sidecar import SOURCE_FINGERPRINT_KEYS
 from openpi.training.object_progress_sidecar import file_sha256
+from openpi.training.progress_sidecar import validate_annotation_approval_report
 
 
 def _write_fixture(root, *, segmentation_dtype=np.uint8, fractional=False, num_frames=4):
@@ -60,6 +61,87 @@ def _write_fixture(root, *, segmentation_dtype=np.uint8, fractional=False, num_f
     return root
 
 
+def _write_approval_report(path):
+    source_root = path.parent / "source_annotations"
+    source_report_path = source_root / "finalization_report.json"
+    provenance = {
+        "pipeline_version": "phase_annotation_v2.8_strict_retry_reannotation_v1",
+        "prompt_version": "provla_coarse_alignment_v1",
+        "vlm_model": "doubao-seed-2-0-pro-260215",
+    }
+    source_items = []
+    approval_items = []
+    for row in range(113):
+        episode = f"libero_goal_oc/{row:04d}"
+        source_output = source_root / "annotations" / "libero_goal_oc" / f"episode_{row:04d}.json"
+        output = path.parent / "approved_annotations" / "libero_goal_oc" / f"episode_{row:04d}.json"
+        source_output.parent.mkdir(parents=True, exist_ok=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        source_output.write_text(
+            json.dumps({"frame_labels": {"uncertainty_mask": [False]}, "provenance": provenance})
+        )
+        output.write_text(json.dumps({"frame_labels": {"uncertainty_mask": [True]}, "provenance": provenance}))
+        source_items.append(
+            {
+                "episode": episode,
+                "status": "completed",
+                "output": str(source_output),
+                "sha256": file_sha256(source_output),
+            }
+        )
+        approval_items.append(
+            {
+                "episode": episode,
+                "decision": "approved",
+                "output": str(output),
+                "sha256": file_sha256(output),
+                "source_output": str(source_output),
+                "source_sha256": file_sha256(source_output),
+                "transformation": "segment_start_boundary_radius_v1",
+            }
+        )
+    source_report_path.parent.mkdir(parents=True, exist_ok=True)
+    source_report_path.write_text(
+        json.dumps(
+            {
+                "format": "phase_manual_annotation_finalization_report_v1",
+                "total": 113,
+                "complete": True,
+                "items": source_items,
+            }
+        )
+    )
+    path.write_text(
+        json.dumps(
+            {
+                "format": "phase_agent_assisted_annotation_approval_v1",
+                "release_id": "full_remaining_113_agent_assisted_v1",
+                "annotation_class": "vlm_agent_assisted",
+                "total": 113,
+                "complete": True,
+                "human_review_claimed": False,
+                "approval": {
+                    "status": "approved",
+                    "authority": "research_owner",
+                    "approved_by": "research_owner",
+                    "approved_at": "2026-07-25T00:00:00Z",
+                    "purpose": "object_progress_training",
+                },
+                "source_finalization_report": str(source_report_path),
+                "source_finalization_report_sha256": file_sha256(source_report_path),
+                "normalization": {
+                    "method": "segment_start_boundary_radius_v1",
+                    "field": "frame_labels.uncertainty_mask",
+                    "source_provenance_preserved": True,
+                },
+                "items": approval_items,
+            }
+        )
+    )
+    assert validate_annotation_approval_report(path) == file_sha256(path)
+    return path
+
+
 def _write_object_progress_sidecar(path, *, index_path, index):
     path.mkdir()
     rows = 3
@@ -84,52 +166,17 @@ def _write_object_progress_sidecar(path, *, index_path, index):
     sample_ids = [f"libero_goal_oc/pick_the_red_cube/demo_0/{row}" for row in range(rows)]
     sample_path = path / "sample_ids.json"
     sample_path.write_text(json.dumps(sample_ids))
-    human_report_path = path / "human_finalization_report.json"
-    items = []
-    for row in range(113):
-        episode = f"libero_goal_oc/{row:04d}"
-        output = path / "annotations" / "libero_goal_oc" / f"episode_{row:04d}.json"
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(
-            json.dumps(
-                {
-                    "episode_id": row,
-                    "schema_version": "2.2",
-                    "provenance": {
-                        "pipeline_version": "phase_manual_annotation_113_v1",
-                        "vlm_model": "none_human_only",
-                    },
-                }
-            )
-        )
-        items.append(
-            {
-                "episode": episode,
-                "status": "completed",
-                "output": str(output),
-                "sha256": file_sha256(output),
-            }
-        )
-    human_report_path.write_text(
-        json.dumps(
-            {
-                "format": "phase_manual_annotation_finalization_report_v1",
-                "total": 113,
-                "counts": {"unstarted": 0, "draft": 0, "completed": 113, "excluded": 0},
-                "complete": True,
-                "items": items,
-            }
-        )
-    )
-    human_sha256 = file_sha256(human_report_path)
+    approval_report_path = path / "annotation_approval_report.json"
+    _write_approval_report(approval_report_path)
+    approval_sha256 = file_sha256(approval_report_path)
     query_report_path = path / "progress_query_index_report.json"
     query_report_path.write_text(
         json.dumps(
             {
                 "status": "PASS",
-                "format_version": "progress_query_index_v1",
+                "format_version": "progress_query_index_v2",
                 "manifest_sha256": "a" * 64,
-                "human_finalization_report_sha256": human_sha256,
+                "annotation_approval_report_sha256": approval_sha256,
                 "future_frame_inputs": False,
             }
         )
@@ -167,13 +214,13 @@ def _write_object_progress_sidecar(path, *, index_path, index):
     fingerprints["index_report"] = query_report_sha256
     report = {
         "status": "PASS",
-        "schema": "object_progress_action_v2",
+        "schema": "object_progress_action_v3",
         "rows": rows,
         "manifest_sha256": "a" * 64,
         "progress_checkpoint_sha256": "b" * 64,
         "progress_config_sha256": file_sha256(path / "progress_config.json"),
         "normalization_sha256": file_sha256(path / "normalization.json"),
-        "human_finalization_report_sha256": human_sha256,
+        "annotation_approval_report_sha256": approval_sha256,
         "progress_query_index_report_sha256": query_report_sha256,
         "libero_plus_index_sha256": file_sha256(index_path),
         "libero_plus_index_source_fingerprint": index.source_fingerprint,
@@ -189,7 +236,7 @@ def _write_object_progress_sidecar(path, *, index_path, index):
         "arrays": records,
     }
     (path / "report.json").write_text(json.dumps(report))
-    return path, human_report_path, query_report_path
+    return path, approval_report_path, query_report_path
 
 
 def test_index_join_and_early_history(tmp_path):
@@ -221,7 +268,7 @@ def test_object_progress_sidecar_filters_split_flips_images_and_returns_inputs_o
     index_path = tmp_path / "index.json"
     index = build_index(root, index_path, action_horizon=10, history_frames=3, max_objects=2)
     raw = LiberoPlusDataset(index)[0]
-    sidecar, human_report, query_report = _write_object_progress_sidecar(
+    sidecar, approval_report, query_report = _write_object_progress_sidecar(
         tmp_path / "object_progress", index_path=index_path, index=index
     )
     dataset = LiberoPlusDataset(
@@ -229,7 +276,7 @@ def test_object_progress_sidecar_filters_split_flips_images_and_returns_inputs_o
         object_progress_sidecar=sidecar,
         object_progress_split="train",
         object_progress_inputs_only=True,
-        object_progress_human_finalization_report=human_report,
+        object_progress_annotation_approval_report=approval_report,
         object_progress_query_index_report=query_report,
     )
     assert len(dataset) == 3
@@ -247,7 +294,7 @@ def test_object_progress_sidecar_cannot_mix_with_legacy_sidecar(tmp_path):
     root = _write_fixture(tmp_path / "data", num_frames=12)
     index_path = tmp_path / "index.json"
     index = build_index(root, index_path, action_horizon=10, history_frames=3, max_objects=2)
-    sidecar, human_report, query_report = _write_object_progress_sidecar(
+    sidecar, approval_report, query_report = _write_object_progress_sidecar(
         tmp_path / "object_progress", index_path=index_path, index=index
     )
     phase_sidecar = tmp_path / "phase_only"
@@ -268,7 +315,7 @@ def test_object_progress_sidecar_cannot_mix_with_legacy_sidecar(tmp_path):
             object_progress_sidecar=sidecar,
             object_progress_split="train",
             object_progress_inputs_only=True,
-            object_progress_human_finalization_report=human_report,
+            object_progress_annotation_approval_report=approval_report,
             object_progress_query_index_report=query_report,
         )
 

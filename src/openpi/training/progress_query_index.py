@@ -15,9 +15,9 @@ from openpi.training.progress_query import NULL_SLOT
 from openpi.training.progress_sidecar import ROLE_NAMES
 from openpi.training.progress_sidecar import ProgressSidecar
 from openpi.training.progress_sidecar import file_sha256
-from openpi.training.progress_sidecar import load_human_final_manifest
+from openpi.training.progress_sidecar import load_approved_progress_manifest
 
-FORMAT_VERSION = "progress_query_index_v1"
+FORMAT_VERSION = "progress_query_index_v2"
 ARRAY_SPECS = {
     "sidecar_rows": ("sidecar_rows.int64.npy", np.dtype(np.int64), ()),
     "source_rows": ("source_rows.int64.npy", np.dtype(np.int64), ()),
@@ -39,7 +39,7 @@ def require_exact_episode_coverage(episodes: list[dict[str, Any]], asset_episode
         missing = sorted(set(expected) - set(asset_episode_names))
         unexpected = sorted(set(asset_episode_names) - set(expected))
         raise ValueError(
-            "Regenerated proprio assets do not exactly cover the human-final eligible episodes: "
+            "Regenerated proprio assets do not exactly cover the approved eligible episodes: "
             f"missing={missing}, unexpected={unexpected}"
         )
     return expected
@@ -140,15 +140,15 @@ def build_progress_query_index(
     if output_dir.exists():
         raise FileExistsError(f"Progress-query index output already exists: {output_dir}")
 
-    manifest, episodes = load_human_final_manifest(manifest_path)
+    manifest, episodes = load_approved_progress_manifest(manifest_path)
     manifest_sha256 = file_sha256(manifest_path)
-    human_finalization_sha256 = manifest["human_finalization_report_sha256"]
+    approval_report_sha256 = manifest["annotation_approval_report_sha256"]
     if (
         sidecar.report.get("manifest_sha256") != manifest_sha256
-        or sidecar.report.get("human_finalization_report_sha256") != human_finalization_sha256
+        or sidecar.report.get("annotation_approval_report_sha256") != approval_report_sha256
         or sidecar.report.get("eligible_episodes") != len(episodes)
     ):
-        raise ValueError("Progress sidecar is not bound to this human-final manifest")
+        raise ValueError("Progress sidecar is not bound to this approved manifest")
     with np.load(proprio_path, allow_pickle=False) as proprio_archive:
         proprio_manifest = str(proprio_archive["manifest_sha256"])
         asset_episode_names = [str(name) for name in proprio_archive["episode_names"]]
@@ -158,7 +158,7 @@ def build_progress_query_index(
         asset_task_indices = np.asarray(proprio_archive["task_indices"])
     require_exact_episode_coverage(episodes, asset_episode_names)
     if proprio_manifest != manifest_sha256:
-        raise ValueError("Regenerated proprio assets are not bound to the human-final manifest")
+        raise ValueError("Regenerated proprio assets are not bound to the approved manifest")
     with np.load(tracked_slots_path, allow_pickle=False) as tracked_archive:
         tracked_manifest = str(tracked_archive["manifest_sha256"])
         tracked_ids = np.asarray(tracked_archive["track_ids"])
@@ -167,7 +167,7 @@ def build_progress_query_index(
     proposal_track_ids = np.load(proposal_track_ids_path, mmap_mode="r")
     gt_assignments = np.load(gt_assignments_path, mmap_mode="r")
     if tracked_manifest != manifest_sha256:
-        raise ValueError("Regenerated tracked-slot assets are not bound to the human-final manifest")
+        raise ValueError("Regenerated tracked-slot assets are not bound to the approved manifest")
     asset_rows = len(asset_frame_indices)
     if proposal_track_ids.shape != (asset_rows, MAX_SLOTS) or gt_assignments.shape != (asset_rows, MAX_SLOTS):
         raise ValueError("Regenerated perception arrays do not match the exact proprio row contract")
@@ -301,7 +301,7 @@ def build_progress_query_index(
         "excluded_episodes": [],
         "excluded_rows": 0,
         "manifest_sha256": manifest_sha256,
-        "human_finalization_report_sha256": human_finalization_sha256,
+        "annotation_approval_report_sha256": approval_report_sha256,
         "progress_sidecar_report_sha256": file_sha256(sidecar.directory / "report.json"),
         "proprio_sha256": file_sha256(proprio_path),
         "tracked_slots_sha256": file_sha256(tracked_slots_path),

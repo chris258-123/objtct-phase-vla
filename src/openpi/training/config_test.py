@@ -70,7 +70,7 @@ def test_object_phase_matched_flow_preset_is_frozen_and_requires_bound_artifacts
     assert train_config.data.object_progress_split == "train"
     assert train_config.data.object_progress_inputs_only
     assert train_config.data.object_progress_sidecar_path is tyro.MISSING
-    assert train_config.data.object_progress_human_finalization_report_path is tyro.MISSING
+    assert train_config.data.object_progress_annotation_approval_report_path is tyro.MISSING
     assert train_config.data.object_progress_query_index_report_path is tyro.MISSING
     assert train_config.weight_loader.params_path == "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params"
     assert train_config.weight_loader.missing_regex == ".*object_progress_conditioner.*"
@@ -144,14 +144,14 @@ def test_libero_plus_auxiliary_fields_survive_the_complete_transform_pipeline(tm
 def test_object_progress_fields_survive_the_complete_transform_pipeline(tmp_path, monkeypatch):
     index_path = tmp_path / "index.json"
     sidecar_path = tmp_path / "object_progress"
-    human_report_path = tmp_path / "human_finalization_report.json"
+    approval_report_path = tmp_path / "annotation_approval_report.json"
     query_report_path = tmp_path / "progress_query_index_report.json"
     index_path.write_text("{}")
     sidecar_path.mkdir()
-    human_report_path.write_text("{}")
+    approval_report_path.write_text("{}")
     query_report_path.write_text("{}")
     monkeypatch.setattr(_config.LiberoPlusDataConfig, "_load_norm_stats", lambda *_: None)
-    monkeypatch.setattr(_config, "validate_human_finalization_report", lambda *_: "a" * 64)
+    monkeypatch.setattr(_config, "validate_annotation_approval_report", lambda *_: "a" * 64)
     model_config = pi0_config.Pi0Config(
         pi05=True,
         action_horizon=10,
@@ -165,7 +165,7 @@ def test_object_progress_fields_survive_the_complete_transform_pipeline(tmp_path
         object_progress_sidecar_path=str(sidecar_path),
         object_progress_split="train",
         object_progress_inputs_only=True,
-        object_progress_human_finalization_report_path=str(human_report_path),
+        object_progress_annotation_approval_report_path=str(approval_report_path),
         object_progress_query_index_report_path=str(query_report_path),
     ).create(tmp_path, model_config)
     pipeline = transforms.compose(
@@ -201,21 +201,21 @@ def test_object_progress_fields_survive_the_complete_transform_pipeline(tmp_path
 def test_object_progress_config_fails_closed_for_baseline_or_non_inputs_only(tmp_path, monkeypatch):
     index_path = tmp_path / "index.json"
     sidecar_path = tmp_path / "object_progress"
-    human_report_path = tmp_path / "human.json"
+    approval_report_path = tmp_path / "approval.json"
     query_report_path = tmp_path / "query.json"
     index_path.write_text("{}")
     sidecar_path.mkdir()
-    human_report_path.write_text("{}")
+    approval_report_path.write_text("{}")
     query_report_path.write_text("{}")
     monkeypatch.setattr(_config.LiberoPlusDataConfig, "_load_norm_stats", lambda *_: None)
-    monkeypatch.setattr(_config, "validate_human_finalization_report", lambda *_: "a" * 64)
+    monkeypatch.setattr(_config, "validate_annotation_approval_report", lambda *_: "a" * 64)
     kwargs = {
         "index_path": str(index_path),
         "split_manifest_path": str(tmp_path / "unused.json"),
         "split": None,
         "object_progress_sidecar_path": str(sidecar_path),
         "object_progress_split": "train",
-        "object_progress_human_finalization_report_path": str(human_report_path),
+        "object_progress_annotation_approval_report_path": str(approval_report_path),
         "object_progress_query_index_report_path": str(query_report_path),
     }
     baseline = pi0_config.Pi0Config(pi05=True, action_horizon=10, discrete_state_input=False)

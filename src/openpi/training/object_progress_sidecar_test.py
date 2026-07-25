@@ -12,6 +12,7 @@ from openpi.training.object_progress_sidecar import file_sha256
 from openpi.training.object_progress_sidecar import resolve_query_stride
 from openpi.training.object_progress_sidecar import validate_human_finalization_report
 from openpi.training.object_progress_sidecar import validate_orientation_source_report
+from openpi.training.progress_sidecar import validate_annotation_approval_report
 
 
 @dataclasses.dataclass(frozen=True)
@@ -67,19 +68,95 @@ def _write_human_report(path, *, complete=True):
     return report
 
 
+def _write_approval_report(path):
+    source_root = path.parent / "source_annotations"
+    source_report_path = source_root / "finalization_report.json"
+    source_items = []
+    approval_items = []
+    provenance = {
+        "pipeline_version": "phase_annotation_v2.8_strict_retry_reannotation_v1",
+        "prompt_version": "provla_coarse_alignment_v1",
+        "vlm_model": "doubao-seed-2-0-pro-260215",
+    }
+    for index in range(113):
+        episode = f"libero_goal_oc/{index:04d}"
+        source_output = source_root / "annotations" / "libero_goal_oc" / f"episode_{index:04d}.json"
+        output = path.parent / "approved_annotations" / "libero_goal_oc" / f"episode_{index:04d}.json"
+        source_payload = {"frame_labels": {"uncertainty_mask": [False]}, "provenance": provenance}
+        output_payload = {"frame_labels": {"uncertainty_mask": [True]}, "provenance": provenance}
+        _write_json(source_output, source_payload)
+        _write_json(output, output_payload)
+        source_items.append(
+            {
+                "episode": episode,
+                "status": "completed",
+                "output": str(source_output),
+                "sha256": file_sha256(source_output),
+            }
+        )
+        approval_items.append(
+            {
+                "episode": episode,
+                "decision": "approved",
+                "output": str(output),
+                "sha256": file_sha256(output),
+                "source_output": str(source_output),
+                "source_sha256": file_sha256(source_output),
+                "transformation": "segment_start_boundary_radius_v1",
+            }
+        )
+    _write_json(
+        source_report_path,
+        {
+            "format": "phase_manual_annotation_finalization_report_v1",
+            "total": 113,
+            "complete": True,
+            "items": source_items,
+        },
+    )
+    _write_json(
+        path,
+        {
+            "format": "phase_agent_assisted_annotation_approval_v1",
+            "release_id": "full_remaining_113_agent_assisted_v1",
+            "annotation_class": "vlm_agent_assisted",
+            "total": 113,
+            "complete": True,
+            "human_review_claimed": False,
+            "approval": {
+                "status": "approved",
+                "authority": "research_owner",
+                "approved_by": "research_owner",
+                "approved_at": "2026-07-25T00:00:00Z",
+                "purpose": "object_progress_training",
+            },
+            "source_finalization_report": str(source_report_path),
+            "source_finalization_report_sha256": file_sha256(source_report_path),
+            "normalization": {
+                "method": "segment_start_boundary_radius_v1",
+                "field": "frame_labels.uncertainty_mask",
+                "source_provenance_preserved": True,
+            },
+            "items": approval_items,
+        },
+    )
+    assert validate_annotation_approval_report(path) == file_sha256(path)
+    return path
+
+
 def _write_sidecar(path, *, rows=3):
-    human_report_path = path / "human_finalization_report.json"
-    _write_human_report(human_report_path)
-    human_sha256 = file_sha256(human_report_path)
+    approval_report_path = path / "annotation_approval_report.json"
+    _write_approval_report(approval_report_path)
+    approval_sha256 = file_sha256(approval_report_path)
     query_report_path = path / "progress_query_index_report.json"
     manifest_sha256 = "a" * 64
     _write_json(
         query_report_path,
         {
             "status": "PASS",
-            "format_version": "progress_query_index_v1",
+            "format_version": "progress_query_index_v2",
             "manifest_sha256": manifest_sha256,
-            "human_finalization_report_sha256": human_sha256,
+            "annotation_approval_report_sha256": approval_sha256,
             "future_frame_inputs": False,
         },
     )
@@ -140,13 +217,13 @@ def _write_sidecar(path, *, rows=3):
     source_fingerprints["index_report"] = query_report_sha256
     report = {
         "status": "PASS",
-        "schema": "object_progress_action_v2",
+        "schema": "object_progress_action_v3",
         "rows": rows,
         "manifest_sha256": manifest_sha256,
         "progress_checkpoint_sha256": "b" * 64,
         "normalization_sha256": file_sha256(path / "normalization.json"),
         "progress_config_sha256": file_sha256(path / "progress_config.json"),
-        "human_finalization_report_sha256": human_sha256,
+        "annotation_approval_report_sha256": approval_sha256,
         "progress_query_index_report_sha256": query_report_sha256,
         "libero_plus_index_sha256": "e" * 64,
         "libero_plus_index_source_fingerprint": "f" * 64,
@@ -162,20 +239,20 @@ def _write_sidecar(path, *, rows=3):
         "arrays": records,
     }
     _write_json(path / "report.json", report)
-    return arrays, report, human_report_path, query_report_path
+    return arrays, report, approval_report_path, query_report_path
 
 
-def _load(path, human_report_path, query_report_path):
+def _load(path, approval_report_path, query_report_path):
     return ObjectProgressSidecar(
         path,
-        human_finalization_report=human_report_path,
+        annotation_approval_report=approval_report_path,
         progress_query_index_report=query_report_path,
     )
 
 
 def test_sidecar_authenticates_and_returns_observation_fields(tmp_path):
-    _, _, human_report, query_report = _write_sidecar(tmp_path)
-    sidecar = _load(tmp_path, human_report, query_report)
+    _, _, approval_report, query_report = _write_sidecar(tmp_path)
+    sidecar = _load(tmp_path, approval_report, query_report)
     sidecar.validate_libero_plus_index(
         [_Entry("suite", "task", "demo_0", frame) for frame in range(11)],
         index_sha256="e" * 64,
@@ -197,7 +274,7 @@ def test_sidecar_authenticates_and_returns_observation_fields(tmp_path):
     ("mutation", "message"),
     [
         (lambda report: report.update(schema="old_schema"), "Unsupported"),
-        (lambda report: report.update(human_finalization_report_sha256="bad"), "SHA256"),
+        (lambda report: report.update(annotation_approval_report_sha256="bad"), "SHA256"),
         (lambda report: report.update(future_frame_inputs=True), "future-frame"),
         (lambda report: report.update(causal_episode_traversal=False), "causal"),
         (lambda report: report.update(flip_contract={"applied": False}), "flip contract"),
@@ -206,19 +283,19 @@ def test_sidecar_authenticates_and_returns_observation_fields(tmp_path):
     ],
 )
 def test_sidecar_fails_closed_on_release_contract_mutation(tmp_path, mutation, message):
-    _, report, human_report, query_report = _write_sidecar(tmp_path)
+    _, report, approval_report, query_report = _write_sidecar(tmp_path)
     mutation(report)
     _write_json(tmp_path / "report.json", report)
     with pytest.raises(ValueError, match=message):
-        _load(tmp_path, human_report, query_report)
+        _load(tmp_path, approval_report, query_report)
 
 
 def test_sidecar_rejects_v1_schema(tmp_path):
-    _, report, human_report, query_report = _write_sidecar(tmp_path)
+    _, report, approval_report, query_report = _write_sidecar(tmp_path)
     report["schema"] = "object_progress_action_v1"
     _write_json(tmp_path / "report.json", report)
     with pytest.raises(ValueError, match="Unsupported"):
-        _load(tmp_path, human_report, query_report)
+        _load(tmp_path, approval_report, query_report)
 
 
 def test_human_report_requires_complete_113_and_authenticates_each_output(tmp_path):
@@ -261,7 +338,7 @@ def test_orientation_source_report_fails_closed(tmp_path):
 
 
 def test_sidecar_rejects_progress_config_and_normalization_tampering(tmp_path):
-    _, report, human_report, query_report = _write_sidecar(tmp_path)
+    _, report, approval_report, query_report = _write_sidecar(tmp_path)
     config_path = tmp_path / "progress_config.json"
     config = json.loads(config_path.read_text())
     config["query_stride"] = 4
@@ -269,9 +346,9 @@ def test_sidecar_rejects_progress_config_and_normalization_tampering(tmp_path):
     report["progress_config_sha256"] = file_sha256(config_path)
     _write_json(tmp_path / "report.json", report)
     with pytest.raises(ValueError, match="progress_config"):
-        _load(tmp_path, human_report, query_report)
+        _load(tmp_path, approval_report, query_report)
 
-    _, report, human_report, query_report = _write_sidecar(tmp_path)
+    _, report, approval_report, query_report = _write_sidecar(tmp_path)
     normalization_path = tmp_path / "normalization.json"
     normalization = json.loads(normalization_path.read_text())
     normalization["action_std"][0] = 0
@@ -279,21 +356,21 @@ def test_sidecar_rejects_progress_config_and_normalization_tampering(tmp_path):
     report["normalization_sha256"] = file_sha256(normalization_path)
     _write_json(tmp_path / "report.json", report)
     with pytest.raises(ValueError, match="positive"):
-        _load(tmp_path, human_report, query_report)
+        _load(tmp_path, approval_report, query_report)
 
 
 def test_sidecar_rejects_mixed_episode_split_and_incomplete_index_cadence(tmp_path):
-    arrays, report, human_report, query_report = _write_sidecar(tmp_path)
+    arrays, report, approval_report, query_report = _write_sidecar(tmp_path)
     arrays["split_ids"][1] = 1
     split_path = tmp_path / ARRAY_SPECS["split_ids"][0]
     np.save(split_path, arrays["split_ids"], allow_pickle=False)
     report["arrays"]["split_ids"]["sha256"] = file_sha256(split_path)
     _write_json(tmp_path / "report.json", report)
     with pytest.raises(ValueError, match="multiple splits"):
-        _load(tmp_path, human_report, query_report)
+        _load(tmp_path, approval_report, query_report)
 
-    _, _, human_report, query_report = _write_sidecar(tmp_path)
-    sidecar = _load(tmp_path, human_report, query_report)
+    _, _, approval_report, query_report = _write_sidecar(tmp_path)
+    sidecar = _load(tmp_path, approval_report, query_report)
     with pytest.raises(ValueError, match="exactly frame"):
         sidecar.validate_libero_plus_index(
             [_Entry("suite", "task", "demo_0", frame) for frame in range(16)],
@@ -304,11 +381,11 @@ def test_sidecar_rejects_mixed_episode_split_and_incomplete_index_cadence(tmp_pa
 
 
 def test_sidecar_rejects_semantically_invalid_arrays_with_authenticated_hashes(tmp_path):
-    arrays, report, human_report, query_report = _write_sidecar(tmp_path)
+    arrays, report, approval_report, query_report = _write_sidecar(tmp_path)
     arrays["progress_role_probabilities"][0] = 0
     path = tmp_path / ARRAY_SPECS["progress_role_probabilities"][0]
     np.save(path, arrays["progress_role_probabilities"], allow_pickle=False)
     report["arrays"]["progress_role_probabilities"]["sha256"] = file_sha256(path)
     _write_json(tmp_path / "report.json", report)
     with pytest.raises(ValueError, match="not normalized"):
-        _load(tmp_path, human_report, query_report)
+        _load(tmp_path, approval_report, query_report)

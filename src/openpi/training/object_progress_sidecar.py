@@ -11,10 +11,12 @@ from typing import Any, Literal
 
 import numpy as np
 
-SCHEMA = "object_progress_action_v2"
+from openpi.training.progress_sidecar import validate_annotation_approval_report
+
+SCHEMA = "object_progress_action_v3"
 ORIENTATION = "training_horizontal_flip"
 HUMAN_FINALIZATION_FORMAT = "phase_manual_annotation_finalization_report_v1"
-PROGRESS_QUERY_INDEX_FORMAT = "progress_query_index_v1"
+PROGRESS_QUERY_INDEX_FORMAT = "progress_query_index_v2"
 ACTION_HORIZON = 10
 FLIP_CONTRACT = {
     "applied": True,
@@ -265,7 +267,7 @@ class ObjectProgressSidecar:
         progress_checkpoint_sha256: str | None = None,
         normalization_sha256: str | None = None,
         progress_config_sha256: str | None = None,
-        human_finalization_report: str | Path,
+        annotation_approval_report: str | Path,
         progress_query_index_report: str | Path,
     ) -> None:
         self.directory = Path(directory).expanduser().resolve()
@@ -297,7 +299,7 @@ class ObjectProgressSidecar:
             "progress_checkpoint_sha256": progress_checkpoint_sha256,
             "normalization_sha256": normalization_sha256,
             "progress_config_sha256": progress_config_sha256,
-            "human_finalization_report_sha256": None,
+            "annotation_approval_report_sha256": None,
             "progress_query_index_report_sha256": None,
             "libero_plus_index_sha256": None,
             "libero_plus_index_source_fingerprint": None,
@@ -307,9 +309,9 @@ class ObjectProgressSidecar:
             if expected is not None and actual != _require_sha256(expected, f"expected {field}"):
                 raise ValueError(f"Object-progress sidecar {field} mismatch")
 
-        human_sha256 = validate_human_finalization_report(human_finalization_report)
-        if self.report["human_finalization_report_sha256"] != human_sha256:
-            raise ValueError("Object-progress sidecar human finalization report SHA256 mismatch")
+        approval_sha256 = validate_annotation_approval_report(annotation_approval_report)
+        if self.report["annotation_approval_report_sha256"] != approval_sha256:
+            raise ValueError("Object-progress sidecar annotation approval report SHA256 mismatch")
         query_report_path = Path(progress_query_index_report).expanduser().resolve()
         query_report_sha256 = file_sha256(query_report_path)
         if self.report["progress_query_index_report_sha256"] != query_report_sha256:
@@ -319,10 +321,10 @@ class ObjectProgressSidecar:
             query_report.get("status") != "PASS"
             or query_report.get("format_version") != PROGRESS_QUERY_INDEX_FORMAT
             or query_report.get("future_frame_inputs") is not False
-            or query_report.get("human_finalization_report_sha256") != human_sha256
+            or query_report.get("annotation_approval_report_sha256") != approval_sha256
             or query_report.get("manifest_sha256") != self.report["manifest_sha256"]
         ):
-            raise ValueError("Progress-query index report is not bound to the same finalized human release")
+            raise ValueError("Progress-query index report is not bound to the same approved release")
 
         source_fingerprints = self.report.get("source_fingerprints")
         checkpoint_fingerprints = self.report.get("checkpoint_source_fingerprints")

@@ -2,8 +2,13 @@ import numpy as np
 import pytest
 
 from openpi.training.progress_query import NULL_SLOT
+from openpi.training.progress_query_index import FORMAT_VERSION
 from openpi.training.progress_query_index import require_exact_episode_coverage
 from openpi.training.progress_query_index import select_role_slot_targets
+
+
+def test_query_index_uses_explicit_owner_approved_release_schema():
+    assert FORMAT_VERSION == "progress_query_index_v2"
 
 
 def test_role_slot_targets_use_persistent_object_ids():

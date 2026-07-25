@@ -3,15 +3,18 @@ import json
 import numpy as np
 import pytest
 
+from openpi.training.object_progress_sidecar import validate_human_finalization_report
 from openpi.training.progress_sidecar import ARRAY_SPECS
 from openpi.training.progress_sidecar import EXPECTED_ELIGIBLE_EPISODES
 from openpi.training.progress_sidecar import FORMAT_VERSION
 from openpi.training.progress_sidecar import ProgressSidecar
 from openpi.training.progress_sidecar import file_sha256
+from openpi.training.progress_sidecar import load_approved_progress_manifest
 from openpi.training.progress_sidecar import load_human_final_manifest
 from openpi.training.progress_sidecar import progress_transition_mask
 from openpi.training.progress_sidecar import resolve_role_address
 from openpi.training.progress_sidecar import schema_sha256
+from openpi.training.progress_sidecar import validate_annotation_approval_report
 
 
 def _write_sidecar(path):
@@ -46,6 +49,7 @@ def _write_sidecar(path):
         "format_version": FORMAT_VERSION,
         "schema_sha256": schema_sha256(),
         "eligible_episodes": rows,
+        "annotation_approval_report_sha256": "a" * 64,
         "action_horizon": 10,
         "rows": rows,
         "files": files,
@@ -86,6 +90,51 @@ def test_new_build_path_rejects_old_self_authorized_manifest(tmp_path):
     )
     with pytest.raises(ValueError, match="human_final_progress_manifest_v1"):
         load_human_final_manifest(manifest_path)
+
+
+def test_human_only_validator_remains_separate_from_agent_approval(tmp_path):
+    report_path = tmp_path / "agent_approval.json"
+    report_path.write_text(
+        json.dumps(
+            {
+                "format": "phase_agent_assisted_annotation_approval_v1",
+                "release_id": "full_remaining_113_agent_assisted_v1",
+                "annotation_class": "vlm_agent_assisted",
+                "total": 113,
+                "complete": True,
+                "human_review_claimed": False,
+                "approval": {
+                    "status": "approved",
+                    "authority": "research_owner",
+                    "approved_by": "research_owner",
+                    "approved_at": "2026-07-25T00:00:00Z",
+                    "purpose": "object_progress_training",
+                },
+                "source_finalization_report": "missing.json",
+                "source_finalization_report_sha256": "0" * 64,
+                "normalization": {
+                    "method": "segment_start_boundary_radius_v1",
+                    "field": "frame_labels.uncertainty_mask",
+                    "source_provenance_preserved": True,
+                },
+                "items": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="source finalization"):
+        validate_annotation_approval_report(report_path)
+    with pytest.raises(ValueError, match="human_final_progress_manifest_v1"):
+        load_human_final_manifest(report_path)
+    with pytest.raises(ValueError, match="Human finalization report format"):
+        validate_human_finalization_report(report_path)
+
+
+def test_approved_manifest_loader_requires_v2_format(tmp_path):
+    manifest_path = tmp_path / "approved.json"
+    manifest_path.write_text(json.dumps({"format_version": "human_final_progress_manifest_v1"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="approved_progress_manifest_v2"):
+        load_approved_progress_manifest(manifest_path)
 
 
 def test_progress_sidecar_rejects_file_tamper(tmp_path):

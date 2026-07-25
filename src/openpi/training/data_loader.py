@@ -163,8 +163,8 @@ def create_torch_dataset(
             object_progress_sidecar=data_config.libero_plus_object_progress_sidecar,
             object_progress_split=data_config.libero_plus_object_progress_split,
             object_progress_inputs_only=data_config.libero_plus_object_progress_inputs_only,
-            object_progress_human_finalization_report=(
-                data_config.libero_plus_object_progress_human_finalization_report
+            object_progress_annotation_approval_report=(
+                data_config.libero_plus_object_progress_annotation_approval_report
             ),
             object_progress_query_index_report=(data_config.libero_plus_object_progress_query_index_report),
         )
