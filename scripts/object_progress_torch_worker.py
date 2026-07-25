@@ -13,6 +13,8 @@ import sys
 from typing import Any
 
 import numpy as np
+from object_progress_orientation import FLIP_CONTRACT
+from object_progress_orientation import ORIENTATION
 import torch
 
 from openpi.training.object_progress_online import FEATURE_DIM
@@ -63,15 +65,21 @@ def exact_json(path: Path) -> dict[str, Any]:
 class LearnedProposalExtractor:
     def __init__(self, *, checkpoint: Path, code_dir: Path, device: torch.device) -> None:
         sys.path.insert(0, str(code_dir))
-        from learned_proposal_ops import IMAGE_SIZE
-        from learned_proposal_ops import xyxy_to_geometry
-        from learned_visual_slot_ops import pool_proposals
-        from train_proposal_detector import create_model
+        from object_progress_proposal_ops import IMAGE_SIZE
+        from object_progress_proposal_ops import xyxy_to_geometry
+        from object_progress_visual_slot_ops import pool_proposals
+        from train_object_progress_proposal_detector import create_model
 
         self.image_size = IMAGE_SIZE
         self.xyxy_to_geometry = xyxy_to_geometry
         self.pool_proposals = pool_proposals
         payload = torch.load(checkpoint, map_location="cpu", weights_only=False)
+        if (
+            payload.get("orientation") != ORIENTATION
+            or payload.get("flip_contract") != FLIP_CONTRACT
+            or payload.get("future_frame_inputs") is not False
+        ):
+            raise ValueError("Proposal checkpoint violates the canonical orientation contract")
         self.model = create_model()
         self.model.load_state_dict(payload["state_dict"], strict=True)
         self.model.to(device).eval()
@@ -145,6 +153,13 @@ class Worker:
             raise ValueError("Progress checkpoint is bound to a different learned-slots report")
         if learned_slots_report.get("status") != "PASS" or proposal_report.get("status") != "PASS":
             raise ValueError("Learned proposal artifacts are not released PASS artifacts")
+        for name, report in (("proposal", proposal_report), ("learned-slots", learned_slots_report)):
+            if (
+                report.get("orientation") != ORIENTATION
+                or report.get("flip_contract") != FLIP_CONTRACT
+                or report.get("future_frame_inputs") is not False
+            ):
+                raise ValueError(f"{name} report violates the canonical orientation contract")
         if (
             learned_slots_report.get("manifest_sha256") != args.manifest_sha256
             or proposal_report.get("manifest_sha256") != args.manifest_sha256
