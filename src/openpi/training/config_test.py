@@ -67,7 +67,8 @@ def test_object_phase_matched_flow_preset_is_frozen_and_requires_bound_artifacts
     assert train_config.model.object_progress_conditioning
     assert not train_config.model.train_spatial_augmentation
     assert train_config.data.split is None
-    assert train_config.data.object_progress_split == "train"
+    assert train_config.data.object_progress_split is None
+    assert train_config.num_train_steps == 35_000
     assert train_config.data.object_progress_inputs_only
     assert train_config.data.object_progress_sidecar_path is tyro.MISSING
     assert train_config.data.object_progress_annotation_approval_report_path is tyro.MISSING

@@ -461,8 +461,8 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
             raise ValueError("POR, phase-only, and object-progress sidecars are mutually exclusive")
         if self.object_progress_sidecar is not None and split is not None:
             raise ValueError("Object-progress sidecar uses its frozen split; do not also provide a LIBERO+ split")
-        if (self.object_progress_sidecar is None) != (object_progress_split is None):
-            raise ValueError("object_progress_sidecar and object_progress_split must be provided together")
+        if self.object_progress_sidecar is None and object_progress_split is not None:
+            raise ValueError("object_progress_split requires an object-progress sidecar")
         if self.object_progress_sidecar is not None:
             if not object_progress_inputs_only:
                 raise ValueError("Object-progress sidecar requires inputs-only training")
@@ -476,6 +476,17 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
                 source_fingerprint=self.index.source_fingerprint,
                 action_horizon=self.index.action_horizon,
             )
+            if object_progress_split is None:
+                index_episodes = {f"{entry.suite}/{entry.task}/{entry.demo}" for entry in self.index.entries}
+                sidecar_episodes = {
+                    sample_id.rsplit("/", 1)[0] for sample_id in self.object_progress_sidecar.sample_ids
+                }
+                missing_episodes = index_episodes - sidecar_episodes
+                if missing_episodes:
+                    raise ValueError(
+                        "Full-data object-progress sidecar does not cover every LIBERO+ episode: "
+                        f"{len(missing_episodes)} missing"
+                    )
         elif object_progress_inputs_only:
             raise ValueError("object_progress_inputs_only requires an object-progress sidecar")
         if self.object_progress_sidecar is None and (
@@ -547,7 +558,6 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
             if not self.entries:
                 raise ValueError(f"Phase-only split {phase_only_split!r} has no action-eligible LIBERO+ samples")
         if self.object_progress_sidecar is not None:
-            assert object_progress_split is not None
             self.entries = tuple(
                 entry
                 for entry in self.entries

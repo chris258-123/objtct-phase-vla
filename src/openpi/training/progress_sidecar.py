@@ -867,12 +867,12 @@ def load_approved_progress_manifest(manifest_path: str | Path) -> tuple[dict[str
     approval_by_key = {item["episode"]: item for item in approval_items}
     if list(approval_by_key) != base_rejected:
         raise ValueError("Approval report identities differ from the rejected base set")
-    episodes = manifest.get("episodes")
-    if not isinstance(episodes, list) or len(episodes) != EXPECTED_TOTAL_EPISODES:
-        raise ValueError("Approved progress manifest must contain exactly 1443 episode records")
+    items = manifest.get("items")
+    if not isinstance(items, list) or len(items) != EXPECTED_TOTAL_EPISODES:
+        raise ValueError("Approved progress manifest must contain exactly 1443 items")
     eligible: list[dict[str, Any]] = []
     previous_manifest: tuple[str, int] | None = None
-    for index, row in enumerate(episodes):
+    for index, row in enumerate(items):
         if not isinstance(row, dict):
             raise ValueError(f"Approved progress manifest row {index} is invalid")
         suite = row.get("suite")

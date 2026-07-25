@@ -1,3 +1,4 @@
+import dataclasses
 import json
 
 import h5py
@@ -263,7 +264,7 @@ def test_index_join_and_early_history(tmp_path):
     assert np.all((sample["object_boxes"] >= 0.0) & (sample["object_boxes"] <= 1.0))
 
 
-def test_object_progress_sidecar_filters_split_flips_images_and_returns_inputs_only(tmp_path):
+def test_object_progress_sidecar_uses_all_sidecar_rows_flips_images_and_returns_inputs_only(tmp_path):
     root = _write_fixture(tmp_path / "data", num_frames=12)
     index_path = tmp_path / "index.json"
     index = build_index(root, index_path, action_horizon=10, history_frames=3, max_objects=2)
@@ -274,7 +275,7 @@ def test_object_progress_sidecar_filters_split_flips_images_and_returns_inputs_o
     dataset = LiberoPlusDataset(
         index_path,
         object_progress_sidecar=sidecar,
-        object_progress_split="train",
+        object_progress_split=None,
         object_progress_inputs_only=True,
         object_progress_annotation_approval_report=approval_report,
         object_progress_query_index_report=query_report,
@@ -288,6 +289,30 @@ def test_object_progress_sidecar_filters_split_flips_images_and_returns_inputs_o
     assert sample["progress_geometry"].shape == (16, 8)
     assert sample["progress_slot_mask"].shape == (16,)
     assert "object_boxes" not in sample
+
+
+def test_object_progress_full_data_rejects_missing_episode(tmp_path):
+    root = _write_fixture(tmp_path / "data", num_frames=12)
+    index_path = tmp_path / "index.json"
+    index = build_index(root, index_path, action_horizon=10, history_frames=3, max_objects=2)
+    incomplete_index = dataclasses.replace(
+        index,
+        entries=(*index.entries, dataclasses.replace(index.entries[0], demo="demo_1")),
+    )
+    incomplete_index.save(index_path)
+    sidecar, approval_report, query_report = _write_object_progress_sidecar(
+        tmp_path / "object_progress", index_path=index_path, index=incomplete_index
+    )
+
+    with pytest.raises(ValueError, match="does not cover every LIBERO\\+ episode"):
+        LiberoPlusDataset(
+            index_path,
+            object_progress_sidecar=sidecar,
+            object_progress_split=None,
+            object_progress_inputs_only=True,
+            object_progress_annotation_approval_report=approval_report,
+            object_progress_query_index_report=query_report,
+        )
 
 
 def test_object_progress_sidecar_cannot_mix_with_legacy_sidecar(tmp_path):

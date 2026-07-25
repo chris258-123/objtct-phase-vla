@@ -546,7 +546,7 @@ def build_owner_approved_progress_manifest(
                 "complete": True,
                 "human_review_claimed": False,
             },
-            "episodes": output_episodes,
+            "items": output_episodes,
         }
         _write_json(temporary_root / "approved_progress_manifest.json", manifest)
         temporary_root.replace(output_root)

@@ -201,6 +201,8 @@ def test_owner_approval_builds_complete_release_and_normalizes_only_masks(tmp_pa
     assert approval_report["human_review_claimed"] is False
     assert manifest["training_eligible"] == 1_443
     assert manifest["excluded"] == 0
+    assert "episodes" not in manifest
+    assert len(manifest["items"]) == 1_443
     assert manifest["annotation_release"]["human_review_claimed"] is False
     assert validate_annotation_approval_report(approval_path) == _file_sha256(approval_path)
     _, eligible = load_approved_progress_manifest(manifest_path)
@@ -254,7 +256,7 @@ def test_approved_manifest_rejects_reordered_episode_rows(tmp_path):
         output_root=output_root,
     )
     manifest = json.loads((output_root / "approved_progress_manifest.json").read_text())
-    manifest["episodes"][0], manifest["episodes"][1] = manifest["episodes"][1], manifest["episodes"][0]
+    manifest["items"][0], manifest["items"][1] = manifest["items"][1], manifest["items"][0]
     mutated_path = tmp_path / "reordered_manifest.json"
     _write_json(mutated_path, manifest)
     with pytest.raises(ValueError, match="reordered"):

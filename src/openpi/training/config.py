@@ -464,8 +464,8 @@ class LiberoPlusDataConfig(DataConfigFactory):
                 raise ValueError("An object-progress sidecar requires inputs-only training")
             if model_config.action_horizon != OBJECT_PROGRESS_ACTION_HORIZON:
                 raise ValueError(f"Object-progress action_horizon must be exactly {OBJECT_PROGRESS_ACTION_HORIZON}")
-            if self.split is not None or self.object_progress_split is None:
-                raise ValueError("Object-progress data must use split=None and a frozen object_progress_split")
+            if self.split is not None:
+                raise ValueError("Object-progress data must use split=None")
             if self.por_sidecar_path is not None or self.phase_only_sidecar_path is not None:
                 raise ValueError("Object-progress, POR, and phase-only sidecars cannot be combined")
             if not pathlib.Path(self.object_progress_sidecar_path).expanduser().exists():
@@ -850,7 +850,7 @@ def _object_phase_pi05_libero_matched_flow_config() -> TrainConfig:
             # These release-bound artifacts are intentionally required at
             # invocation time; no training can start against an unbound sidecar.
             object_progress_sidecar_path=tyro.MISSING,
-            object_progress_split="train",
+            object_progress_split=None,
             object_progress_inputs_only=True,
             object_progress_annotation_approval_report_path=tyro.MISSING,
             object_progress_query_index_report_path=tyro.MISSING,
@@ -860,7 +860,7 @@ def _object_phase_pi05_libero_matched_flow_config() -> TrainConfig:
         lr_schedule=_optimizer.CosineDecaySchedule(
             warmup_steps=500,
             peak_lr=1e-5,
-            decay_steps=30_000,
+            decay_steps=35_000,
             decay_lr=1e-6,
         ),
         optimizer=_optimizer.AdamW(clip_gradient_norm=1.0),
@@ -870,7 +870,7 @@ def _object_phase_pi05_libero_matched_flow_config() -> TrainConfig:
             "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero/params",
             missing_regex=".*object_progress_conditioner.*",
         ),
-        num_train_steps=30_000,
+        num_train_steps=35_000,
         save_interval=1_000,
         keep_period=1_000,
     )
