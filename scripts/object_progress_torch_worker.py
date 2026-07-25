@@ -14,7 +14,10 @@ from typing import Any
 
 import numpy as np
 from object_progress_orientation import FLIP_CONTRACT
+from object_progress_orientation import OPENPI_VIEW_NAMES
 from object_progress_orientation import ORIENTATION
+from object_progress_orientation import SOURCE_VIEW_NAMES
+from object_progress_orientation import VIEW_MAPPING
 import torch
 
 from openpi.training.object_progress_online import FEATURE_DIM
@@ -78,6 +81,9 @@ class LearnedProposalExtractor:
             payload.get("orientation") != ORIENTATION
             or payload.get("flip_contract") != FLIP_CONTRACT
             or payload.get("future_frame_inputs") is not False
+            or payload.get("source_views") != list(SOURCE_VIEW_NAMES)
+            or payload.get("openpi_views") != list(OPENPI_VIEW_NAMES)
+            or payload.get("view_mapping") != VIEW_MAPPING
         ):
             raise ValueError("Proposal checkpoint violates the canonical orientation contract")
         self.model = create_model()
@@ -158,6 +164,9 @@ class Worker:
                 report.get("orientation") != ORIENTATION
                 or report.get("flip_contract") != FLIP_CONTRACT
                 or report.get("future_frame_inputs") is not False
+                or report.get("source_views") != list(SOURCE_VIEW_NAMES)
+                or report.get("openpi_views") != list(OPENPI_VIEW_NAMES)
+                or report.get("view_mapping") != VIEW_MAPPING
             ):
                 raise ValueError(f"{name} report violates the canonical orientation contract")
         if (
@@ -174,7 +183,8 @@ class Worker:
         if (
             learned_slots_report.get("feature_shape", [])[1:] != [MAX_SLOTS, FEATURE_DIM]
             or learned_slots_report.get("feature_dtype") != "float16"
-            or learned_slots_report.get("view") != "agentview_rgb"
+            or learned_slots_report.get("view") != SOURCE_VIEW_NAMES[0]
+            or learned_slots_report.get("openpi_view") != OPENPI_VIEW_NAMES[0]
         ):
             raise ValueError("Learned-slot report violates the online proposal feature contract")
         if proposal_report.get("max_proposals") != MAX_SLOTS:

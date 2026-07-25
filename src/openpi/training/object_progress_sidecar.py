@@ -15,6 +15,9 @@ from openpi.training.progress_sidecar import validate_annotation_approval_report
 
 SCHEMA = "object_progress_action_v3"
 ORIENTATION = "training_horizontal_flip"
+SOURCE_VIEW_NAMES = ("agentview_rgb", "eye_in_hand_rgb")
+OPENPI_VIEW_NAMES = ("base_0_rgb", "left_wrist_0_rgb")
+VIEW_MAPPING = dict(zip(OPENPI_VIEW_NAMES, SOURCE_VIEW_NAMES, strict=True))
 HUMAN_FINALIZATION_FORMAT = "phase_manual_annotation_finalization_report_v1"
 PROGRESS_QUERY_INDEX_FORMAT = "progress_query_index_v2"
 ACTION_HORIZON = 10
@@ -104,6 +107,9 @@ def validate_orientation_source_report(path: str | Path, field: str) -> str:
         or report.get("orientation") != ORIENTATION
         or report.get("flip_contract") != FLIP_CONTRACT
         or report.get("future_frame_inputs") is not False
+        or report.get("source_views") != list(SOURCE_VIEW_NAMES)
+        or report.get("openpi_views") != list(OPENPI_VIEW_NAMES)
+        or report.get("view_mapping") != VIEW_MAPPING
     ):
         raise ValueError(f"{field} does not authenticate the released causal flip contract")
     return file_sha256(report_path)
@@ -280,6 +286,12 @@ class ObjectProgressSidecar:
             raise ValueError(f"Object-progress sidecar orientation must be {ORIENTATION!r}")
         if self.report.get("flip_contract") != FLIP_CONTRACT:
             raise ValueError("Object-progress sidecar flip contract mismatch")
+        if (
+            self.report.get("source_views") != list(SOURCE_VIEW_NAMES)
+            or self.report.get("openpi_views") != list(OPENPI_VIEW_NAMES)
+            or self.report.get("view_mapping") != VIEW_MAPPING
+        ):
+            raise ValueError("Object-progress sidecar view mapping mismatch")
         if self.report.get("causal_episode_traversal") is not True:
             raise ValueError("Object-progress sidecar must use causal episode traversal")
         if self.report.get("future_frame_inputs") is not False:

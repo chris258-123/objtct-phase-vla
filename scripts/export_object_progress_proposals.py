@@ -10,7 +10,10 @@ from pathlib import Path
 import h5py
 import numpy as np
 from object_progress_orientation import FLIP_CONTRACT
+from object_progress_orientation import OPENPI_VIEW_NAMES
 from object_progress_orientation import ORIENTATION
+from object_progress_orientation import SOURCE_VIEW_NAMES
+from object_progress_orientation import VIEW_MAPPING
 from object_progress_orientation import flip_rgb
 from object_progress_orientation import orientation_fields
 from object_progress_proposal_ops import IMAGE_SIZE
@@ -20,6 +23,8 @@ from object_progress_proposal_ops import match_target_proposals
 from object_progress_proposal_ops import xyxy_to_geometry
 import torch
 from train_object_progress_proposal_detector import create_model
+
+MIN_TARGET_COVERAGE50 = 0.90
 
 
 def sha256_file(path: Path) -> str:
@@ -58,6 +63,9 @@ def main() -> None:
         str(router["orientation"]) != ORIENTATION
         or json.loads(str(router["flip_contract_json"])) != FLIP_CONTRACT
         or bool(router["future_frame_inputs"])
+        or tuple(json.loads(str(router["source_views_json"]))) != tuple(SOURCE_VIEW_NAMES)
+        or tuple(json.loads(str(router["openpi_views_json"]))) != tuple(OPENPI_VIEW_NAMES)
+        or json.loads(str(router["view_mapping_json"])) != VIEW_MAPPING
     ):
         raise ValueError("Router dataset violates the canonical orientation contract")
     router_geometry = router["geometry"]
@@ -75,6 +83,9 @@ def main() -> None:
         checkpoint.get("orientation") != ORIENTATION
         or checkpoint.get("flip_contract") != FLIP_CONTRACT
         or checkpoint.get("future_frame_inputs") is not False
+        or checkpoint.get("source_views") != list(SOURCE_VIEW_NAMES)
+        or checkpoint.get("openpi_views") != list(OPENPI_VIEW_NAMES)
+        or checkpoint.get("view_mapping") != VIEW_MAPPING
     ):
         raise ValueError("Proposal checkpoint violates the canonical orientation contract")
     model = create_model()
@@ -161,13 +172,20 @@ def main() -> None:
             orientation=np.asarray(ORIENTATION),
             flip_contract_json=np.asarray(json.dumps(FLIP_CONTRACT, sort_keys=True)),
             future_frame_inputs=np.asarray(0, dtype=np.bool_),
+            source_views_json=np.asarray(json.dumps(SOURCE_VIEW_NAMES)),
+            openpi_views_json=np.asarray(json.dumps(OPENPI_VIEW_NAMES)),
+            view_mapping_json=np.asarray(json.dumps(VIEW_MAPPING, sort_keys=True)),
         )
     temporary.replace(args.output_dataset)
 
     coverage = matched_target_counts.sum() / max(int(target_counts.sum()), 1)
+    gates = {
+        "target_coverage50_ge_0_90": coverage >= MIN_TARGET_COVERAGE50,
+        "rows_complete": len(rows) == row_count,
+    }
     report = {
         **orientation_fields(),
-        "status": "PASS",
+        "status": "PASS" if all(gates.values()) else "FAIL",
         "manifest_sha256": expected,
         "detector_checkpoint_sha256": sha256_file(args.checkpoint),
         "rows": len(rows),
@@ -176,7 +194,12 @@ def main() -> None:
         "target_boxes": int(target_counts.sum()),
         "matched_target_boxes": int(matched_target_counts.sum()),
         "micro_target_coverage50": float(coverage),
+        "min_target_coverage50": MIN_TARGET_COVERAGE50,
+        "gates": gates,
         "rows_without_matched_target": int((matched_target_counts == 0).sum()),
+        "view": SOURCE_VIEW_NAMES[0],
+        "openpi_view": OPENPI_VIEW_NAMES[0],
+        "view_mapping": VIEW_MAPPING,
         "object_name_inputs": False,
         "tracking_features": False,
         "output_sha256": sha256_file(args.output_dataset),

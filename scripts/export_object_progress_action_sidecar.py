@@ -18,8 +18,11 @@ from openpi.training.libero_plus import LiberoPlusIndex
 from openpi.training.object_progress_sidecar import ACTION_HORIZON
 from openpi.training.object_progress_sidecar import ARRAY_SPECS
 from openpi.training.object_progress_sidecar import FLIP_CONTRACT
+from openpi.training.object_progress_sidecar import OPENPI_VIEW_NAMES
 from openpi.training.object_progress_sidecar import ORIENTATION
 from openpi.training.object_progress_sidecar import SCHEMA
+from openpi.training.object_progress_sidecar import SOURCE_VIEW_NAMES
+from openpi.training.object_progress_sidecar import VIEW_MAPPING
 from openpi.training.object_progress_sidecar import ObjectProgressSidecar
 from openpi.training.object_progress_sidecar import file_sha256
 from openpi.training.object_progress_sidecar import resolve_query_stride
@@ -265,6 +268,9 @@ def export(args: argparse.Namespace) -> ObjectProgressSidecar:
             "normalization_sha256": file_sha256(normalization_path),
             "orientation": ORIENTATION,
             "flip_contract": FLIP_CONTRACT,
+            "source_views": list(SOURCE_VIEW_NAMES),
+            "openpi_views": list(OPENPI_VIEW_NAMES),
+            "view_mapping": VIEW_MAPPING,
             "query_stride": query_stride,
             "action_horizon": ACTION_HORIZON,
             "causal_episode_traversal": True,

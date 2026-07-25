@@ -12,6 +12,9 @@ import h5py
 import jax
 import jax.numpy as jnp
 import numpy as np
+from object_progress_orientation import OPENPI_VIEW_NAMES
+from object_progress_orientation import SOURCE_VIEW_NAMES
+from object_progress_orientation import VIEW_MAPPING
 from object_progress_orientation import flip_rgb
 from object_progress_orientation import orientation_fields
 
@@ -20,7 +23,7 @@ from openpi.models import tokenizer as tokenizer_lib
 from openpi.shared import image_tools
 from openpi.training import config as config_lib
 
-VIEWS = ("agentview_rgb", "eye_in_hand_rgb")
+VIEWS = SOURCE_VIEW_NAMES
 
 
 @nnx.jit
@@ -209,6 +212,8 @@ def main() -> None:
         "episodes": len(selected_names),
         "rows": selected_rows,
         "views": list(VIEWS),
+        "openpi_views": list(OPENPI_VIEW_NAMES),
+        "view_mapping": VIEW_MAPPING,
         "visual_shape": list(features.shape),
         "visual_dtype": str(features.dtype),
         "visual_finite": visual_finite,

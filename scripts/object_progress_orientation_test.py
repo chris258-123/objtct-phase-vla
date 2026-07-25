@@ -6,7 +6,10 @@ import json
 
 import numpy as np
 from object_progress_orientation import FLIP_CONTRACT
+from object_progress_orientation import OPENPI_VIEW_NAMES
 from object_progress_orientation import ORIENTATION
+from object_progress_orientation import SOURCE_VIEW_NAMES
+from object_progress_orientation import VIEW_MAPPING
 from object_progress_orientation import flip_geometry
 from object_progress_orientation import flip_rgb
 from object_progress_orientation import orientation_fields
@@ -45,3 +48,16 @@ def test_orientation_report_rejects_nested_only_contract(tmp_path) -> None:
     )
     with pytest.raises(ValueError, match="frozen contract"):
         validate_report(report_path)
+
+
+def test_orientation_contract_binds_source_to_openpi_view_mapping() -> None:
+    assert SOURCE_VIEW_NAMES == ("agentview_rgb", "eye_in_hand_rgb")
+    assert OPENPI_VIEW_NAMES == ("base_0_rgb", "left_wrist_0_rgb")
+    assert VIEW_MAPPING == {
+        "base_0_rgb": "agentview_rgb",
+        "left_wrist_0_rgb": "eye_in_hand_rgb",
+    }
+    fields = orientation_fields()
+    assert fields["source_views"] == list(SOURCE_VIEW_NAMES)
+    assert fields["openpi_views"] == list(OPENPI_VIEW_NAMES)
+    assert fields["view_mapping"] == VIEW_MAPPING

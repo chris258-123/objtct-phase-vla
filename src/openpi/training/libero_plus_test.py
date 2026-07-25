@@ -12,7 +12,10 @@ from openpi.training.libero_plus import build_index
 from openpi.training.libero_plus import build_split_manifest
 from openpi.training.object_progress_sidecar import ARRAY_SPECS as OBJECT_PROGRESS_ARRAY_SPECS
 from openpi.training.object_progress_sidecar import FLIP_CONTRACT
+from openpi.training.object_progress_sidecar import OPENPI_VIEW_NAMES
 from openpi.training.object_progress_sidecar import SOURCE_FINGERPRINT_KEYS
+from openpi.training.object_progress_sidecar import SOURCE_VIEW_NAMES
+from openpi.training.object_progress_sidecar import VIEW_MAPPING
 from openpi.training.object_progress_sidecar import file_sha256
 from openpi.training.progress_sidecar import validate_annotation_approval_report
 
@@ -227,6 +230,9 @@ def _write_object_progress_sidecar(path, *, index_path, index):
         "libero_plus_index_source_fingerprint": index.source_fingerprint,
         "orientation": "training_horizontal_flip",
         "flip_contract": FLIP_CONTRACT,
+        "source_views": list(SOURCE_VIEW_NAMES),
+        "openpi_views": list(OPENPI_VIEW_NAMES),
+        "view_mapping": VIEW_MAPPING,
         "query_stride": 1,
         "action_horizon": 10,
         "causal_episode_traversal": True,

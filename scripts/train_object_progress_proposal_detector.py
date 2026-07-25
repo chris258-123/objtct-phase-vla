@@ -11,7 +11,10 @@ import random
 import h5py
 import numpy as np
 from object_progress_orientation import FLIP_CONTRACT
+from object_progress_orientation import OPENPI_VIEW_NAMES
 from object_progress_orientation import ORIENTATION
+from object_progress_orientation import SOURCE_VIEW_NAMES
+from object_progress_orientation import VIEW_MAPPING
 from object_progress_orientation import flip_rgb
 from object_progress_orientation import orientation_fields
 import torch
@@ -171,6 +174,9 @@ def main():
         str(router["orientation"]) != ORIENTATION
         or json.loads(str(router["flip_contract_json"])) != FLIP_CONTRACT
         or bool(router["future_frame_inputs"])
+        or tuple(json.loads(str(router["source_views_json"]))) != tuple(SOURCE_VIEW_NAMES)
+        or tuple(json.loads(str(router["openpi_views_json"]))) != tuple(OPENPI_VIEW_NAMES)
+        or json.loads(str(router["view_mapping_json"])) != VIEW_MAPPING
     ):
         raise ValueError("Router dataset violates the canonical orientation contract")
     items = {item["episode"]: item for item in manifest["items"] if item["training_eligible"]}
@@ -239,6 +245,9 @@ def main():
                     "orientation": ORIENTATION,
                     "flip_contract": FLIP_CONTRACT,
                     "future_frame_inputs": False,
+                    "source_views": list(SOURCE_VIEW_NAMES),
+                    "openpi_views": list(OPENPI_VIEW_NAMES),
+                    "view_mapping": VIEW_MAPPING,
                     "state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
                 },
                 best_path,

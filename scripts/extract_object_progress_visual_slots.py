@@ -13,6 +13,9 @@ import flax.nnx.bridge as nnx_bridge
 import h5py
 import jax.numpy as jnp
 import numpy as np
+from object_progress_orientation import OPENPI_VIEW_NAMES
+from object_progress_orientation import SOURCE_VIEW_NAMES
+from object_progress_orientation import VIEW_MAPPING
 from object_progress_orientation import flip_rgb
 from object_progress_orientation import orientation_fields
 from object_progress_visual_slot_ops import FEATURE_DIM
@@ -103,6 +106,9 @@ def main() -> None:
         str(proposals["orientation"]) != "training_horizontal_flip"
         or bool(proposals["future_frame_inputs"])
         or json.loads(str(proposals["flip_contract_json"])) != orientation_fields()["flip_contract"]
+        or tuple(json.loads(str(proposals["source_views_json"]))) != tuple(SOURCE_VIEW_NAMES)
+        or tuple(json.loads(str(proposals["openpi_views_json"]))) != tuple(OPENPI_VIEW_NAMES)
+        or json.loads(str(proposals["view_mapping_json"])) != VIEW_MAPPING
     ):
         raise ValueError("Proposal dataset violates the canonical orientation contract")
     if geometry.shape != (len(proprio["labels"]), MAX_PROPOSALS, 8):
@@ -193,7 +199,9 @@ def main() -> None:
         "checkpoint": str(args.checkpoint),
         "episodes": len(selected_names),
         "rows": selected_rows,
-        "view": "agentview_rgb",
+        "view": SOURCE_VIEW_NAMES[0],
+        "openpi_view": OPENPI_VIEW_NAMES[0],
+        "view_mapping": VIEW_MAPPING,
         "patch_grid": [GRID_SIZE, GRID_SIZE],
         "feature_shape": list(features.shape),
         "feature_dtype": str(features.dtype),

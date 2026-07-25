@@ -6,7 +6,10 @@ import pytest
 
 from openpi.training.object_progress_sidecar import ARRAY_SPECS
 from openpi.training.object_progress_sidecar import FLIP_CONTRACT
+from openpi.training.object_progress_sidecar import OPENPI_VIEW_NAMES
 from openpi.training.object_progress_sidecar import SOURCE_FINGERPRINT_KEYS
+from openpi.training.object_progress_sidecar import SOURCE_VIEW_NAMES
+from openpi.training.object_progress_sidecar import VIEW_MAPPING
 from openpi.training.object_progress_sidecar import ObjectProgressSidecar
 from openpi.training.object_progress_sidecar import file_sha256
 from openpi.training.object_progress_sidecar import resolve_query_stride
@@ -229,6 +232,9 @@ def _write_sidecar(path, *, rows=3):
         "libero_plus_index_source_fingerprint": "f" * 64,
         "orientation": "training_horizontal_flip",
         "flip_contract": FLIP_CONTRACT,
+        "source_views": list(SOURCE_VIEW_NAMES),
+        "openpi_views": list(OPENPI_VIEW_NAMES),
+        "view_mapping": VIEW_MAPPING,
         "query_stride": 5,
         "action_horizon": 10,
         "causal_episode_traversal": True,
@@ -326,6 +332,9 @@ def test_orientation_source_report_fails_closed(tmp_path):
             "status": "PASS",
             "orientation": "training_horizontal_flip",
             "flip_contract": FLIP_CONTRACT,
+            "source_views": list(SOURCE_VIEW_NAMES),
+            "openpi_views": list(OPENPI_VIEW_NAMES),
+            "view_mapping": VIEW_MAPPING,
             "future_frame_inputs": False,
         },
     )

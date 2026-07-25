@@ -9,6 +9,9 @@ from typing import Any
 import numpy as np
 
 ORIENTATION = "training_horizontal_flip"
+SOURCE_VIEW_NAMES = ("agentview_rgb", "eye_in_hand_rgb")
+OPENPI_VIEW_NAMES = ("base_0_rgb", "left_wrist_0_rgb")
+VIEW_MAPPING = dict(zip(OPENPI_VIEW_NAMES, SOURCE_VIEW_NAMES, strict=True))
 FLIP_CONTRACT = {
     "applied": True,
     "axis": "horizontal",
@@ -41,6 +44,9 @@ def orientation_fields() -> dict[str, Any]:
         "orientation": ORIENTATION,
         "flip_contract": FLIP_CONTRACT,
         "future_frame_inputs": False,
+        "source_views": list(SOURCE_VIEW_NAMES),
+        "openpi_views": list(OPENPI_VIEW_NAMES),
+        "view_mapping": VIEW_MAPPING,
     }
 
 

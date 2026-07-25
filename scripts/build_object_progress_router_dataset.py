@@ -13,7 +13,10 @@ from typing import Any
 
 import numpy as np
 from object_progress_orientation import FLIP_CONTRACT
+from object_progress_orientation import OPENPI_VIEW_NAMES
 from object_progress_orientation import ORIENTATION
+from object_progress_orientation import SOURCE_VIEW_NAMES
+from object_progress_orientation import VIEW_MAPPING
 from object_progress_orientation import flip_geometry
 from object_progress_orientation import orientation_fields
 
@@ -323,6 +326,9 @@ def main() -> None:
             orientation=np.asarray(ORIENTATION),
             flip_contract_json=np.asarray(json.dumps(FLIP_CONTRACT, sort_keys=True)),
             future_frame_inputs=np.asarray(0, dtype=np.bool_),
+            source_views_json=np.asarray(json.dumps(SOURCE_VIEW_NAMES)),
+            openpi_views_json=np.asarray(json.dumps(OPENPI_VIEW_NAMES)),
+            view_mapping_json=np.asarray(json.dumps(VIEW_MAPPING, sort_keys=True)),
         )
     temporary_dataset.replace(args.output_dataset)
     report["dataset"] = str(args.output_dataset)
