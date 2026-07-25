@@ -143,13 +143,13 @@ class ProgressQuerySources:
             manifest = str(archive["manifest_sha256"])
             self.full_proprio = np.asarray(archive["full_proprio"], dtype=np.float32)
             self.legacy_episode_indices = np.asarray(archive["episode_indices"])
-        if manifest != self.index.report["legacy_manifest_sha256"]:
-            raise ValueError("Progress-query proprio source has a different legacy manifest")
+        if manifest != self.index.report["training_manifest_fingerprint"]:
+            raise ValueError("Progress-query proprio source has a different approved manifest")
         if file_sha256(self.paths["proprio"]) != self.index.report["proprio_sha256"]:
             raise ValueError("Progress-query proprio source hash differs from its index")
         with np.load(self.paths["tracked_slots"], allow_pickle=False) as archive:
             if str(archive["manifest_sha256"]) != manifest:
-                raise ValueError("Progress-query tracked slots have a different legacy manifest")
+                raise ValueError("Progress-query tracked slots have a different approved manifest")
             self.tracked_source_indices = np.asarray(archive["source_indices"])
             self.tracked_geometry = np.asarray(archive["geometry"], dtype=np.float32)
             self.tracked_slot_mask = np.asarray(archive["slot_mask"])

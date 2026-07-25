@@ -20,6 +20,7 @@ FORMAT_VERSION = "progress_sidecar_v3"
 HUMAN_FINAL_MANIFEST_FORMAT = "human_final_progress_manifest_v1"
 HUMAN_FINALIZATION_FORMAT = "phase_manual_annotation_finalization_report_v1"
 APPROVED_MANIFEST_FORMAT = "approved_progress_manifest_v2"
+OWNER_APPROVED_TRAINING_MANIFEST_FORMAT = "owner_approved_progress_training_manifest_v1"
 ANNOTATION_APPROVAL_REPORT_FORMAT = "phase_agent_assisted_annotation_approval_v1"
 ANNOTATION_RELEASE_ID = "full_remaining_113_agent_assisted_v1"
 ANNOTATION_CLASS = "vlm_agent_assisted"
@@ -922,6 +923,180 @@ def load_approved_progress_manifest(manifest_path: str | Path) -> tuple[dict[str
     return manifest, eligible
 
 
+def _owner_training_split_group(episodes: list[str], seed: int) -> dict[str, str]:
+    ordered = sorted(episodes, key=lambda episode: hashlib.sha256(f"{seed}:{episode}".encode()).hexdigest())
+    count = len(ordered)
+    if count < 3:
+        raise ValueError(f"Owner-approved task group is too small to split: {count}")
+    validation = max(1, round(count * 0.1))
+    test = max(1, round(count * 0.1))
+    if validation + test >= count:
+        raise ValueError(f"Owner-approved task group cannot produce train/val/test: {count}")
+    result = dict.fromkeys(ordered[: count - validation - test], "train")
+    result.update(dict.fromkeys(ordered[count - validation - test : count - test], "val"))
+    result.update(dict.fromkeys(ordered[count - test :], "test"))
+    return result
+
+
+def _owner_training_fingerprint(items: list[dict[str, Any]]) -> str:
+    return hashlib.sha256(
+        "\n".join(
+            f"{item['episode']}\t{item['split']}\t{item['annotation_sha256']}" for item in items
+        ).encode()
+    ).hexdigest()
+
+
+def load_owner_approved_training_manifest(manifest_path: str | Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Authenticate the expanded 1443-episode perception-training manifest."""
+
+    manifest_path = Path(manifest_path).expanduser().resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("format_version") != OWNER_APPROVED_TRAINING_MANIFEST_FORMAT:
+        raise ValueError(f"Progress builds require {OWNER_APPROVED_TRAINING_MANIFEST_FORMAT!r}")
+    approved_value = manifest.get("approved_manifest")
+    approved_sha256 = manifest.get("approved_manifest_sha256")
+    if (
+        not isinstance(approved_value, str)
+        or not approved_value
+        or not isinstance(approved_sha256, str)
+        or _SHA256.fullmatch(approved_sha256) is None
+    ):
+        raise ValueError("Owner-approved training manifest approval source is invalid")
+    approved_path = Path(approved_value).expanduser()
+    if not approved_path.is_absolute():
+        approved_path = manifest_path.parent / approved_path
+    approved_path = approved_path.resolve()
+    if not approved_path.is_file() or file_sha256(approved_path) != approved_sha256:
+        raise ValueError("Owner-approved training manifest approval source SHA256 mismatch")
+    approved, approved_items = load_approved_progress_manifest(approved_path)
+    if (
+        manifest.get("release_id") != approved.get("release_id")
+        or manifest.get("scope") != approved.get("scope")
+        or manifest.get("source_base_manifest") != approved.get("source_base_manifest")
+        or manifest.get("source_base_manifest_sha256") != approved.get("source_base_manifest_sha256")
+        or manifest.get("annotation_approval_report") != approved.get("annotation_approval_report")
+        or manifest.get("annotation_approval_report_sha256") != approved.get("annotation_approval_report_sha256")
+        or manifest.get("annotation_release") != approved.get("annotation_release")
+        or manifest.get("total") != EXPECTED_TOTAL_EPISODES
+        or manifest.get("training_eligible") != EXPECTED_ELIGIBLE_EPISODES
+        or manifest.get("excluded") != 0
+        or manifest.get("unresolved_review") != 0
+        or manifest.get("quality_counts") != {"accepted": EXPECTED_ELIGIBLE_EPISODES, "excluded": 0}
+    ):
+        raise ValueError("Owner-approved training manifest release identity is invalid")
+    split_seed = manifest.get("split_seed")
+    if not isinstance(split_seed, int) or isinstance(split_seed, bool):
+        raise ValueError("Owner-approved training manifest split seed is invalid")
+    if manifest.get("split_protocol") != "episode-level 80/10/10 within each suite/task group":
+        raise ValueError("Owner-approved training manifest split protocol is invalid")
+    approved_by_key = {f"{item['suite']}/{int(item['episode_id']):04d}": item for item in approved_items}
+    items = manifest.get("items")
+    if not isinstance(items, list) or len(items) != EXPECTED_ELIGIBLE_EPISODES:
+        raise ValueError("Owner-approved training manifest must contain exactly 1443 items")
+    previous: tuple[str, int] | None = None
+    task_episodes: dict[tuple[str, str], list[str]] = {}
+    frame_counts = Counter({"train": 0, "val": 0, "test": 0})
+    certain_frame_counts = Counter({"train": 0, "val": 0, "test": 0})
+    phase_counts = Counter()
+    split_counts = Counter()
+    for item in items:
+        suite = item.get("suite")
+        episode_id = item.get("episode_id")
+        if (
+            not isinstance(suite, str)
+            or not suite
+            or not isinstance(episode_id, int)
+            or isinstance(episode_id, bool)
+            or episode_id < 0
+        ):
+            raise ValueError("Owner-approved training manifest item identity is invalid")
+        order = (suite, episode_id)
+        if previous is not None and previous >= order:
+            raise ValueError("Owner-approved training manifest items are missing, duplicated, or reordered")
+        previous = order
+        episode = f"{suite}/{episode_id:04d}"
+        approved_item = approved_by_key.get(episode)
+        if approved_item is None or item.get("episode") != episode:
+            raise ValueError(f"Owner-approved training manifest contains an unknown episode {episode}")
+        for field in ("annotation", "annotation_sha256", "final_status", "training_eligible"):
+            if item.get(field) != approved_item.get(field):
+                raise ValueError(f"Owner-approved training manifest changed approved field {field} for {episode}")
+        annotation_path = Path(approved_item["annotation"]).expanduser().resolve()
+        annotation = json.loads(annotation_path.read_text(encoding="utf-8"))
+        source = annotation.get("source")
+        labels = annotation.get("frame_labels")
+        if not isinstance(source, dict) or not isinstance(labels, dict):
+            raise ValueError(f"Owner-approved training annotation is malformed for {episode}")
+        task_name = annotation.get("task_name")
+        num_frames = source.get("num_frames")
+        hdf5_path = source.get("hdf5_path")
+        demo_key = source.get("demo_key")
+        fps = source.get("fps")
+        phases = labels.get("phases")
+        uncertainty = labels.get("uncertainty_mask")
+        if (
+            annotation.get("episode_id") != episode_id
+            or not isinstance(task_name, str)
+            or not task_name
+            or not isinstance(num_frames, int)
+            or num_frames <= 0
+            or not isinstance(hdf5_path, str)
+            or not Path(hdf5_path).is_file()
+            or not isinstance(demo_key, str)
+            or not demo_key
+            or not isinstance(fps, int | float)
+            or isinstance(fps, bool)
+            or fps <= 0
+            or not isinstance(phases, list)
+            or not isinstance(uncertainty, list)
+            or len(phases) != num_frames
+            or len(uncertainty) != num_frames
+            or any(phase not in PHASE_NAMES for phase in phases)
+            or any(not isinstance(value, bool) for value in uncertainty)
+        ):
+            raise ValueError(f"Owner-approved training metadata is invalid for {episode}")
+        expected_metadata = {
+            "annotation_path": str(annotation_path),
+            "hdf5_path": str(Path(hdf5_path).resolve()),
+            "demo_key": demo_key,
+            "fps": float(fps),
+            "task_name": task_name,
+            "num_frames": num_frames,
+            "uncertain_frames": int(sum(uncertainty)),
+            "phase_counts": dict(Counter(phases)),
+            "annotation_provenance": annotation.get("provenance"),
+            "action_training_eligible": True,
+            "source_partition": "owner_approved_1443",
+        }
+        if any(item.get(field) != value for field, value in expected_metadata.items()):
+            raise ValueError(f"Owner-approved training metadata is not derived from {episode}")
+        split = item.get("split")
+        if split not in {"train", "val", "test"}:
+            raise ValueError(f"Owner-approved training split is invalid for {episode}")
+        task_episodes.setdefault((suite, task_name), []).append(episode)
+        split_counts[split] += 1
+        frame_counts[split] += num_frames
+        certain_frame_counts[split] += num_frames - int(sum(uncertainty))
+        phase_counts.update(phases)
+    expected_splits: dict[str, str] = {}
+    for episodes_for_task in task_episodes.values():
+        expected_splits.update(_owner_training_split_group(episodes_for_task, split_seed))
+    if any(item["split"] != expected_splits[item["episode"]] for item in items):
+        raise ValueError("Owner-approved training manifest split assignment is not deterministic")
+    expected_counts = {
+        "splits": dict(split_counts),
+        "frames": dict(frame_counts),
+        "certain_frames": dict(certain_frame_counts),
+        "phases": dict(phase_counts),
+        "task_groups": len(task_episodes),
+    }
+    if manifest.get("counts") != expected_counts:
+        raise ValueError("Owner-approved training manifest counts are invalid")
+    if manifest.get("manifest_sha256") != _owner_training_fingerprint(items):
+        raise ValueError("Owner-approved training manifest fingerprint is invalid")
+    return manifest, items
+
+
 def _role_source(step: dict[str, Any], role: str) -> str:
     if role in {"primary", "fixture"}:
         source = step["object_name"]
@@ -944,7 +1119,7 @@ def build_progress_sidecar(
     if output_dir.exists():
         raise FileExistsError(f"Progress sidecar output already exists: {output_dir}")
 
-    manifest, episodes = load_approved_progress_manifest(manifest_path)
+    manifest, episodes = load_owner_approved_training_manifest(manifest_path)
     aliases = load_role_aliases(aliases_path)
     used_aliases: set[tuple[str, str, str]] = set()
     primitive_to_id = {name: index for index, name in enumerate(PRIMITIVE_NAMES)}
