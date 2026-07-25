@@ -66,6 +66,15 @@ def write_json_atomic(path: Path, payload: dict) -> None:
     temporary.replace(path)
 
 
+def publish_feature_summary(path: Path, summary: dict) -> None:
+    status = "PASS" if summary["visual_finite"] and summary["language_finite"] else "FAIL"
+    report = {**summary, "status": status}
+    write_json_atomic(path, report)
+    print(json.dumps(report, indent=2), flush=True)
+    if status != "PASS":
+        raise SystemExit(1)
+
+
 def memmap_stats(array: np.ndarray, chunk_size: int = 4096) -> tuple[bool, float, float]:
     finite = True
     total = 0.0
@@ -205,6 +214,7 @@ def main() -> None:
     np.save(language_path, language_features, allow_pickle=False)
 
     visual_finite, visual_mean, visual_std = memmap_stats(features)
+    language_finite = bool(np.isfinite(language_features).all())
 
     summary = {
         "checkpoint": str(args.checkpoint),
@@ -220,12 +230,10 @@ def main() -> None:
         "visual_mean": visual_mean,
         "visual_std": visual_std,
         "language_shape": list(language_features.shape),
-        "language_finite": bool(np.isfinite(language_features).all()),
+        "language_finite": language_finite,
     }
     summary.update(orientation_fields())
-    summary_path = output_dir / "feature_summary.json"
-    summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps(summary, indent=2), flush=True)
+    publish_feature_summary(output_dir / "feature_summary.json", summary)
 
 
 if __name__ == "__main__":
