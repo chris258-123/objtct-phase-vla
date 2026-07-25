@@ -297,7 +297,7 @@ def test_object_progress_sidecar_uses_all_sidecar_rows_flips_images_and_returns_
     assert "object_boxes" not in sample
 
 
-def test_object_progress_full_data_rejects_missing_episode(tmp_path):
+def test_object_progress_full_data_uses_sidecar_episode_allowlist(tmp_path):
     root = _write_fixture(tmp_path / "data", num_frames=12)
     index_path = tmp_path / "index.json"
     index = build_index(root, index_path, action_horizon=10, history_frames=3, max_objects=2)
@@ -310,15 +310,18 @@ def test_object_progress_full_data_rejects_missing_episode(tmp_path):
         tmp_path / "object_progress", index_path=index_path, index=incomplete_index
     )
 
-    with pytest.raises(ValueError, match="does not cover every LIBERO\\+ episode"):
-        LiberoPlusDataset(
-            index_path,
-            object_progress_sidecar=sidecar,
-            object_progress_split=None,
-            object_progress_inputs_only=True,
-            object_progress_annotation_approval_report=approval_report,
-            object_progress_query_index_report=query_report,
-        )
+    dataset = LiberoPlusDataset(
+        index_path,
+        object_progress_sidecar=sidecar,
+        object_progress_split=None,
+        object_progress_inputs_only=True,
+        object_progress_annotation_approval_report=approval_report,
+        object_progress_query_index_report=query_report,
+    )
+    assert len(dataset) == 3
+    assert {f"{entry.suite}/{entry.task}/{entry.demo}" for entry in dataset.entries} == {
+        "libero_goal_oc/pick_the_red_cube/demo_0"
+    }
 
 
 def test_object_progress_sidecar_cannot_mix_with_legacy_sidecar(tmp_path):

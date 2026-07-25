@@ -463,6 +463,7 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
             raise ValueError("Object-progress sidecar uses its frozen split; do not also provide a LIBERO+ split")
         if self.object_progress_sidecar is None and object_progress_split is not None:
             raise ValueError("object_progress_split requires an object-progress sidecar")
+        object_progress_episode_allowlist: set[str] | None = None
         if self.object_progress_sidecar is not None:
             if not object_progress_inputs_only:
                 raise ValueError("Object-progress sidecar requires inputs-only training")
@@ -481,12 +482,13 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
                 sidecar_episodes = {
                     sample_id.rsplit("/", 1)[0] for sample_id in self.object_progress_sidecar.sample_ids
                 }
-                missing_episodes = index_episodes - sidecar_episodes
-                if missing_episodes:
+                extra_episodes = sidecar_episodes - index_episodes
+                if extra_episodes:
                     raise ValueError(
-                        "Full-data object-progress sidecar does not cover every LIBERO+ episode: "
-                        f"{len(missing_episodes)} missing"
+                        "Object-progress sidecar contains episodes absent from the authenticated LIBERO+ index: "
+                        f"{len(extra_episodes)} extra"
                     )
+                object_progress_episode_allowlist = sidecar_episodes
         elif object_progress_inputs_only:
             raise ValueError("object_progress_inputs_only requires an object-progress sidecar")
         if self.object_progress_sidecar is None and (
@@ -501,6 +503,20 @@ class LiberoPlusDataset(torch.utils.data.Dataset):
         )
         if split is None:
             self.entries = self.index.entries
+            if object_progress_episode_allowlist is not None:
+                self.entries = tuple(
+                    entry
+                    for entry in self.index.entries
+                    if f"{entry.suite}/{entry.task}/{entry.demo}" in object_progress_episode_allowlist
+                )
+                entry_sample_ids = {_entry_sample_id(entry) for entry in self.entries}
+                sidecar_sample_ids = set(self.object_progress_sidecar.sample_ids)
+                uncovered_sample_ids = sidecar_sample_ids - entry_sample_ids
+                if uncovered_sample_ids:
+                    raise ValueError(
+                        "Object-progress sidecar sample coverage is incomplete after episode filtering: "
+                        f"{len(uncovered_sample_ids)} samples missing"
+                    )
         else:
             if split not in ("train", "validation", "evaluation"):
                 raise ValueError(f"Unsupported LIBERO+ split: {split}")
