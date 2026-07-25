@@ -16,6 +16,8 @@ from object_progress_orientation import SOURCE_VIEW_NAMES
 from object_progress_orientation import VIEW_MAPPING
 from object_progress_orientation import flip_rgb
 from object_progress_orientation import orientation_fields
+from object_progress_oof import episode_sha256
+from object_progress_oof import load_episode_list
 from object_progress_proposal_ops import IMAGE_SIZE
 from object_progress_proposal_ops import MAX_PROPOSALS
 from object_progress_proposal_ops import geometry_to_xyxy
@@ -42,10 +44,32 @@ def write_json_atomic(path: Path, payload: dict) -> None:
     temporary.replace(path)
 
 
+def selected_episode_rows(
+    proprio, episode_names: list[str], episode_list: Path | None
+) -> tuple[list[str], np.ndarray]:
+    selected_names = episode_names if episode_list is None else load_episode_list(episode_list)
+    unknown = sorted(set(selected_names) - set(episode_names))
+    if unknown:
+        raise ValueError(f"Episode list contains names absent from proprio dataset: {unknown[:3]}")
+    episode_indices = np.asarray(proprio["episode_indices"])
+    rows = []
+    for episode in selected_names:
+        episode_index = episode_names.index(episode)
+        episode_rows = np.flatnonzero(episode_indices == episode_index)
+        if not len(episode_rows):
+            raise ValueError(f"Episode has no proprio rows: {episode}")
+        rows.append(episode_rows)
+    return selected_names, np.concatenate(rows).astype(np.int64)
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     for name in ("manifest", "proprio_dataset", "router_dataset", "checkpoint", "output_dataset", "output_report"):
         parser.add_argument("--" + name.replace("_", "-"), type=Path, required=True)
+    parser.add_argument("--episode-list", "--episodes", dest="episode_list", type=Path)
+    parser.add_argument("--fold", type=int)
+    parser.add_argument("--fold-assignment-sha256")
+    parser.add_argument("--oof-plan-sha256")
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--max-rows", type=int)
     return parser.parse_args()
@@ -72,9 +96,13 @@ def main() -> None:
     router_targets = router["targets"]
 
     row_count = len(proprio["labels"])
-    rows = np.arange(row_count if args.max_rows is None else min(row_count, args.max_rows), dtype=np.int64)
     items = {item["episode"]: item for item in manifest["items"] if item["training_eligible"]}
     episode_names = [str(value) for value in proprio["episode_names"]]
+    selected_episode_names, rows = selected_episode_rows(proprio, episode_names, args.episode_list)
+    if args.max_rows is not None:
+        if args.episode_list is not None:
+            raise ValueError("max-rows cannot truncate an explicit episode list")
+        rows = rows[: min(row_count, args.max_rows)]
 
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
     if checkpoint["manifest_sha256"] != expected:
@@ -161,6 +189,11 @@ def main() -> None:
             handle,
             manifest_sha256=np.asarray(expected),
             detector_checkpoint_sha256=np.asarray(sha256_file(args.checkpoint)),
+            oof=np.asarray(args.episode_list is not None, dtype=np.bool_),
+            episodes_sha256=np.asarray(episode_sha256(selected_episode_names)),
+            fold=np.asarray(-1 if args.fold is None else args.fold, dtype=np.int16),
+            fold_assignment_sha256=np.asarray(args.fold_assignment_sha256 or ""),
+            oof_plan_sha256=np.asarray(args.oof_plan_sha256 or ""),
             rows=rows,
             geometry=geometry,
             proposal_mask=proposal_mask,
@@ -181,7 +214,7 @@ def main() -> None:
     coverage = matched_target_counts.sum() / max(int(target_counts.sum()), 1)
     gates = {
         "target_coverage50_ge_0_90": bool(coverage >= MIN_TARGET_COVERAGE50),
-        "rows_complete": len(rows) == row_count,
+        "rows_complete": cursor == len(rows),
     }
     report = {
         **orientation_fields(),
@@ -189,6 +222,13 @@ def main() -> None:
         "manifest_sha256": expected,
         "detector_checkpoint_sha256": sha256_file(args.checkpoint),
         "rows": len(rows),
+        "canonical_row_count": row_count,
+        "oof": args.episode_list is not None,
+        "episodes": len(selected_episode_names),
+        "episodes_sha256": episode_sha256(selected_episode_names),
+        "fold": args.fold,
+        "fold_assignment_sha256": args.fold_assignment_sha256,
+        "oof_plan_sha256": args.oof_plan_sha256,
         "max_proposals": int(proposal_counts.max(initial=0)),
         "mean_proposals": float(proposal_counts.mean()),
         "target_boxes": int(target_counts.sum()),

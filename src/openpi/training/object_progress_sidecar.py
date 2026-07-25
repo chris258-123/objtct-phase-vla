@@ -195,7 +195,7 @@ def validate_human_finalization_report(path: str | Path) -> str:
 
 
 def _validate_progress_config(payload: dict[str, Any], query_stride: int) -> None:
-    expected_keys = {
+    base_keys = {
         "model",
         "epochs",
         "query_stride",
@@ -206,8 +206,82 @@ def _validate_progress_config(payload: dict[str, Any], query_stride: int) -> Non
         "train_episodes",
         "val_episodes",
     }
-    if set(payload) != expected_keys or payload.get("query_stride") != query_stride:
+    fold_keys = base_keys | {
+        "oof",
+        "fold",
+        "fold_assignment_sha256",
+        "oof_plan_sha256",
+        "train_episodes_sha256",
+        "validation_episodes_sha256",
+        "heldout_episodes_sha256",
+        "train_episode_names",
+        "validation_episode_names",
+        "heldout_episode_names",
+    }
+    bundle_keys = {
+        "model",
+        "epochs",
+        "query_stride",
+        "episodes_per_step",
+        "learning_rate",
+        "weight_decay",
+        "seed",
+        "oof",
+        "folds",
+        "fold_assignment_sha256",
+        "oof_plan_sha256",
+        "fold_progress_config_sha256",
+        "fold_normalization_sha256",
+        "normalization_scope",
+    }
+    keys = set(payload)
+    if keys not in (base_keys, fold_keys, bundle_keys) or payload.get("query_stride") != query_stride:
         raise ValueError("Object-progress progress_config.json violates the released run contract")
+    if keys == fold_keys:
+        if (
+            payload.get("oof") is not True
+            or not isinstance(payload.get("fold"), int)
+            or not 0 <= payload["fold"] < 5
+            or any(
+                not isinstance(payload.get(name), str) or _SHA256.fullmatch(payload[name]) is None
+                for name in (
+                    "fold_assignment_sha256",
+                    "oof_plan_sha256",
+                    "train_episodes_sha256",
+                    "validation_episodes_sha256",
+                    "heldout_episodes_sha256",
+                )
+            )
+        ):
+            raise ValueError("Object-progress OOF fold config has invalid provenance")
+        for name, count_name in (
+            ("train_episode_names", "train_episodes"),
+            ("validation_episode_names", "val_episodes"),
+            ("heldout_episode_names", None),
+        ):
+            values = payload.get(name)
+            if not isinstance(values, list) or not values or len(values) != len(set(values)):
+                raise ValueError(f"Object-progress OOF fold config {name} is invalid")
+            if count_name is not None and len(values) != payload[count_name]:
+                raise ValueError(f"Object-progress OOF fold config {name} count differs")
+    elif keys == bundle_keys:
+        hashes = payload.get("fold_progress_config_sha256")
+        normalizations = payload.get("fold_normalization_sha256")
+        if (
+            payload.get("oof") is not True
+            or payload.get("folds") != 5
+            or payload.get("normalization_scope") != "fold_train_only"
+            or any(
+                not isinstance(payload.get(name), str) or _SHA256.fullmatch(payload[name]) is None
+                for name in ("fold_assignment_sha256", "oof_plan_sha256")
+            )
+            or not isinstance(hashes, list)
+            or not isinstance(normalizations, list)
+            or len(hashes) != 5
+            or len(normalizations) != 5
+            or any(not isinstance(value, str) or _SHA256.fullmatch(value) is None for value in hashes + normalizations)
+        ):
+            raise ValueError("Object-progress OOF bundle config has invalid provenance")
     model = payload.get("model")
     if not isinstance(model, dict) or set(model) != {
         "feature_dim",
@@ -229,7 +303,9 @@ def _validate_progress_config(payload: dict[str, Any], query_stride: int) -> Non
         or not 0 <= model["dropout"] < 1
     ):
         raise ValueError("Object-progress progress_config.json model dimensions are incompatible")
-    positive_ints = ("epochs", "episodes_per_step", "train_episodes", "val_episodes")
+    positive_ints = ("epochs", "episodes_per_step")
+    if keys != bundle_keys:
+        positive_ints += ("train_episodes", "val_episodes")
     if any(
         not isinstance(payload[name], int) or isinstance(payload[name], bool) or payload[name] <= 0
         for name in positive_ints

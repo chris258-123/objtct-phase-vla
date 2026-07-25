@@ -17,6 +17,8 @@ from object_progress_orientation import SOURCE_VIEW_NAMES
 from object_progress_orientation import VIEW_MAPPING
 from object_progress_orientation import flip_rgb
 from object_progress_orientation import orientation_fields
+from object_progress_oof import episode_sha256
+from object_progress_oof import load_episode_list
 import torch
 from torch.utils.data import DataLoader
 from torch.utils.data import Dataset
@@ -80,6 +82,21 @@ class LiberoBoxFrames(Dataset):
         return image, target
 
 
+def rows_for_episode_list(proprio, episode_names, path: Path, label: str) -> tuple[list[str], np.ndarray]:
+    selected = load_episode_list(path)
+    known = set(episode_names)
+    unknown = sorted(set(selected) - known)
+    if unknown:
+        raise ValueError(f"{label} contains episodes absent from proprio dataset: {unknown[:3]}")
+    episode_indices = np.asarray(proprio["episode_indices"])
+    rows = []
+    for episode in selected:
+        episode_index = episode_names.index(episode)
+        episode_rows = np.flatnonzero(episode_indices == episode_index)
+        if not len(episode_rows):
+            raise ValueError(f"{label} episode has no rows: {episode}")
+        rows.append(episode_rows)
+    return selected, np.concatenate(rows).astype(np.int64)
 def collate(batch):
     return tuple(zip(*batch, strict=True))
 
@@ -143,8 +160,6 @@ def evaluate(model, loader, rows, proprio, geometry, targets, device):
         "episode_macro_all_box_recall50": float(np.mean([v["all_hits50"] / v["all_total"] for v in valid])),
         "micro_target_recall50": sum(v["target_hits50"] for v in valid) / sum(v["target_total"] for v in valid),
     }
-
-
 def parse_args():
     parser = argparse.ArgumentParser()
     for name in ("manifest", "proprio_dataset", "router_dataset", "output_dir"):
@@ -155,6 +170,13 @@ def parse_args():
     parser.add_argument("--learning-rate", type=float, default=1e-4)
     parser.add_argument("--max-train-rows", type=int)
     parser.add_argument("--max-eval-rows", type=int)
+    parser.add_argument("--train-episodes", type=Path)
+    parser.add_argument("--validation-episodes", type=Path)
+    parser.add_argument("--heldout-episodes", type=Path)
+    parser.add_argument("--fold", type=int)
+    parser.add_argument("--fold-assignment-sha256")
+    parser.add_argument("--oof-plan-sha256")
+    parser.add_argument("--selected-epoch", type=int)
     return parser.parse_args()
 
 
@@ -183,9 +205,27 @@ def main():
     episode_names = [str(x) for x in proprio["episode_names"]]
     geometry = router["geometry"]
     targets = router["targets"]
-    train = np.flatnonzero((proprio["split_ids"] == 0) & (proprio["frame_indices"] % 3 == 0))
-    validation = np.flatnonzero(proprio["split_ids"] == 1)
-    test = np.flatnonzero(proprio["split_ids"] == 2)
+    oof = any(value is not None for value in (args.train_episodes, args.validation_episodes, args.heldout_episodes))
+    train_episode_names = None
+    validation_episode_names = None
+    heldout_episode_names = None
+    if oof:
+        if any(value is None for value in (args.train_episodes, args.validation_episodes, args.heldout_episodes)):
+            raise ValueError("OOF detector runs require train, validation, and heldout episode lists")
+        train_episode_names, train_all_rows = rows_for_episode_list(
+            proprio, episode_names, args.train_episodes, "train episodes"
+        )
+        validation_episode_names, validation = rows_for_episode_list(
+            proprio, episode_names, args.validation_episodes, "validation episodes"
+        )
+        heldout_episode_names, test = rows_for_episode_list(
+            proprio, episode_names, args.heldout_episodes, "heldout episodes"
+        )
+        train = train_all_rows[proprio["frame_indices"][train_all_rows] % 3 == 0]
+    else:
+        train = np.flatnonzero((proprio["split_ids"] == 0) & (proprio["frame_indices"] % 3 == 0))
+        validation = np.flatnonzero(proprio["split_ids"] == 1)
+        test = np.flatnonzero(proprio["split_ids"] == 2)
     if args.max_train_rows:
         train = train[: args.max_train_rows]
     if args.max_eval_rows:
@@ -213,6 +253,9 @@ def main():
     history = []
     best = -1.0
     best_path = args.output_dir / "best.pt"
+    selected_path = args.output_dir / "selected.pt"
+    if args.selected_epoch is not None and not 1 <= args.selected_epoch <= args.epochs:
+        raise ValueError("selected-epoch must be within the trained epoch range")
     baseline = evaluate(model, loaders["validation"], validation, proprio, geometry, targets, device)
     for epoch in range(1, args.epochs + 1):
         model.train()
@@ -235,23 +278,36 @@ def main():
         metrics = evaluate(model, loaders["validation"], validation, proprio, geometry, targets, device)
         history.append({"epoch": epoch, "train_loss": total / samples, "validation": metrics})
         print(json.dumps(history[-1]), flush=True)
+        checkpoint_payload = {
+            "format_version": "class_agnostic_proposal_v1",
+            "manifest_sha256": expected,
+            "epoch": epoch,
+            "orientation": ORIENTATION,
+            "flip_contract": FLIP_CONTRACT,
+            "future_frame_inputs": False,
+            "source_views": list(SOURCE_VIEW_NAMES),
+            "openpi_views": list(OPENPI_VIEW_NAMES),
+            "view_mapping": VIEW_MAPPING,
+            "state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
+            "oof": oof,
+            "fold": args.fold,
+            "fold_assignment_sha256": args.fold_assignment_sha256,
+            "oof_plan_sha256": args.oof_plan_sha256,
+            "train_episodes_sha256": episode_sha256(train_episode_names) if train_episode_names else None,
+            "validation_episodes_sha256": episode_sha256(validation_episode_names) if validation_episode_names else None,
+            "heldout_episodes_sha256": episode_sha256(heldout_episode_names) if heldout_episode_names else None,
+            "train_episode_count": len(train_episode_names) if train_episode_names else None,
+            "heldout_episode_count": len(heldout_episode_names) if heldout_episode_names else None,
+        }
+        if args.selected_epoch == epoch:
+            torch.save(checkpoint_payload, selected_path)
         if metrics["episode_macro_target_recall50"] > best:
             best = metrics["episode_macro_target_recall50"]
-            torch.save(
-                {
-                    "format_version": "class_agnostic_proposal_v1",
-                    "manifest_sha256": expected,
-                    "epoch": epoch,
-                    "orientation": ORIENTATION,
-                    "flip_contract": FLIP_CONTRACT,
-                    "future_frame_inputs": False,
-                    "source_views": list(SOURCE_VIEW_NAMES),
-                    "openpi_views": list(OPENPI_VIEW_NAMES),
-                    "view_mapping": VIEW_MAPPING,
-                    "state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
-                },
-                best_path,
-            )
+            torch.save(checkpoint_payload, best_path)
+    if args.selected_epoch is not None:
+        if not selected_path.is_file():
+            raise RuntimeError(f"Selected detector epoch was not saved: {args.selected_epoch}")
+        best_path = selected_path
     checkpoint = torch.load(best_path, map_location=device, weights_only=False)
     model.load_state_dict(checkpoint["state_dict"], strict=True)
     test_metrics = evaluate(model, loaders["test"], test, proprio, geometry, targets, device)
@@ -264,6 +320,16 @@ def main():
         **orientation_fields(),
         "status": "PASS" if all(gates.values()) else "FAIL",
         "manifest_sha256": expected,
+        "oof": oof,
+        "train_episodes": train_episode_names,
+        "validation_episodes": validation_episode_names,
+        "heldout_episodes": heldout_episode_names,
+        "train_episodes_sha256": episode_sha256(train_episode_names) if train_episode_names else None,
+        "validation_episodes_sha256": episode_sha256(validation_episode_names) if validation_episode_names else None,
+        "heldout_episodes_sha256": episode_sha256(heldout_episode_names) if heldout_episode_names else None,
+        "fold": args.fold,
+        "fold_assignment_sha256": args.fold_assignment_sha256,
+        "oof_plan_sha256": args.oof_plan_sha256,
         "object_name_inputs": False,
         "train_rows": len(train),
         "validation_rows": len(validation),

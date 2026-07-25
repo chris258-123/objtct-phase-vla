@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Train the episode-recurrent object-addressed progress query."""
 
 from __future__ import annotations
@@ -18,7 +18,10 @@ from openpi.training.progress_query import ObjectProgressQuery
 from openpi.training.progress_query import ProgressQueryConfig
 from openpi.training.progress_query import progress_query_loss
 from openpi.training.progress_query_data import ProgressEpisodeBatch
+from openpi.training.progress_query_data import ProgressNormalization
 from openpi.training.progress_query_data import ProgressQuerySources
+from object_progress_oof import episode_sha256
+from object_progress_oof import load_episode_list
 
 
 def parse_args() -> argparse.Namespace:
@@ -45,7 +48,55 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--max-train-episodes", type=int)
     parser.add_argument("--max-val-episodes", type=int)
+    parser.add_argument("--train-episodes", type=Path)
+    parser.add_argument("--validation-episodes", type=Path)
+    parser.add_argument("--heldout-episodes", type=Path)
+    parser.add_argument("--fold", type=int)
+    parser.add_argument("--fold-assignment-sha256")
+    parser.add_argument("--oof-plan-sha256")
+    parser.add_argument("--selected-epoch", type=int)
     return parser.parse_args()
+
+
+def source_episode_name_map(sources: ProgressQuerySources) -> dict[str, int]:
+    result = {}
+    for episode_id, rows in sources.episode_ranges.items():
+        sidecar_row = int(sources.sidecar_rows[rows[0]])
+        episode_name = sources.sidecar.sample_ids[sidecar_row].rsplit("/", 1)[0]
+        if episode_name in result:
+            raise ValueError(f"Duplicate source episode name: {episode_name}")
+        result[episode_name] = int(episode_id)
+    return result
+
+def normalization_for_episode_ids(
+    sources: ProgressQuerySources, episode_ids: list[int]
+) -> ProgressNormalization:
+    rows = np.concatenate([sources.episode_ranges[episode] for episode in episode_ids]).astype(np.int64)
+    source_rows = np.asarray(sources.source_rows[rows])
+    proprio = sources.full_proprio[source_rows]
+    valid_action = np.asarray(sources.index.arrays["previous_action_valid"][rows])
+    actions = np.asarray(sources.index.arrays["previous_actions"][rows][valid_action], dtype=np.float32)
+    geometry = sources.tracked_geometry[source_rows]
+    visible_geometry = geometry[sources.tracked_slot_mask[source_rows]]
+    return ProgressNormalization(
+        proprio_mean=proprio.mean(axis=0),
+        proprio_std=np.maximum(proprio.std(axis=0), 1e-6),
+        action_mean=actions.mean(axis=0),
+        action_std=np.maximum(actions.std(axis=0), 1e-6),
+        geometry_mean=visible_geometry.mean(axis=0),
+        geometry_std=np.maximum(visible_geometry.std(axis=0), 1e-6),
+    )
+
+
+def resolve_episode_ids(
+    sources: ProgressQuerySources, path: Path, label: str
+) -> tuple[list[str], list[int]]:
+    names = load_episode_list(path)
+    by_name = source_episode_name_map(sources)
+    unknown = sorted(set(names) - set(by_name))
+    if unknown:
+        raise ValueError(f"{label} contains episodes absent from query sources: {unknown[:3]}")
+    return names, [by_name[name] for name in names]
 
 
 def _tensor(value: np.ndarray, device: torch.device) -> torch.Tensor:
@@ -220,10 +271,31 @@ def main() -> None:
         learned_slots_report_path=args.learned_slots_report,
         tracked_slots_path=args.tracked_slots,
     )
-    normalization = sources.normalization()
+    if args.train_episodes is not None or args.validation_episodes is not None or args.heldout_episodes is not None:
+        if args.train_episodes is None or args.validation_episodes is None or args.heldout_episodes is None:
+            raise ValueError("OOF Query runs require train, validation, and heldout episode lists")
+        train_names, train_episodes = resolve_episode_ids(sources, args.train_episodes, "train episodes")
+        validation_names, val_episodes = resolve_episode_ids(
+            sources, args.validation_episodes, "validation episodes"
+        )
+        heldout_names, heldout_episodes = resolve_episode_ids(sources, args.heldout_episodes, "heldout episodes")
+        if args.fold is None or args.oof_plan_sha256 is None or args.fold_assignment_sha256 is None:
+            raise ValueError("OOF Query runs require fold and plan provenance")
+        groups = (set(train_names), set(validation_names), set(heldout_names))
+        if groups[0] & groups[1] or groups[0] & groups[2] or groups[1] & groups[2]:
+            raise ValueError("OOF Query episode groups overlap")
+        if set.union(*groups) != set(source_episode_name_map(sources)):
+            raise ValueError("OOF Query episode groups do not cover the authenticated release")
+        if args.max_train_episodes is not None or args.max_val_episodes is not None:
+            raise ValueError("OOF Query runs cannot truncate authenticated episode groups")
+        normalization = normalization_for_episode_ids(sources, train_episodes)
+    else:
+        train_names = validation_names = heldout_names = None
+        heldout_episodes = []
+        normalization = sources.normalization()
+        train_episodes = sources.episode_ids(0)
+        val_episodes = sources.episode_ids(1)
     source_fingerprints = sources.source_fingerprints()
-    train_episodes = sources.episode_ids(0)
-    val_episodes = sources.episode_ids(1)
     if args.max_train_episodes is not None:
         train_episodes = train_episodes[: args.max_train_episodes]
     if args.max_val_episodes is not None:
@@ -244,6 +316,16 @@ def main() -> None:
         "seed": args.seed,
         "train_episodes": len(train_episodes),
         "val_episodes": len(val_episodes),
+        "oof": args.train_episodes is not None,
+        "fold": args.fold,
+        "fold_assignment_sha256": args.fold_assignment_sha256,
+        "oof_plan_sha256": args.oof_plan_sha256,
+        "train_episodes_sha256": episode_sha256(train_names) if train_names is not None else None,
+        "validation_episodes_sha256": episode_sha256(validation_names) if validation_names is not None else None,
+        "heldout_episodes_sha256": episode_sha256(heldout_names) if heldout_names is not None else None,
+        "train_episode_names": train_names,
+        "validation_episode_names": validation_names,
+        "heldout_episode_names": heldout_names,
     }
     args.output_dir.mkdir(parents=True, exist_ok=False)
     write_json(args.output_dir / "run_config.json", run_config)
@@ -253,6 +335,9 @@ def main() -> None:
     rng = np.random.default_rng(args.seed)
     history = []
     best_score = (-1.0, -1.0, -1.0)
+    selected_path = args.output_dir / "selected.pt"
+    if args.selected_epoch is not None and not 1 <= args.selected_epoch <= args.epochs:
+        raise ValueError("selected-epoch must be within the trained epoch range")
     for epoch in range(1, args.epochs + 1):
         model.train()
         order = np.asarray(train_episodes)
@@ -306,6 +391,17 @@ def main() -> None:
             source_fingerprints=source_fingerprints,
             metrics=record,
         )
+        if args.selected_epoch == epoch:
+            save_checkpoint(
+                selected_path,
+                model=model,
+                optimizer=optimizer,
+                epoch=epoch,
+                config=run_config,
+                normalization=normalization.as_dict(),
+                source_fingerprints=source_fingerprints,
+                metrics=record,
+            )
         score = (
             float(val_metrics["primitive_macro_f1"]),
             float(val_metrics["transition_f1"]),
@@ -324,6 +420,8 @@ def main() -> None:
                 metrics=record,
             )
         print(json.dumps(record, sort_keys=True), flush=True)
+    if args.selected_epoch is not None and not selected_path.is_file():
+        raise RuntimeError(f"Selected Query epoch was not saved: {args.selected_epoch}")
 
 
 if __name__ == "__main__":
