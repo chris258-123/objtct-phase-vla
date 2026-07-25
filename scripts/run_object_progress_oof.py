@@ -184,7 +184,9 @@ def main() -> None:
     output_root.mkdir(parents=True, exist_ok=True)
     stage_rank = {"plan": 0, "detectors": 1, "perception": 2, "query": 3, "sidecars": 4}
     start_rank = 0 if args.start_stage == "all" else stage_rank[args.start_stage]
-    enabled = lambda stage: start_rank <= stage_rank[stage]
+    # ``all`` runs the complete pipeline; named stages are isolated so each
+    # downstream artifact can be validated before the next stage starts.
+    enabled = lambda stage: start_rank == 0 or stage_rank[stage] == start_rank
     plan_path = output_root / "plan.json"
     if enabled("plan"):
         plan = build_plan(
