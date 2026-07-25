@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -12,7 +13,11 @@ import pytest
 
 from openpi.training.progress_sidecar import file_sha256
 from scripts import extract_object_progress_pi05_features as extractor
+from scripts.extract_object_progress_pi05_features import checkpoint_params_fingerprint
+from scripts.extract_object_progress_pi05_features import flush_features_and_write_progress
 from scripts.extract_object_progress_pi05_features import publish_feature_summary
+from scripts.extract_object_progress_pi05_features import validate_resume_progress
+from scripts.extract_object_progress_pi05_features import validate_resume_summary
 
 
 @pytest.mark.parametrize(
@@ -120,6 +125,9 @@ def test_fresh_run_atomically_resets_stale_progress_before_model_load(tmp_path: 
         max_episodes=None,
         resume=False,
     )
+    (args.checkpoint / "params").mkdir(parents=True)
+    (args.checkpoint / "params" / "weights").write_bytes(b"weights")
+    checkpoint_params_sha256 = checkpoint_params_fingerprint(args.checkpoint)
     monkeypatch.setattr(extractor, "parse_args", lambda: args)
 
     def stop_after_reset(_checkpoint: Path):
@@ -136,4 +144,91 @@ def test_fresh_run_atomically_resets_stale_progress_before_model_load(tmp_path: 
         "completed_rows": 0,
         "total_episodes": 1,
         "total_rows": 3,
+        "checkpoint_params_sha256": checkpoint_params_sha256,
     }
+
+
+def _valid_progress(checkpoint_params_sha256: str) -> dict:
+    return {
+        "manifest_sha256": "a" * 64,
+        "selection_sha256": "b" * 64,
+        "completed_episodes": 1,
+        "completed_rows": 3,
+        "total_episodes": 2,
+        "total_rows": 7,
+        "checkpoint_params_sha256": checkpoint_params_sha256,
+    }
+
+
+def test_validate_resume_progress_binds_episode_offsets_and_checkpoint() -> None:
+    checkpoint_params_sha256 = "c" * 64
+    progress = _valid_progress(checkpoint_params_sha256)
+    assert (
+        validate_resume_progress(
+            progress,
+            manifest_sha256="a" * 64,
+            selection_sha256="b" * 64,
+            episode_offsets=[0, 3, 7],
+            checkpoint_params_sha256=checkpoint_params_sha256,
+        )
+        == 1
+    )
+    for field, value in (
+        ("completed_rows", 2),
+        ("total_rows", 6),
+        ("completed_episodes", 3),
+        ("checkpoint_params_sha256", "d" * 64),
+    ):
+        invalid = copy.deepcopy(progress)
+        invalid[field] = value
+        with pytest.raises(ValueError, match="Resume"):
+            validate_resume_progress(
+                invalid,
+                manifest_sha256="a" * 64,
+                selection_sha256="b" * 64,
+                episode_offsets=[0, 3, 7],
+                checkpoint_params_sha256=checkpoint_params_sha256,
+            )
+
+
+def test_checkpoint_params_fingerprint_is_content_and_path_deterministic(tmp_path: Path) -> None:
+    checkpoint = tmp_path / "checkpoint"
+    params = checkpoint / "params"
+    (params / "nested").mkdir(parents=True)
+    (params / "weights").write_bytes(b"weights")
+    (params / "nested" / "metadata").write_bytes(b"metadata")
+    first = checkpoint_params_fingerprint(checkpoint)
+    second = checkpoint_params_fingerprint(checkpoint)
+    assert first == second
+    (params / "nested" / "metadata").write_bytes(b"changed")
+    assert checkpoint_params_fingerprint(checkpoint) != first
+
+
+def test_validate_resume_summary_binds_checkpoint_fingerprint() -> None:
+    checkpoint_params_sha256 = "c" * 64
+    validate_resume_summary(
+        {"status": "IN_PROGRESS", "checkpoint_params_sha256": checkpoint_params_sha256},
+        checkpoint_params_sha256=checkpoint_params_sha256,
+    )
+    with pytest.raises(ValueError, match="summary"):
+        validate_resume_summary(
+            {"status": "IN_PROGRESS", "checkpoint_params_sha256": "d" * 64},
+            checkpoint_params_sha256=checkpoint_params_sha256,
+        )
+
+
+def test_flush_precedes_atomic_progress_write(monkeypatch, tmp_path: Path) -> None:
+    events = []
+
+    class Features:
+        def flush(self) -> None:
+            events.append("flush")
+
+    monkeypatch.setattr(
+        extractor,
+        "write_json_atomic",
+        lambda path, payload: events.append(("write", path, payload)),
+    )
+    flush_features_and_write_progress(Features(), tmp_path / "progress.json", {"ok": True})
+    assert events[0] == "flush"
+    assert events[1][0] == "write"

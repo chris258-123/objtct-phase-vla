@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 import hashlib
 import json
 from pathlib import Path
@@ -25,6 +26,15 @@ from openpi.training import config as config_lib
 from openpi.training.progress_sidecar import file_sha256
 
 VIEWS = SOURCE_VIEW_NAMES
+PROGRESS_FIELDS = {
+    "manifest_sha256",
+    "selection_sha256",
+    "completed_episodes",
+    "completed_rows",
+    "total_episodes",
+    "total_rows",
+    "checkpoint_params_sha256",
+}
 
 
 @nnx.jit
@@ -67,6 +77,69 @@ def write_json_atomic(path: Path, payload: dict) -> None:
     temporary.replace(path)
 
 
+def checkpoint_params_fingerprint(checkpoint: Path) -> str:
+    """Hash the deterministic relative-file/content inventory under params."""
+    params_dir = (checkpoint / "params").expanduser().resolve()
+    if not params_dir.is_dir():
+        raise ValueError(f"pi0.5 checkpoint params directory is missing: {params_dir}")
+    files = sorted(path for path in params_dir.rglob("*") if path.is_file())
+    if not files:
+        raise ValueError(f"pi0.5 checkpoint params directory is empty: {params_dir}")
+    digest = hashlib.sha256()
+    for path in files:
+        relative = path.relative_to(params_dir).as_posix().encode("utf-8")
+        digest.update(len(relative).to_bytes(8, "big"))
+        digest.update(relative)
+        digest.update(path.stat().st_size.to_bytes(16, "big"))
+        digest.update(bytes.fromhex(file_sha256(path)))
+    return digest.hexdigest()
+
+
+def validate_resume_progress(
+    progress: object,
+    *,
+    manifest_sha256: str,
+    selection_sha256: str,
+    episode_offsets: Sequence[int],
+    checkpoint_params_sha256: str,
+) -> int:
+    if not isinstance(progress, dict) or set(progress) != PROGRESS_FIELDS:
+        raise ValueError("Resume progress violates the exact feature-progress schema")
+    if progress["manifest_sha256"] != manifest_sha256:
+        raise ValueError("Resume manifest fingerprint differs")
+    if progress["selection_sha256"] != selection_sha256:
+        raise ValueError("Resume episode selection differs")
+    if progress["checkpoint_params_sha256"] != checkpoint_params_sha256:
+        raise ValueError("Resume pi0.5 checkpoint params fingerprint differs")
+    total_episodes = len(episode_offsets) - 1
+    total_rows = episode_offsets[-1]
+    for field in ("completed_episodes", "completed_rows", "total_episodes", "total_rows"):
+        value = progress[field]
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError(f"Resume progress {field} must be a non-negative integer")
+    if progress["total_episodes"] != total_episodes:
+        raise ValueError("Resume progress total_episodes differs from selected episode offsets")
+    if progress["total_rows"] != total_rows:
+        raise ValueError("Resume progress total_rows differs from selected episode offsets")
+    completed_episodes = progress["completed_episodes"]
+    if completed_episodes > total_episodes:
+        raise ValueError("Resume progress completed_episodes exceeds total_episodes")
+    expected_rows = episode_offsets[completed_episodes]
+    if progress["completed_rows"] != expected_rows:
+        raise ValueError("Resume progress completed_rows is not the completed episode offset")
+    return completed_episodes
+
+
+def validate_resume_summary(summary: object, *, checkpoint_params_sha256: str) -> None:
+    if not isinstance(summary, dict) or summary.get("checkpoint_params_sha256") != checkpoint_params_sha256:
+        raise ValueError("Resume feature summary has a different pi0.5 checkpoint params fingerprint")
+
+
+def flush_features_and_write_progress(features: np.ndarray, path: Path, payload: dict) -> None:
+    features.flush()
+    write_json_atomic(path, payload)
+
+
 def publish_feature_summary(
     path: Path,
     summary: dict,
@@ -85,26 +158,6 @@ def publish_feature_summary(
     print(json.dumps(report, indent=2), flush=True)
     if status != "PASS":
         raise SystemExit(1)
-
-
-def resume_progress_is_valid(path: Path) -> bool:
-    if not path.is_file():
-        return False
-    try:
-        progress = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return False
-    return all(
-        field in progress
-        for field in (
-            "manifest_sha256",
-            "selection_sha256",
-            "completed_episodes",
-            "completed_rows",
-            "total_episodes",
-            "total_rows",
-        )
-    )
 
 
 def memmap_stats(array: np.ndarray, chunk_size: int = 4096) -> tuple[bool, float, float]:
@@ -130,7 +183,10 @@ def main() -> None:
     summary_path = output_dir / "feature_summary.json"
     feature_path = output_dir / "visual_features.float16.npy"
     progress_path = output_dir / "feature_progress.json"
-    resume_existing = args.resume and feature_path.is_file() and resume_progress_is_valid(progress_path)
+    resume_existing = args.resume and feature_path.is_file() and progress_path.is_file()
+    previous_summary = None
+    if resume_existing:
+        previous_summary = json.loads(summary_path.read_text(encoding="utf-8"))
     write_json_atomic(summary_path, {"status": "IN_PROGRESS"})
     if not resume_existing:
         write_json_atomic(progress_path, {"completed_episodes": 0, "completed_rows": 0})
@@ -145,17 +201,36 @@ def main() -> None:
 
     by_episode = {item["episode"]: item for item in manifest["items"] if item["training_eligible"]}
     selected_names = episode_names[: args.max_episodes] if args.max_episodes else episode_names
-    selected_rows = int(sum(by_episode[name]["num_frames"] for name in selected_names))
     selection_sha256 = hashlib.sha256("\n".join(selected_names).encode()).hexdigest()
+    episode_offsets = [0]
+    for name in selected_names:
+        episode_offsets.append(episode_offsets[-1] + by_episode[name]["num_frames"])
+    selected_rows = episode_offsets[-1]
+    checkpoint_params_sha256 = checkpoint_params_fingerprint(args.checkpoint)
+    if resume_existing:
+        validate_resume_summary(previous_summary, checkpoint_params_sha256=checkpoint_params_sha256)
+    write_json_atomic(
+        summary_path,
+        {
+            "status": "IN_PROGRESS",
+            "manifest_sha256": manifest["manifest_sha256"],
+            "selection_sha256": selection_sha256,
+            "episodes": len(selected_names),
+            "rows": selected_rows,
+            "checkpoint_params_sha256": checkpoint_params_sha256,
+        },
+    )
 
     completed_episodes = 0
     if resume_existing:
         progress = json.loads(progress_path.read_text(encoding="utf-8"))
-        if progress["manifest_sha256"] != manifest["manifest_sha256"]:
-            raise ValueError("Resume manifest fingerprint differs")
-        if progress["selection_sha256"] != selection_sha256:
-            raise ValueError("Resume episode selection differs")
-        completed_episodes = int(progress["completed_episodes"])
+        completed_episodes = validate_resume_progress(
+            progress,
+            manifest_sha256=manifest["manifest_sha256"],
+            selection_sha256=selection_sha256,
+            episode_offsets=episode_offsets,
+            checkpoint_params_sha256=checkpoint_params_sha256,
+        )
         features = np.load(feature_path, mmap_mode="r+")
         if features.shape != (selected_rows, len(VIEWS), 2048) or features.dtype != np.float16:
             raise ValueError(f"Resume feature file has unexpected shape or dtype: {features.shape}, {features.dtype}")
@@ -166,8 +241,8 @@ def main() -> None:
             dtype=np.float16,
             shape=(selected_rows, len(VIEWS), 2048),
         )
-        features.flush()
-        write_json_atomic(
+        flush_features_and_write_progress(
+            features,
             progress_path,
             {
                 "manifest_sha256": manifest["manifest_sha256"],
@@ -176,13 +251,10 @@ def main() -> None:
                 "completed_rows": 0,
                 "total_episodes": len(selected_names),
                 "total_rows": selected_rows,
+                "checkpoint_params_sha256": checkpoint_params_sha256,
             },
         )
     model, max_token_len = load_model(args.checkpoint)
-
-    episode_offsets = [0]
-    for name in selected_names:
-        episode_offsets.append(episode_offsets[-1] + by_episode[name]["num_frames"])
 
     group_start = completed_episodes
     while group_start < len(selected_names):
@@ -237,7 +309,8 @@ def main() -> None:
                 flush_pending()
 
         cursor = episode_offsets[group_end]
-        write_json_atomic(
+        flush_features_and_write_progress(
+            features,
             progress_path,
             {
                 "manifest_sha256": manifest["manifest_sha256"],
@@ -246,9 +319,9 @@ def main() -> None:
                 "completed_rows": cursor,
                 "total_episodes": len(selected_names),
                 "total_rows": selected_rows,
+                "checkpoint_params_sha256": checkpoint_params_sha256,
             },
         )
-        features.flush()
         print(f"episodes={group_end}/{len(selected_names)} rows={cursor}/{selected_rows}", flush=True)
         group_start = group_end
 
@@ -268,6 +341,7 @@ def main() -> None:
 
     summary = {
         "checkpoint": str(args.checkpoint),
+        "checkpoint_params_sha256": checkpoint_params_sha256,
         "manifest_sha256": manifest["manifest_sha256"],
         "episodes": len(selected_names),
         "rows": selected_rows,
