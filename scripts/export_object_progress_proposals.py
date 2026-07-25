@@ -180,7 +180,7 @@ def main() -> None:
 
     coverage = matched_target_counts.sum() / max(int(target_counts.sum()), 1)
     gates = {
-        "target_coverage50_ge_0_90": coverage >= MIN_TARGET_COVERAGE50,
+        "target_coverage50_ge_0_90": bool(coverage >= MIN_TARGET_COVERAGE50),
         "rows_complete": len(rows) == row_count,
     }
     report = {
