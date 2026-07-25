@@ -1,10 +1,14 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 from openpi.training.progress_query_data import aggregate_query_transitions
+from openpi.training.progress_query_data import authenticate_frozen_feature_files
 from openpi.training.progress_query_data import causal_history_rows
 from openpi.training.progress_query_data import fixed_query_positions
 from openpi.training.progress_query_data import gather_tracked_slot_features
+from openpi.training.progress_sidecar import file_sha256
 
 
 def test_fixed_queries_use_right_aligned_causal_history():
@@ -48,3 +52,24 @@ def test_tracked_slot_gather_rejects_future_memory():
     mask[0, 0] = True
     with pytest.raises(ValueError, match="future-frame"):
         gather_tracked_slot_features(learned, sources, mask, np.asarray([1]))
+
+
+@pytest.mark.parametrize("tampered", ["visual_features", "language_features"])
+def test_frozen_feature_summary_rejects_hash_mismatch(tmp_path: Path, tampered: str) -> None:
+    paths = {
+        "visual_features": tmp_path / "visual_features.float16.npy",
+        "language_features": tmp_path / "language_features.float16.npy",
+    }
+    for name, path in paths.items():
+        path.write_bytes(name.encode())
+    report = {
+        "status": "PASS",
+        **{f"{name}_sha256": file_sha256(path) for name, path in paths.items()},
+    }
+    assert authenticate_frozen_feature_files(report, paths["visual_features"], paths["language_features"]) == {
+        name: file_sha256(path) for name, path in paths.items()
+    }
+
+    paths[tampered].write_bytes(b"tampered")
+    with pytest.raises(ValueError, match=tampered):
+        authenticate_frozen_feature_files(report, paths["visual_features"], paths["language_features"])

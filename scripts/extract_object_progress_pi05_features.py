@@ -22,6 +22,7 @@ from openpi.models import model as model_lib
 from openpi.models import tokenizer as tokenizer_lib
 from openpi.shared import image_tools
 from openpi.training import config as config_lib
+from openpi.training.progress_sidecar import file_sha256
 
 VIEWS = SOURCE_VIEW_NAMES
 
@@ -66,13 +67,44 @@ def write_json_atomic(path: Path, payload: dict) -> None:
     temporary.replace(path)
 
 
-def publish_feature_summary(path: Path, summary: dict) -> None:
+def publish_feature_summary(
+    path: Path,
+    summary: dict,
+    *,
+    visual_features_path: Path,
+    language_features_path: Path,
+) -> None:
     status = "PASS" if summary["visual_finite"] and summary["language_finite"] else "FAIL"
-    report = {**summary, "status": status}
+    report = {
+        **summary,
+        "status": status,
+        "visual_features_sha256": file_sha256(visual_features_path),
+        "language_features_sha256": file_sha256(language_features_path),
+    }
     write_json_atomic(path, report)
     print(json.dumps(report, indent=2), flush=True)
     if status != "PASS":
         raise SystemExit(1)
+
+
+def resume_progress_is_valid(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    try:
+        progress = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return False
+    return all(
+        field in progress
+        for field in (
+            "manifest_sha256",
+            "selection_sha256",
+            "completed_episodes",
+            "completed_rows",
+            "total_episodes",
+            "total_rows",
+        )
+    )
 
 
 def memmap_stats(array: np.ndarray, chunk_size: int = 4096) -> tuple[bool, float, float]:
@@ -93,6 +125,16 @@ def memmap_stats(array: np.ndarray, chunk_size: int = 4096) -> tuple[bool, float
 
 def main() -> None:
     args = parse_args()
+    output_dir = args.output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+    summary_path = output_dir / "feature_summary.json"
+    feature_path = output_dir / "visual_features.float16.npy"
+    progress_path = output_dir / "feature_progress.json"
+    resume_existing = args.resume and feature_path.is_file() and resume_progress_is_valid(progress_path)
+    write_json_atomic(summary_path, {"status": "IN_PROGRESS"})
+    if not resume_existing:
+        write_json_atomic(progress_path, {"completed_episodes": 0, "completed_rows": 0})
+
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     proprio = np.load(args.proprio_dataset, allow_pickle=False)
     episode_names = proprio["episode_names"].tolist()
@@ -105,14 +147,9 @@ def main() -> None:
     selected_names = episode_names[: args.max_episodes] if args.max_episodes else episode_names
     selected_rows = int(sum(by_episode[name]["num_frames"] for name in selected_names))
     selection_sha256 = hashlib.sha256("\n".join(selected_names).encode()).hexdigest()
-    output_dir = args.output_dir
-    output_dir.mkdir(parents=True, exist_ok=True)
-    feature_path = output_dir / "visual_features.float16.npy"
-    progress_path = output_dir / "feature_progress.json"
 
-    model, max_token_len = load_model(args.checkpoint)
     completed_episodes = 0
-    if args.resume and progress_path.is_file() and feature_path.is_file():
+    if resume_existing:
         progress = json.loads(progress_path.read_text(encoding="utf-8"))
         if progress["manifest_sha256"] != manifest["manifest_sha256"]:
             raise ValueError("Resume manifest fingerprint differs")
@@ -122,13 +159,26 @@ def main() -> None:
         features = np.load(feature_path, mmap_mode="r+")
         if features.shape != (selected_rows, len(VIEWS), 2048) or features.dtype != np.float16:
             raise ValueError(f"Resume feature file has unexpected shape or dtype: {features.shape}, {features.dtype}")
-    else:
+    if not resume_existing:
         features = np.lib.format.open_memmap(
             feature_path,
             mode="w+",
             dtype=np.float16,
             shape=(selected_rows, len(VIEWS), 2048),
         )
+        features.flush()
+        write_json_atomic(
+            progress_path,
+            {
+                "manifest_sha256": manifest["manifest_sha256"],
+                "selection_sha256": selection_sha256,
+                "completed_episodes": 0,
+                "completed_rows": 0,
+                "total_episodes": len(selected_names),
+                "total_rows": selected_rows,
+            },
+        )
+    model, max_token_len = load_model(args.checkpoint)
 
     episode_offsets = [0]
     for name in selected_names:
@@ -233,7 +283,12 @@ def main() -> None:
         "language_finite": language_finite,
     }
     summary.update(orientation_fields())
-    publish_feature_summary(output_dir / "feature_summary.json", summary)
+    publish_feature_summary(
+        summary_path,
+        summary,
+        visual_features_path=feature_path,
+        language_features_path=language_path,
+    )
 
 
 if __name__ == "__main__":

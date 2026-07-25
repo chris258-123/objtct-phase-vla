@@ -69,7 +69,9 @@ def fixed_query_positions(frame_indices: np.ndarray, stride: int) -> np.ndarray:
     return np.arange(0, len(frame_indices), stride, dtype=np.int64)
 
 
-def causal_history_rows(source_rows: np.ndarray, query_positions: np.ndarray, history: int = HISTORY) -> tuple[np.ndarray, np.ndarray]:
+def causal_history_rows(
+    source_rows: np.ndarray, query_positions: np.ndarray, history: int = HISTORY
+) -> tuple[np.ndarray, np.ndarray]:
     if not np.array_equal(np.diff(source_rows), np.ones(max(len(source_rows) - 1, 0), dtype=source_rows.dtype)):
         raise ValueError("Progress-query source rows must be contiguous within an episode")
     rows = np.full((len(query_positions), history), -1, dtype=np.int64)
@@ -106,8 +108,27 @@ def gather_tracked_slot_features(
     if np.any(valid_sources // MAX_SLOTS > current_rows):
         raise ValueError("Tracked-slot memory contains a future-frame source")
     features = np.zeros((*source_indices.shape, learned_slots.shape[-1]), dtype=np.float32)
-    features[slot_mask] = np.asarray(learned_slots.reshape(-1, learned_slots.shape[-1])[valid_sources], dtype=np.float32)
+    features[slot_mask] = np.asarray(
+        learned_slots.reshape(-1, learned_slots.shape[-1])[valid_sources], dtype=np.float32
+    )
     return features
+
+
+def authenticate_frozen_feature_files(
+    report: dict,
+    visual_features_path: Path,
+    language_features_path: Path,
+) -> dict[str, str]:
+    if report.get("status") != "PASS":
+        raise ValueError("Frozen feature summary is not a released PASS artifact")
+    authenticated = {
+        "visual_features": file_sha256(visual_features_path),
+        "language_features": file_sha256(language_features_path),
+    }
+    for name, sha256 in authenticated.items():
+        if report.get(f"{name}_sha256") != sha256:
+            raise ValueError(f"Frozen feature summary {name} hash does not match its feature file")
+    return authenticated
 
 
 class ProgressQuerySources:
@@ -156,10 +177,15 @@ class ProgressQuerySources:
         if file_sha256(self.paths["tracked_slots"]) != self.index.report["tracked_slots_sha256"]:
             raise ValueError("Progress-query tracked-slot source hash differs from its index")
 
+        visual_report = json.loads(self.paths["visual_features_summary"].read_text(encoding="utf-8"))
+        feature_hashes = authenticate_frozen_feature_files(
+            visual_report,
+            self.paths["visual_features"],
+            self.paths["language_features"],
+        )
         self.visual_features = np.load(self.paths["visual_features"], mmap_mode="r")
         self.language_features = np.load(self.paths["language_features"], mmap_mode="r")
         self.learned_slots = np.load(self.paths["learned_slots"], mmap_mode="r")
-        visual_report = json.loads(self.paths["visual_features_summary"].read_text(encoding="utf-8"))
         learned_report = json.loads(self.paths["learned_slots_report"].read_text(encoding="utf-8"))
         legacy_rows = len(self.full_proprio)
         if (
@@ -177,6 +203,8 @@ class ProgressQuerySources:
             or visual_report.get("visual_shape") != [legacy_rows, 2, 2048]
             or visual_report.get("visual_dtype") != "float16"
             or visual_report.get("visual_finite") is not True
+            or visual_report.get("language_shape") != [40, 2048]
+            or visual_report.get("language_finite") is not True
         ):
             raise ValueError("Frozen visual feature summary does not authenticate its feature file")
         learned_slots_sha256 = file_sha256(self.paths["learned_slots"])
@@ -200,9 +228,7 @@ class ProgressQuerySources:
         self.task_indices = self.index.arrays["task_indices"]
         self.episode_indices = self.sidecar.array("episode_indices")[self.sidecar_rows]
         self.frame_indices = self.sidecar.array("frame_indices")[self.sidecar_rows]
-        unique_episodes, first_rows, counts = np.unique(
-            self.episode_indices, return_index=True, return_counts=True
-        )
+        unique_episodes, first_rows, counts = np.unique(self.episode_indices, return_index=True, return_counts=True)
         self.episode_ranges = {
             int(episode): np.arange(start, start + count, dtype=np.int64)
             for episode, start, count in zip(unique_episodes, first_rows, counts, strict=True)
@@ -220,14 +246,11 @@ class ProgressQuerySources:
             "proprio": self.index.report["proprio_sha256"],
             "tracked_slots": self.index.report["tracked_slots_sha256"],
             "learned_slots": learned_slots_sha256,
+            **feature_hashes,
         }
 
     def episode_ids(self, split_id: int) -> list[int]:
-        return [
-            episode
-            for episode, rows in self.episode_ranges.items()
-            if int(self.split_ids[rows[0]]) == split_id
-        ]
+        return [episode for episode, rows in self.episode_ranges.items() if int(self.split_ids[rows[0]]) == split_id]
 
     def normalization(self) -> ProgressNormalization:
         train_rows = np.flatnonzero(self.split_ids == 0)
@@ -284,17 +307,14 @@ class ProgressQuerySources:
         geometry[~slot_mask] = 0
         previous_action_valid = np.asarray(self.index.arrays["previous_action_valid"][query_rows])
         previous_action = (
-            np.asarray(self.index.arrays["previous_actions"][query_rows], dtype=np.float32)
-            - normalization.action_mean
+            np.asarray(self.index.arrays["previous_actions"][query_rows], dtype=np.float32) - normalization.action_mean
         ) / normalization.action_std
         previous_action[~previous_action_valid] = 0
         task_index = int(self.task_indices[query_rows[0]])
         language = np.repeat(
             np.asarray(self.language_features[task_index], dtype=np.float32)[None], len(positions), axis=0
         )
-        transition = aggregate_query_transitions(
-            np.asarray(self.sidecar.array("transition")[sidecar_rows]), positions
-        )
+        transition = aggregate_query_transitions(np.asarray(self.sidecar.array("transition")[sidecar_rows]), positions)
         episode_key = self.sidecar.sample_ids[int(query_sidecar_rows[0])].rsplit("/", 1)[0]
         return ProgressEpisodeBatch(
             episode_index=episode_index,
