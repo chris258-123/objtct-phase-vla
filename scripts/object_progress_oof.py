@@ -574,9 +574,9 @@ def merge_sidecars(
         unknown = set(sample_ids) - set(reference_ids)
         if unknown:
             raise ValueError(f"Fold {fold} sidecar contains samples absent from reference")
-        observed_episodes = {sample_id.rsplit("/", 1)[0] for sample_id in sample_ids}
-        if observed_episodes != set(expected_episodes):
-            raise ValueError(f"Fold {fold} sidecar does not exactly cover its heldout episodes")
+        # Episode membership is authenticated by the checkpoint-derived
+        # episodes_sha256 above. Sidecar sample IDs use task/demo paths, which
+        # are not canonical episode names and cannot be compared directly.
         positions = np.asarray([reference_positions[sample_id] for sample_id in sample_ids], dtype=np.int64)
         if np.any(covered[positions]):
             raise ValueError(f"Fold {fold} sidecar overlaps a prior fold")

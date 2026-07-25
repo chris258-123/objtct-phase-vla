@@ -224,12 +224,18 @@ def _write_sidecar(
 def test_merge_sidecars_has_exact_sample_union(tmp_path: Path) -> None:
     _episodes, _proprio, plan_path, plan = _fixtures(tmp_path)
     reference = tmp_path / "reference_sidecar"
-    reference_ids = [f"suite/{index:04d}/{frame}" for index in range(10) for frame in range(2)]
+    reference_ids = [
+        f"task_path/{index:04d}/demo_0/{frame}" for index in range(10) for frame in range(2)
+    ]
     _write_sidecar(reference, reference_ids, 0)
     shard_paths = {}
     for record in plan["folds_detail"]:
         fold = record["fold"]
-        ids = [f"{episode}/{frame}" for episode in record["heldout_episodes"] for frame in range(2)]
+        ids = [
+            f"task_path/{episode.rsplit('/', 1)[1]}/demo_0/{frame}"
+            for episode in record["heldout_episodes"]
+            for frame in range(2)
+        ]
         shard_paths[fold] = tmp_path / f"sidecar_{fold}"
         _write_sidecar(
             shard_paths[fold],
