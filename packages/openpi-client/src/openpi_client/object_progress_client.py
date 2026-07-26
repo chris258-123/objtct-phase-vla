@@ -83,17 +83,21 @@ class ObjectProgressClientPolicy(base_policy.BasePolicy):
             raise RuntimeError("start_episode must be called before inference")
         if self._request_index > 0 and not self._executed_since_query:
             raise RuntimeError("A new policy query requires an actually executed action since the previous query")
+        data = dict(obs)
+        decode_action = data.pop("decode_action", True)
+        if type(decode_action) is not bool:
+            raise ValueError("decode_action must be a bool")
         base, valid = self._pad(self._base)
         wrist, wrist_valid = self._pad(self._wrist)
         state, state_valid = self._pad(self._state)
         if not np.array_equal(valid, wrist_valid) or not np.array_equal(valid, state_valid):
             raise RuntimeError("Camera and state history lengths diverged")
-        data = dict(obs)
         data["object_progress"] = {
             "version": PROTOCOL_VERSION,
             "episode_id": self._episode_id,
             "reset": self._must_reset,
             "request_index": self._request_index,
+            "decode_action": decode_action,
             "previous_action": self._previous_action.copy(),
             "previous_action_valid": self._previous_action_valid,
             "camera_order": list(CAMERA_ORDER),

@@ -295,7 +295,26 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                 base_history.appendleft(base)
                 wrist_history.appendleft(wrist)
                 state_history.appendleft(state)
-            if not action_plan:
+            decode_action = not action_plan
+            if args.client_mode in stage3e_client.OBJECT_PROGRESS_CLIENT_MODES:
+                element = {
+                    "observation/image": base,
+                    "observation/wrist_image": wrist,
+                    "observation/state": state,
+                    "prompt": str(task.language),
+                    "decode_action": decode_action,
+                }
+                rollout_key = None
+                if decode_action:
+                    rollout_key = f"{args.suite}/{task_id}/{initial_state_index}/{queries}"
+                    element["rollout_key"] = rollout_key
+                result = client.infer(element)
+                expected_state = {"episode_id": episode_id, "request_index": executed}
+                if result.get("object_progress_state") != expected_state:
+                    raise ValueError("Server returned a different object-progress episode/request state")
+                if not decode_action and ("actions" in result or "matched_rollout_key" in result):
+                    raise ValueError("Object-progress advance returned an action or matched rollout proof")
+            if decode_action and args.client_mode not in stage3e_client.OBJECT_PROGRESS_CLIENT_MODES:
                 rollout_key = f"{args.suite}/{task_id}/{initial_state_index}/{queries}"
                 element = {
                     "observation/image": base,
@@ -311,6 +330,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                         "state": np.stack(state_history),
                     }
                 result = client.infer(element)
+            if decode_action:
                 if result.get("matched_rollout_key") != rollout_key:
                     raise ValueError("Server returned a different matched rollout key")
                 expected_noise = expected_noise_sha256(rollout_key)
@@ -318,10 +338,6 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                     raise ValueError("Server returned a different matched noise SHA")
                 if result.get("matched_noise_protocol") != NOISE_PROTOCOL:
                     raise ValueError("Server returned a different matched noise protocol")
-                if args.client_mode == stage3e_client.OBJECT_PROGRESS_CLIENT_MODE:
-                    expected_state = {"episode_id": episode_id, "request_index": queries}
-                    if result.get("object_progress_state") != expected_state:
-                        raise ValueError("Server returned a different object-progress episode/request state")
                 noise_hashes.append(expected_noise)
                 chunk = np.asarray(result["actions"], dtype=np.float64)
                 if chunk.shape[0] < args.replan_steps or chunk.shape[1] != 7 or not np.isfinite(chunk).all():

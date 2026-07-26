@@ -34,6 +34,7 @@ PROTOCOL_FIELDS = {
     "episode_id",
     "reset",
     "request_index",
+    "decode_action",
     "previous_action",
     "previous_action_valid",
     "camera_order",
@@ -298,6 +299,8 @@ class ObjectProgressOnlinePolicy(_policy.BasePolicy):
             or not np.all(np.isfinite(previous_action))
         ):
             raise ValueError("previous_action must be a finite float32 vector with shape (7,)")
+        if type(value["decode_action"]) is not bool:
+            raise ValueError("decode_action must be a bool")
         # Horizontal flip is applied exactly once here, for both cameras and the
         # current action-policy image, matching object-progress action training.
         arrays = {
@@ -312,6 +315,7 @@ class ObjectProgressOnlinePolicy(_policy.BasePolicy):
             "episode_id": value["episode_id"],
             "reset": value["reset"],
             "request_index": value["request_index"],
+            "decode_action": value["decode_action"],
         }
         return request, arrays
 
@@ -323,11 +327,6 @@ class ObjectProgressOnlinePolicy(_policy.BasePolicy):
             prompt = _normalize_prompt(str(data["prompt"]))
             if prompt not in self.task_map:
                 raise KeyError(f"Prompt is absent from the frozen task map: {prompt}")
-            current_base = _uint8_image(data["observation/image"], name="observation/image")
-            current_wrist = _uint8_image(data["observation/wrist_image"], name="observation/wrist_image")
-            data["observation/image"] = np.flip(current_base, axis=1).copy()
-            data["observation/wrist_image"] = np.flip(current_wrist, axis=1).copy()
-
             base_history = arrays.pop("base")
             wrist_history = arrays.pop("wrist")
             visual_history, patch_tokens = self.encoder(base_history, wrist_history)
@@ -338,12 +337,22 @@ class ObjectProgressOnlinePolicy(_policy.BasePolicy):
                 task_index=np.asarray(self.task_map[prompt], dtype=np.int64),
             )
             progress = self.worker.step(request, arrays)
-            data.update(progress)
-            result = self.policy.infer(data, noise=noise)
-            result["object_progress_state"] = {
+            state = {
                 "episode_id": request["episode_id"],
                 "request_index": request["request_index"],
             }
+            if request["decode_action"]:
+                current_base = _uint8_image(data["observation/image"], name="observation/image")
+                current_wrist = _uint8_image(data["observation/wrist_image"], name="observation/wrist_image")
+                data["observation/image"] = np.flip(current_base, axis=1).copy()
+                data["observation/wrist_image"] = np.flip(current_wrist, axis=1).copy()
+                data.update(progress)
+                result = self.policy.infer(data, noise=noise)
+                result["object_progress_state"] = state
+            else:
+                if noise is not None:
+                    raise ValueError("Advance-only ObjectProgress requests cannot carry action noise")
+                result = {"object_progress_state": state}
             result["object_progress_summary"] = _progress_summary(progress)
             return result
         except Exception:

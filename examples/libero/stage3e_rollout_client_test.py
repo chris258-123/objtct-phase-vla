@@ -133,6 +133,12 @@ class _FakeEnv:
         pass
 
 
+class _TenStepEnv(_FakeEnv):
+    def step(self, action):
+        self.actions.append(action)
+        return self.obs, 0.25, len(self.actions) == 10, {"extra": "x" * 3000}
+
+
 class _FakeClient:
     def __init__(self):
         self.executed = []
@@ -156,6 +162,37 @@ class _FakeClient:
         self.executed.append(action.copy())
 
 
+class _FakeObjectProgressClient(_FakeClient):
+    def __init__(self):
+        super().__init__()
+        self.requests = []
+
+    def infer(self, element):
+        request_index = len(self.requests)
+        decode_action = element["decode_action"]
+        self.requests.append(decode_action)
+        result = {
+            "object_progress_state": {
+                "episode_id": "libero_spatial/0/0",
+                "request_index": request_index,
+            },
+            "object_progress_summary": {
+                "phase": {"argmax": 0, "label": "approach", "confidence": 1.0},
+                "role": {"assignments": []},
+                "slots": {"active_count": 0, "active_indices": []},
+            },
+        }
+        if decode_action:
+            rollout_key = element["rollout_key"]
+            result.update(
+                actions=np.zeros((5, 7), dtype=np.float32),
+                matched_rollout_key=rollout_key,
+                matched_noise_sha256=_CLIENT.expected_noise_sha256(rollout_key),
+                matched_noise_protocol=_CLIENT.NOISE_PROTOCOL,
+            )
+        return result
+
+
 def _run_args(trace_dir):
     return SimpleNamespace(
         seed=7,
@@ -168,6 +205,21 @@ def _run_args(trace_dir):
         deployment_identity={"manifest_sha256": "a" * 64},
         trace_dir=trace_dir,
     )
+
+
+def test_object_progress_advances_every_frame_and_decodes_once_per_five_steps(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(_CLIENT, "OffScreenRenderEnv", _TenStepEnv)
+    monkeypatch.setattr(_CLIENT, "get_libero_path", lambda _name: tmp_path)
+    args = _run_args(None)
+    args.client_mode = _CLIENT.stage3e_client.OBJECT_PROGRESS_CLIENT_MODE
+    client = _FakeObjectProgressClient()
+
+    report = _CLIENT.run_episode(args, client, _FakeSuite(), 0, 0)
+
+    assert report["queries"] == 2
+    assert report["executed_policy_steps"] == 10
+    assert client.requests == [True, False, False, False, False, True, False, False, False, False]
+    assert len(client.executed) == 10
 
 
 def test_trace_write_failure_and_trace_disabled_mode_leave_rollout_report_unchanged(monkeypatch, tmp_path: Path) -> None:

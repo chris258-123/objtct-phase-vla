@@ -119,3 +119,20 @@ def test_response_must_echo_episode_and_request_identity(returned_state):
 
     with pytest.raises(ValueError, match="episode/request state"):
         policy.infer(_observation())
+
+
+def test_five_frame_updates_have_one_decoder_request():
+    transport = RecordingPolicy()
+    policy = ObjectProgressClientPolicy(transport)
+    policy.start_episode("episode")
+    for frame in range(5):
+        _observe(policy, frame)
+        observation = _observation()
+        observation["decode_action"] = frame == 0
+        policy.infer(observation)
+        if frame < 4:
+            policy.record_executed_action(np.full(7, frame, dtype=np.float32))
+
+    requests = [request["object_progress"] for request in transport.requests]
+    assert [request["request_index"] for request in requests] == [0, 1, 2, 3, 4]
+    assert [request["decode_action"] for request in requests] == [True, False, False, False, False]

@@ -91,6 +91,7 @@ def _observation():
             "episode_id": "episode",
             "reset": True,
             "request_index": 0,
+            "decode_action": True,
             "previous_action": np.zeros(7, dtype=np.float32),
             "previous_action_valid": False,
             "camera_order": ["base", "wrist"],
@@ -194,3 +195,22 @@ def test_inference_error_resets_online_worker_state():
     with pytest.raises(RuntimeError, match="inference failed"):
         policy.infer(_observation())
     assert worker.reset_count == 1
+
+
+def test_advance_runs_worker_without_decoding_actions():
+    base_policy = FakePolicy()
+    worker = FakeWorker()
+    policy = ObjectProgressOnlinePolicy(
+        base_policy,
+        encoder=FakeEncoder(),
+        worker=worker,
+        task_map={"pick object": 7},
+    )
+    observation = _observation()
+    observation["object_progress"]["decode_action"] = False
+    result = policy.infer(observation)
+
+    assert worker.request["decode_action"] is False
+    assert base_policy.observation is None
+    assert set(result) == {"object_progress_state", "object_progress_summary"}
+    assert result["object_progress_state"] == {"episode_id": "episode", "request_index": 0}
