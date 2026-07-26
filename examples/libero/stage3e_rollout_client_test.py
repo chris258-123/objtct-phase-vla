@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -64,18 +65,129 @@ def test_progress_summary_preserves_bounded_server_summary() -> None:
     assert summary["slots"]["active_indices"] == [0]
 
 
-def test_append_trace_is_jsonl_and_never_rewrites_previous_events(tmp_path: Path) -> None:
+def test_trace_write_is_atomic_and_never_rewrites_an_invocation(tmp_path: Path) -> None:
     path = tmp_path / "trace.jsonl"
-    _CLIENT._append_trace(path, {"query_index": 0, "value": [1, 2]})
-    _CLIENT._append_trace(path, {"query_index": 1, "value": [3, 4]})
-    assert path.read_text(encoding="utf-8").splitlines() == [
-        '{"query_index":0,"value":[1,2]}',
-        '{"query_index":1,"value":[3,4]}',
-    ]
+    records = [{"query_index": 0, "value": [1, 2]}, {"query_index": 1, "value": [3, 4]}]
+    assert _CLIENT._write_trace_best_effort(path, records)
+    assert [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] == records
+    assert not _CLIENT._write_trace_best_effort(path, [{"query_index": 2}])
+    assert [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] == records
 
 
 def test_trace_path_is_opt_in_and_case_scoped(tmp_path: Path) -> None:
     disabled = SimpleNamespace(trace_dir=None, suite="libero_goal")
-    assert _CLIENT._trace_path(disabled, 2, 7) is None
+    assert _CLIENT._trace_path(disabled, 2, 7, "run") is None
     enabled = SimpleNamespace(trace_dir=tmp_path, suite="libero_goal")
-    assert _CLIENT._trace_path(enabled, 2, 7) == tmp_path / "libero_goal" / "task_02" / "initial_07.jsonl"
+    assert _CLIENT._trace_path(enabled, 2, 7, "run") == (
+        tmp_path / "libero_goal" / "task_02" / "initial_07" / "run.jsonl"
+    )
+
+
+def test_json_safe_is_deterministic_and_bounded() -> None:
+    payload = {"z": list(range(100)), "a": "x" * 3000}
+    first = _CLIENT._json_safe(payload)
+    assert first == _CLIENT._json_safe(payload)
+    assert len(first["z"]) == _CLIENT.TRACE_MAX_ITEMS + 1
+    assert first["a"]["truncated_char_count"] == 3000 - _CLIENT.TRACE_MAX_TEXT
+
+
+class _FakeTask:
+    problem_folder = "folder"
+    bddl_file = "task.bddl"
+    language = "fake task"
+
+
+class _FakeSuite:
+    def get_task(self, _task_id):
+        return _FakeTask()
+
+    def get_task_init_states(self, _task_id):
+        return [np.asarray([1, 2, 3], dtype=np.int64)]
+
+
+class _FakeEnv:
+    def __init__(self, **_kwargs):
+        self.actions = []
+        self.obs = {
+            "agentview_image": np.zeros((256, 256, 3), dtype=np.uint8),
+            "robot0_eye_in_hand_image": np.ones((256, 256, 3), dtype=np.uint8),
+            "robot0_eef_pos": np.zeros(3, dtype=np.float32),
+            "robot0_eef_quat": np.asarray([0, 0, 0, 1], dtype=np.float32),
+            "robot0_gripper_qpos": np.zeros(2, dtype=np.float32),
+        }
+
+    def seed(self, _seed):
+        pass
+
+    def reset(self):
+        pass
+
+    def set_init_state(self, _initial_state):
+        return self.obs
+
+    def step(self, action):
+        self.actions.append(action)
+        return self.obs, 0.25, bool(action[0]), {"extra": "x" * 3000}
+
+    def close(self):
+        pass
+
+
+class _FakeClient:
+    def __init__(self):
+        self.executed = []
+
+    def start_episode(self, _episode_id):
+        pass
+
+    def observe(self, **_kwargs):
+        pass
+
+    def infer(self, element):
+        rollout_key = element["rollout_key"]
+        return {
+            "actions": np.ones((5, 7), dtype=np.float32),
+            "matched_rollout_key": rollout_key,
+            "matched_noise_sha256": _CLIENT.expected_noise_sha256(rollout_key),
+            "matched_noise_protocol": _CLIENT.NOISE_PROTOCOL,
+        }
+
+    def record_executed_action(self, action):
+        self.executed.append(action.copy())
+
+
+def _run_args(trace_dir):
+    return SimpleNamespace(
+        seed=7,
+        suite="libero_spatial",
+        condition="test",
+        client_mode=_CLIENT.stage3e_client.WEBSOCKET_CLIENT_MODE,
+        horizontal_flip_input=False,
+        replan_steps=5,
+        wait_steps=10,
+        deployment_identity={"manifest_sha256": "a" * 64},
+        trace_dir=trace_dir,
+    )
+
+
+def test_trace_write_failure_and_trace_disabled_mode_leave_rollout_report_unchanged(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(_CLIENT, "OffScreenRenderEnv", _FakeEnv)
+    monkeypatch.setattr(_CLIENT, "get_libero_path", lambda _name: tmp_path)
+    attempted_paths = []
+
+    def fail_trace(path, _records):
+        attempted_paths.append(path)
+        return False
+
+    monkeypatch.setattr(_CLIENT, "_write_trace_best_effort", fail_trace)
+    disabled_client = _FakeClient()
+    disabled_report = _CLIENT.run_episode(_run_args(None), disabled_client, _FakeSuite(), 0, 0)
+    assert attempted_paths == []
+
+    enabled_client = _FakeClient()
+    failed_trace_report = _CLIENT.run_episode(_run_args(tmp_path), enabled_client, _FakeSuite(), 0, 0)
+
+    assert failed_trace_report == disabled_report
+    assert len(attempted_paths) == 1
+    assert len(disabled_client.executed) == len(enabled_client.executed) == 1
+    np.testing.assert_array_equal(disabled_client.executed[0], enabled_client.executed[0])

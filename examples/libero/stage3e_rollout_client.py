@@ -7,9 +7,9 @@ from collections import deque
 import hashlib
 import json
 import math
-import os
 from pathlib import Path
 from typing import Any
+import uuid
 
 from libero.libero import benchmark
 from libero.libero import get_libero_path
@@ -41,6 +41,9 @@ FROZEN_PROTOCOL = {
 REPLAY_TRACE_SCHEMA = "stage3e_replay_trace_v1"
 PROGRESS_PHASE_NAMES = ("approach", "engage", "manipulate", "complete")
 PROGRESS_ROLE_NAMES = ("primary", "goal", "fixture")
+TRACE_MAX_DEPTH = 8
+TRACE_MAX_ITEMS = 64
+TRACE_MAX_TEXT = 2048
 
 
 def axis_angle(quat):
@@ -92,20 +95,41 @@ def _array_digest(value: Any) -> dict[str, Any]:
     }
 
 
-def _json_safe(value: Any) -> Any:
+def _json_safe(value: Any, *, depth: int = 0) -> Any:
     """Convert environment metadata to deterministic JSON without large payloads."""
 
+    if depth >= TRACE_MAX_DEPTH:
+        return {"truncated_depth_type": type(value).__name__}
     if isinstance(value, np.ndarray):
         return _array_digest(value)
     if isinstance(value, np.generic):
-        return _json_safe(value.item())
+        return _json_safe(value.item(), depth=depth + 1)
     if isinstance(value, dict):
-        return {str(key): _json_safe(value[key]) for key in sorted(value, key=str)}
+        keys = sorted(value, key=str)
+        safe = {str(key): _json_safe(value[key], depth=depth + 1) for key in keys[:TRACE_MAX_ITEMS]}
+        if len(keys) > TRACE_MAX_ITEMS:
+            safe["truncated_key_count"] = len(keys) - TRACE_MAX_ITEMS
+        return safe
     if isinstance(value, (list, tuple)):
-        return [_json_safe(item) for item in value]
-    if value is None or isinstance(value, (str, int, float, bool)):
+        safe = [_json_safe(item, depth=depth + 1) for item in value[:TRACE_MAX_ITEMS]]
+        if len(value) > TRACE_MAX_ITEMS:
+            safe.append({"truncated_item_count": len(value) - TRACE_MAX_ITEMS})
+        return safe
+    if isinstance(value, str):
+        if len(value) <= TRACE_MAX_TEXT:
+            return value
+        return {"text_prefix": value[:TRACE_MAX_TEXT], "truncated_char_count": len(value) - TRACE_MAX_TEXT}
+    if value is None or isinstance(value, (int, bool)):
         return value
-    return repr(value)
+    if isinstance(value, float):
+        return value if math.isfinite(value) else repr(value)
+    try:
+        representation = repr(value)
+    except Exception:
+        return {"unrepresentable_type": type(value).__name__}
+    if len(representation) <= TRACE_MAX_TEXT:
+        return representation
+    return {"repr_prefix": representation[:TRACE_MAX_TEXT], "truncated_char_count": len(representation) - TRACE_MAX_TEXT}
 
 
 def _progress_summary(result: dict[str, Any]) -> dict[str, Any]:
@@ -181,17 +205,32 @@ def _progress_summary(result: dict[str, Any]) -> dict[str, Any]:
     return summary
 
 
-def _append_trace(path: Path, record: dict[str, Any]) -> None:
-    """Append one complete JSONL event; never rewrite prior replay events."""
+def _write_trace_best_effort(path: Path, records: list[dict[str, Any]]) -> bool:
+    """Atomically publish one unique JSONL trace without affecting evaluation on failure."""
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
-        handle.flush()
-        os.fsync(handle.fileno())
+    temporary: Path | None = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            return False
+        temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+        payload = "\n".join(
+            json.dumps(record, sort_keys=True, separators=(",", ":")) for record in records
+        ) + "\n"
+        temporary.write_text(payload, encoding="utf-8")
+        temporary.replace(path)
+        return True
+    except Exception:  # Diagnostic output must never alter rollout semantics.
+        return False
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
-def _trace_path(args, task_id: int, initial_state_index: int) -> Path | None:
+def _trace_path(args, task_id: int, initial_state_index: int, invocation_id: str) -> Path | None:
     trace_dir = getattr(args, "trace_dir", None)
     if trace_dir is None:
         return None
@@ -199,7 +238,8 @@ def _trace_path(args, task_id: int, initial_state_index: int) -> Path | None:
         trace_dir
         / args.suite
         / f"task_{task_id:02d}"
-        / f"initial_{initial_state_index:02d}.jsonl"
+        / f"initial_{initial_state_index:02d}"
+        / f"{invocation_id}.jsonl"
     )
 
 
@@ -216,12 +256,22 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
     state_history = deque(maxlen=8)
     action_plan = deque()
     action_digest = hashlib.sha256()
+    initial_state_sha256 = hashlib.sha256(np.asarray(initial_state).tobytes()).hexdigest()
     noise_hashes = []
     queries = 0
     executed = 0
     done = False
     error = None
-    trace_path = _trace_path(args, task_id, initial_state_index)
+    trace_invocation_id = None
+    trace_path = None
+    if getattr(args, "trace_dir", None) is not None:
+        try:
+            trace_invocation_id = uuid.uuid4().hex
+            trace_path = _trace_path(args, task_id, initial_state_index, trace_invocation_id)
+        except Exception:
+            trace_invocation_id = None
+            trace_path = None
+    trace_records: list[dict[str, Any]] = []
     pending_trace: dict[str, Any] | None = None
     try:
         episode_id = f"{args.suite}/{task_id}/{initial_state_index}"
@@ -279,54 +329,61 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                 planned_actions = chunk[: args.replan_steps].copy()
                 action_plan.extend(planned_actions)
                 if trace_path is not None:
-                    pending_trace = {
-                        "schema": REPLAY_TRACE_SCHEMA,
-                        "case": {
-                            "condition": args.condition,
-                            "suite": args.suite,
-                            "task_id": task_id,
-                            "initial_state_index": initial_state_index,
-                            "episode_id": episode_id,
-                        },
-                        "query_index": queries,
-                        "rollout_key": rollout_key,
-                        "executed_step_start": executed,
-                        "replan_steps": args.replan_steps,
-                        "observation": {
-                            "base": _array_digest(base),
-                            "wrist": _array_digest(wrist),
-                            "state": _array_digest(state),
-                        },
-                        "planned_actions": planned_actions.tolist(),
-                        "executed_actions": [],
-                        "environment_steps": [],
-                        "object_progress": _progress_summary(result),
-                    }
+                    try:
+                        pending_trace = {
+                            "schema": REPLAY_TRACE_SCHEMA,
+                            "record_type": "replan",
+                            "trace_invocation_id": trace_invocation_id,
+                            "case": {
+                                "condition": args.condition,
+                                "suite": args.suite,
+                                "task_id": task_id,
+                                "initial_state_index": initial_state_index,
+                                "episode_id": episode_id,
+                            },
+                            "deployment": _json_safe(args.deployment_identity),
+                            "initial_state_sha256": initial_state_sha256,
+                            "env_seed": args.seed,
+                            "query_index": queries,
+                            "rollout_key": rollout_key,
+                            "matched_noise_sha256": expected_noise,
+                            "executed_step_start": executed,
+                            "replan_steps": args.replan_steps,
+                            "observation": {
+                                "base": _array_digest(base),
+                                "wrist": _array_digest(wrist),
+                                "state": _array_digest(state),
+                            },
+                            "planned_actions": planned_actions.tolist(),
+                            "executed_actions": [],
+                            "environment_steps": [],
+                            "object_progress": _progress_summary(result),
+                        }
+                    except Exception:
+                        pending_trace = None
                 queries += 1
             action = np.asarray(action_plan.popleft(), dtype=np.float64)
             action_digest.update(action.tobytes())
             obs, reward, done, info = env.step(action.tolist())
             if pending_trace is not None:
-                pending_trace["executed_actions"].append(action.tolist())
-                pending_trace["environment_steps"].append(
-                    {
-                        "executed_step": executed,
-                        "reward": _json_safe(reward),
-                        "done": bool(done),
-                        "info": _json_safe(info),
-                        "observation": {
-                            "state": _array_digest(state_from_obs(obs).astype(np.float32)),
-                            "base": _array_digest(obs["agentview_image"]),
-                            "wrist": _array_digest(obs["robot0_eye_in_hand_image"]),
-                        },
-                    }
-                )
+                try:
+                    pending_trace["executed_actions"].append(action.tolist())
+                    pending_trace["environment_steps"].append(
+                        {
+                            "executed_step": executed,
+                            "reward": _json_safe(reward),
+                            "done": bool(done),
+                            "info": _json_safe(info),
+                        }
+                    )
+                except Exception:
+                    pending_trace = None
             client.record_executed_action(action.astype(np.float32))
             executed += 1
             if pending_trace is not None and (not action_plan or done):
                 pending_trace["executed_step_stop"] = executed
                 pending_trace["terminal_done"] = bool(done)
-                _append_trace(trace_path, pending_trace)
+                trace_records.append(pending_trace)
                 pending_trace = None
     except Exception as exc:
         error = repr(exc)
@@ -335,7 +392,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
             pending_trace["executed_step_stop"] = executed
             pending_trace["terminal_done"] = bool(done)
             pending_trace["error"] = error or "episode_finalized_before_replan_trace_completed"
-            _append_trace(trace_path, pending_trace)
+            trace_records.append(pending_trace)
         env.close()
     report = {
         "status": "PASS" if error is None and queries > 0 else "FAIL",
@@ -345,7 +402,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
         "task_id": task_id,
         "task_description": str(task.language),
         "initial_state_index": initial_state_index,
-        "initial_state_sha256": hashlib.sha256(np.asarray(initial_state).tobytes()).hexdigest(),
+        "initial_state_sha256": initial_state_sha256,
         "env_seed": args.seed,
         "wait_steps": args.wait_steps,
         "max_policy_steps": MAX_POLICY_STEPS[args.suite],
@@ -361,11 +418,48 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
         "protocol": FROZEN_PROTOCOL,
         "error": error,
     }
+    trace_written = False
     if trace_path is not None:
+        try:
+            trace_written = _write_trace_best_effort(
+                trace_path,
+                [
+                    {
+                        "schema": REPLAY_TRACE_SCHEMA,
+                        "record_type": "invocation",
+                        "trace_invocation_id": trace_invocation_id,
+                        "case": {
+                            "condition": args.condition,
+                            "suite": args.suite,
+                            "task_id": task_id,
+                            "initial_state_index": initial_state_index,
+                        },
+                        "deployment": _json_safe(args.deployment_identity),
+                        "initial_state_sha256": initial_state_sha256,
+                        "env_seed": args.seed,
+                        "noise_protocol": NOISE_PROTOCOL,
+                    },
+                    *trace_records,
+                    {
+                        "schema": REPLAY_TRACE_SCHEMA,
+                        "record_type": "completion",
+                        "trace_invocation_id": trace_invocation_id,
+                        "status": report["status"],
+                        "queries": queries,
+                        "executed_policy_steps": executed,
+                        "success": bool(done),
+                        "noise_sha256_by_query": noise_hashes,
+                    },
+                ],
+            )
+        except Exception:
+            trace_written = False
+    if trace_written:
         report["replay_trace"] = {
             "schema": REPLAY_TRACE_SCHEMA,
             "path": str(trace_path),
             "append_only": True,
+            "trace_invocation_id": trace_invocation_id,
         }
     return report
 
