@@ -97,6 +97,17 @@ def rows_for_episode_list(proprio, episode_names, path: Path, label: str) -> tup
             raise ValueError(f"{label} episode has no rows: {episode}")
         rows.append(episode_rows)
     return selected, np.concatenate(rows).astype(np.int64)
+
+
+def deployment_refit_population(
+    proprio, episode_names: list[str], *, max_train_rows: int | None, max_eval_rows: int | None
+) -> tuple[list[str], np.ndarray]:
+    if max_train_rows is not None or max_eval_rows is not None:
+        raise ValueError("Deployment detector refits cannot truncate the authenticated population")
+    monitor_rows = np.flatnonzero(np.asarray(proprio["frame_indices"]) % 3 == 0)
+    return list(episode_names), monitor_rows
+
+
 def collate(batch):
     return tuple(zip(*batch, strict=True))
 
@@ -223,6 +234,18 @@ def main():
             proprio, episode_names, args.heldout_episodes, "heldout episodes"
         )
         train = train_all_rows[proprio["frame_indices"][train_all_rows] % 3 == 0]
+    elif args.deployment_refit:
+        train_episode_names, monitor_rows = deployment_refit_population(
+            proprio,
+            episode_names,
+            max_train_rows=args.max_train_rows,
+            max_eval_rows=args.max_eval_rows,
+        )
+        validation_episode_names = list(train_episode_names)
+        heldout_episode_names = []
+        train = monitor_rows
+        validation = monitor_rows
+        test = monitor_rows
     else:
         train = np.flatnonzero((proprio["split_ids"] == 0) & (proprio["frame_indices"] % 3 == 0))
         validation = np.flatnonzero(proprio["split_ids"] == 1)
@@ -336,6 +359,8 @@ def main():
         "train_rows": len(train),
         "validation_rows": len(validation),
         "test_rows": len(test),
+        "monitor_scope": "training_population_stride3" if args.deployment_refit else None,
+        "monitor_rows": len(train) if args.deployment_refit else None,
         "baseline_validation": baseline,
         "history": history,
         "selected_epoch": checkpoint["epoch"],
