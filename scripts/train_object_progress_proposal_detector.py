@@ -177,6 +177,7 @@ def parse_args():
     parser.add_argument("--fold-assignment-sha256")
     parser.add_argument("--oof-plan-sha256")
     parser.add_argument("--selected-epoch", type=int)
+    parser.add_argument("--deployment-refit", action="store_true")
     return parser.parse_args()
 
 
@@ -298,6 +299,7 @@ def main():
             "heldout_episodes_sha256": episode_sha256(heldout_episode_names) if heldout_episode_names else None,
             "train_episode_count": len(train_episode_names) if train_episode_names else None,
             "heldout_episode_count": len(heldout_episode_names) if heldout_episode_names else None,
+            "deployment_refit": args.deployment_refit,
         }
         if args.selected_epoch == epoch:
             torch.save(checkpoint_payload, selected_path)
@@ -339,6 +341,7 @@ def main():
         "selected_epoch": checkpoint["epoch"],
         "test": test_metrics,
         "gates": gates,
+        "deployment_refit": args.deployment_refit,
     }
     write_json_atomic(args.output_dir / "report.json", report)
     print(json.dumps(report, indent=2), flush=True)
