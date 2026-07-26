@@ -282,6 +282,7 @@ def test_milestone_release_snapshots_exact_prefix_and_committed_checkpoint(tmp_p
     assert release.release_scope == "milestone_exploratory"
     assert release.checkpoint_dir == checkpoint
     assert release.checkpoint_step == 3
+    assert release.complete["state_step"] == 4
     assert release.evidence_sha256 == subject.sha256_file(snapshot)
-    assert [record["state_step"] for record in snapshot_records if record["record"] == "metrics"] == [1, 2, 3]
-    assert snapshot_records[-1]["state_step"] == 3
+    assert [record["state_step"] for record in snapshot_records if record["record"] == "metrics"] == [1, 2, 3, 4]
+    assert snapshot_records[-1]["state_step"] == 4

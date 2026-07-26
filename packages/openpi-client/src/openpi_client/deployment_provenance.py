@@ -45,8 +45,14 @@ def deployment_identity(manifest_path: str | Path) -> dict[str, Any]:
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
         raise TypeError("Deployment manifest root must be an object")
-    if manifest.get("schema") != DEPLOYMENT_MANIFEST_SCHEMA or manifest.get("status") != "PASS":
-        raise ValueError("Deployment manifest is not an authenticated PASS release")
+    is_formal = manifest.get("schema") == DEPLOYMENT_MANIFEST_SCHEMA and manifest.get("status") == "PASS"
+    is_milestone = (
+        manifest.get("schema") == "object_progress_milestone_refit_v1"
+        and manifest.get("status") == "EXPLORATORY_PASS"
+        and manifest.get("release_scope") == "milestone_exploratory"
+    )
+    if not is_formal and not is_milestone:
+        raise ValueError("Deployment manifest is not an authenticated release")
     hashes = manifest.get("sha256")
     code = manifest.get("code")
     if not isinstance(hashes, dict):
@@ -56,14 +62,18 @@ def deployment_identity(manifest_path: str | Path) -> dict[str, Any]:
     base_config = manifest.get("serve_base_config")
     if not isinstance(base_config, str) or not base_config:
         raise ValueError("Deployment manifest has no serving base config")
+    checkpoint_tree_key = (
+        "formal_action_checkpoint_tree_sha256" if is_formal else "milestone_action_checkpoint_tree_sha256"
+    )
     return {
         "schema": DEPLOYMENT_IDENTITY_SCHEMA,
+        "release_scope": manifest.get("release_scope", "formal"),
         "deployment_manifest_sha256": sha256_file(path),
         "approved_training_manifest_sha256": _require_sha256(
             manifest.get("manifest_sha256"), "Approved training manifest identity"
         ),
         "formal_action_checkpoint_tree_sha256": _require_sha256(
-            hashes.get("formal_action_checkpoint_tree_sha256"), "Formal action checkpoint tree identity"
+            hashes.get(checkpoint_tree_key), "Action checkpoint tree identity"
         ),
         "code_fingerprint_sha256": canonical_json_sha256(code),
         "serve_base_config": base_config,

@@ -413,7 +413,7 @@ def require_formal_release(evidence_path: Path, checkpoint_root: Path) -> Formal
 def require_milestone_release(
     evidence_path: Path,
     checkpoint_root: Path,
-    state_step: int,
+    checkpoint_step: int,
     snapshot_path: Path,
 ) -> FormalRelease:
     evidence_path = require_absolute_file(evidence_path, "Milestone source evidence")
@@ -423,8 +423,9 @@ def require_milestone_release(
     checkpoint_root = checkpoint_root.resolve()
     if not checkpoint_root.is_dir():
         raise FileNotFoundError(f"Milestone checkpoint root does not exist: {checkpoint_root}")
-    if state_step <= 0 or state_step >= FORMAL_STEPS:
-        raise ValueError(f"Milestone state step must be in [1, {FORMAL_STEPS})")
+    if checkpoint_step < 0 or checkpoint_step + 1 >= FORMAL_STEPS:
+        raise ValueError(f"Milestone checkpoint step must be in [0, {FORMAL_STEPS - 1})")
+    state_step = checkpoint_step + 1
 
     records = _load_jsonl(evidence_path)
     for index, record in enumerate(records):
@@ -471,7 +472,7 @@ def require_milestone_release(
     if [record.get("milestones") for record in params_records] != expected_milestones:
         raise ValueError("Milestone parameter record labels are invalid")
 
-    checkpoint_dir = checkpoint_root / str(state_step)
+    checkpoint_dir = checkpoint_root / str(checkpoint_step)
     metadata_path = checkpoint_dir / ORBAX_STEP_METADATA
     if not metadata_path.is_file():
         raise FileNotFoundError(f"Milestone Orbax checkpoint is not committed: {metadata_path}")
@@ -503,7 +504,7 @@ def require_milestone_release(
         evidence_sha256=sha256_file(snapshot_path),
         checkpoint_root=checkpoint_root,
         checkpoint_dir=checkpoint_dir,
-        checkpoint_step=state_step,
+        checkpoint_step=checkpoint_step,
         checkpoint_metadata_sha256=sha256_file(metadata_path),
         run=run_record,
         complete={"state_step": state_step, "metric_count": state_step},
@@ -671,7 +672,7 @@ def parse_args() -> argparse.Namespace:
     ):
         parser.add_argument("--" + name.replace("_", "-"), type=Path, required=True)
     parser.add_argument("--workers", type=int, default=0)
-    parser.add_argument("--milestone-state-step", type=int)
+    parser.add_argument("--milestone-checkpoint-step", type=int)
     return parser.parse_args()
 
 
@@ -696,21 +697,21 @@ def main() -> None:
     jax_python = require_absolute_file(args.jax_python, "JAX Python")
     code_preflight = require_refit_worktree(worktree)
     runtime_preflight_report = runtime_preflight(torch_python, jax_python, pythonpath=pythonpath)
-    milestone_state_step = getattr(args, "milestone_state_step", None)
-    if milestone_state_step is None:
+    milestone_checkpoint_step = getattr(args, "milestone_checkpoint_step", None)
+    if milestone_checkpoint_step is None:
         formal_release = require_formal_release(args.formal_evidence, args.formal_checkpoint_root)
     else:
         formal_release = require_milestone_release(
             args.formal_evidence,
             args.formal_checkpoint_root,
-            milestone_state_step,
-            output_root / f"evidence_milestone_{milestone_state_step}.jsonl",
+            milestone_checkpoint_step,
+            output_root / f"evidence_milestone_{milestone_checkpoint_step}.jsonl",
         )
     manifest_json = read_json(manifest)
     if len(manifest_json.get("items", [])) != EXPECTED_EPISODES:
         raise ValueError("Approved manifest does not contain 1,443 items")
     oof_plan_sha256, approved_episodes = require_oof_release(oof_root, manifest_json)
-    output_root.mkdir(parents=True, exist_ok=milestone_state_step is not None)
+    output_root.mkdir(parents=True, exist_ok=milestone_checkpoint_step is not None)
     logs = output_root / "logs"
     proprio = canonical_root / "proprio_dataset.npz"
     router = canonical_root / "router_dataset.npz"
