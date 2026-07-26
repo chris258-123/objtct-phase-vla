@@ -497,7 +497,7 @@ def main() -> None:
         raise ValueError("Task range must be a non-empty subset of [0, 10)")
     if args.replan_steps != 5 or args.wait_steps != 10 or args.seed != 7:
         raise ValueError("Stage 3E runtime settings are frozen")
-    if args.client_mode == stage3e_client.OBJECT_PROGRESS_CLIENT_MODE and args.horizontal_flip_input:
+    if args.client_mode in stage3e_client.OBJECT_PROGRESS_CLIENT_MODES and args.horizontal_flip_input:
         raise ValueError("object_progress_online_v2 requires canonical unflipped client images")
     if args.client_mode == stage3e_client.OBJECT_PROGRESS_CLIENT_MODE and args.deployment_manifest is None:
         raise ValueError("object_progress_online_v2 requires --deployment-manifest")

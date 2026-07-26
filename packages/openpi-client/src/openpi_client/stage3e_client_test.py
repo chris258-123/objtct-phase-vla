@@ -43,11 +43,12 @@ def _observe(policy: stage3e_client.Stage3eClientPolicy, value: int) -> None:
     )
 
 
-def test_object_progress_mode_sends_exact_v2_contract_and_executed_action() -> None:
+@pytest.mark.parametrize("mode", stage3e_client.OBJECT_PROGRESS_CLIENT_MODES)
+def test_object_progress_mode_sends_exact_v2_contract_and_executed_action(mode: str) -> None:
     transport = RecordingPolicy()
     policy = stage3e_client.Stage3eClientPolicy(
         transport,
-        mode=stage3e_client.OBJECT_PROGRESS_CLIENT_MODE,
+        mode=mode,
     )
     policy.start_episode("libero_object/2/3")
     _observe(policy, 1)

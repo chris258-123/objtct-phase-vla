@@ -125,6 +125,7 @@ class FormalRelease:
     checkpoint_metadata_sha256: str
     run: dict[str, Any]
     complete: dict[str, Any]
+    release_scope: str = "formal"
 
 
 def stage_python(stage: str, *, torch_python: Path, jax_python: Path) -> Path:
@@ -409,6 +410,107 @@ def require_formal_release(evidence_path: Path, checkpoint_root: Path) -> Formal
     )
 
 
+def require_milestone_release(
+    evidence_path: Path,
+    checkpoint_root: Path,
+    state_step: int,
+    snapshot_path: Path,
+) -> FormalRelease:
+    evidence_path = require_absolute_file(evidence_path, "Milestone source evidence")
+    checkpoint_root = checkpoint_root.expanduser()
+    if not checkpoint_root.is_absolute():
+        raise ValueError(f"Milestone checkpoint root must be an absolute path: {checkpoint_root}")
+    checkpoint_root = checkpoint_root.resolve()
+    if not checkpoint_root.is_dir():
+        raise FileNotFoundError(f"Milestone checkpoint root does not exist: {checkpoint_root}")
+    if state_step <= 0 or state_step >= FORMAL_STEPS:
+        raise ValueError(f"Milestone state step must be in [1, {FORMAL_STEPS})")
+
+    records = _load_jsonl(evidence_path)
+    for index, record in enumerate(records):
+        if record.get("schema") != FORMAL_EVIDENCE_SCHEMA or record.get("version") != 2:
+            raise ValueError(f"Milestone evidence record {index} is not schema v2")
+    runs = [record for record in records if record.get("record") == "run"]
+    if len(runs) != 1 or records[0] is not runs[0]:
+        raise ValueError("Milestone evidence must begin with exactly one run record")
+    run_record = runs[0]
+    if (
+        run_record.get("config") != FORMAL_CONFIG
+        or run_record.get("exp_name") != FORMAL_EXP_NAME
+        or run_record.get("num_train_steps") != FORMAL_STEPS
+        or run_record.get("start_step") != 0
+    ):
+        raise ValueError("Milestone evidence run identity is not the frozen 35k contract")
+    training_commit = run_record.get("git_commit")
+    if (
+        not isinstance(training_commit, str)
+        or len(training_commit) != 40
+        or any(character not in "0123456789abcdef" for character in training_commit)
+    ):
+        raise ValueError("Milestone evidence training git commit is invalid")
+
+    metric_records = [
+        record
+        for record in records
+        if record.get("record") == "metrics" and int(record.get("state_step", -1)) <= state_step
+    ]
+    if len(metric_records) != state_step:
+        raise ValueError(f"Milestone evidence does not contain exactly {state_step} metric records")
+    for expected_state_step, metric in enumerate(metric_records, start=1):
+        if metric.get("state_step") != expected_state_step or metric.get("step") != expected_state_step - 1:
+            raise ValueError("Milestone evidence metric state steps are not contiguous")
+    expected_params_steps = [0] + ([100] if state_step >= 100 else [])
+    params_records = [
+        record
+        for record in records
+        if record.get("record") == "params" and int(record.get("state_step", -1)) <= state_step
+    ]
+    if [record.get("state_step") for record in params_records] != expected_params_steps:
+        raise ValueError(f"Milestone parameter records must be {expected_params_steps}")
+    expected_milestones = [["state0"]] + ([["state100"]] if state_step >= 100 else [])
+    if [record.get("milestones") for record in params_records] != expected_milestones:
+        raise ValueError("Milestone parameter record labels are invalid")
+
+    checkpoint_dir = checkpoint_root / str(state_step)
+    metadata_path = checkpoint_dir / ORBAX_STEP_METADATA
+    if not metadata_path.is_file():
+        raise FileNotFoundError(f"Milestone Orbax checkpoint is not committed: {metadata_path}")
+    metadata = read_json(metadata_path)
+    commit_timestamp = metadata.get("commit_timestamp_nsecs")
+    if isinstance(commit_timestamp, bool) or not isinstance(commit_timestamp, int) or commit_timestamp <= 0:
+        raise ValueError("Milestone Orbax checkpoint commit timestamp is invalid")
+    for item in ("train_state", "params"):
+        item_metadata = checkpoint_dir / item / ORBAX_ITEM_METADATA
+        if not item_metadata.is_file():
+            raise ValueError(f"Milestone Orbax checkpoint lacks committed {item} metadata: {item_metadata}")
+
+    snapshot_records = [
+        record
+        for record in records
+        if record is run_record
+        or (
+            record.get("record") in {"metrics", "params"}
+            and int(record.get("state_step", -1)) <= state_step
+        )
+    ]
+    snapshot_path = snapshot_path.expanduser().resolve()
+    snapshot_path.parent.mkdir(parents=True)
+    with snapshot_path.open("x", encoding="utf-8") as stream:
+        for record in snapshot_records:
+            stream.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
+    return FormalRelease(
+        evidence_path=snapshot_path,
+        evidence_sha256=sha256_file(snapshot_path),
+        checkpoint_root=checkpoint_root,
+        checkpoint_dir=checkpoint_dir,
+        checkpoint_step=state_step,
+        checkpoint_metadata_sha256=sha256_file(metadata_path),
+        run=run_record,
+        complete={"state_step": state_step, "metric_count": state_step},
+        release_scope="milestone_exploratory",
+    )
+
+
 def formal_training_manifest(release: FormalRelease) -> dict[str, Any]:
     return {
         "evidence_path": str(release.evidence_path),
@@ -435,6 +537,22 @@ def provenance_manifest_fields(
     return {
         "formal_training_evidence_sha256": release.evidence_sha256,
         "formal_training": formal_training_manifest(release),
+        "runtime_stage_map": resolved_runtime_stage_map(torch_python, jax_python),
+        "runtime_preflight": runtime_report,
+        "runtime_preflight_sha256": hashlib.sha256(canonical_json(runtime_report)).hexdigest(),
+        "runtime_postflight_verified": True,
+    }
+
+
+def milestone_provenance_manifest_fields(
+    release: FormalRelease,
+    runtime_report: dict[str, dict[str, Any]],
+    torch_python: Path,
+    jax_python: Path,
+) -> dict[str, Any]:
+    return {
+        "milestone_training_evidence_sha256": release.evidence_sha256,
+        "milestone_training": formal_training_manifest(release),
         "runtime_stage_map": resolved_runtime_stage_map(torch_python, jax_python),
         "runtime_preflight": runtime_report,
         "runtime_preflight_sha256": hashlib.sha256(canonical_json(runtime_report)).hexdigest(),
@@ -553,6 +671,7 @@ def parse_args() -> argparse.Namespace:
     ):
         parser.add_argument("--" + name.replace("_", "-"), type=Path, required=True)
     parser.add_argument("--workers", type=int, default=0)
+    parser.add_argument("--milestone-state-step", type=int)
     return parser.parse_args()
 
 
@@ -577,12 +696,21 @@ def main() -> None:
     jax_python = require_absolute_file(args.jax_python, "JAX Python")
     code_preflight = require_refit_worktree(worktree)
     runtime_preflight_report = runtime_preflight(torch_python, jax_python, pythonpath=pythonpath)
-    formal_release = require_formal_release(args.formal_evidence, args.formal_checkpoint_root)
+    milestone_state_step = getattr(args, "milestone_state_step", None)
+    if milestone_state_step is None:
+        formal_release = require_formal_release(args.formal_evidence, args.formal_checkpoint_root)
+    else:
+        formal_release = require_milestone_release(
+            args.formal_evidence,
+            args.formal_checkpoint_root,
+            milestone_state_step,
+            output_root / f"evidence_milestone_{milestone_state_step}.jsonl",
+        )
     manifest_json = read_json(manifest)
     if len(manifest_json.get("items", [])) != EXPECTED_EPISODES:
         raise ValueError("Approved manifest does not contain 1,443 items")
     oof_plan_sha256, approved_episodes = require_oof_release(oof_root, manifest_json)
-    output_root.mkdir(parents=True)
+    output_root.mkdir(parents=True, exist_ok=milestone_state_step is not None)
     logs = output_root / "logs"
     proprio = canonical_root / "proprio_dataset.npz"
     router = canonical_root / "router_dataset.npz"
@@ -788,9 +916,54 @@ def main() -> None:
     if runtime_postflight_report != runtime_preflight_report:
         raise RuntimeError("Refit runtime provenance changed during deployment")
     code = {**code_preflight, "postflight_verified": True}
+    milestone_release = formal_release.release_scope == "milestone_exploratory"
+    release_provenance = (
+        milestone_provenance_manifest_fields(
+            formal_release,
+            runtime_preflight_report,
+            torch_python,
+            jax_python,
+        )
+        if milestone_release
+        else provenance_manifest_fields(
+            formal_release,
+            runtime_preflight_report,
+            torch_python,
+            jax_python,
+        )
+    )
+    release_assets = (
+        {
+            "milestone_training_evidence": str(formal_release.evidence_path),
+            "milestone_action_checkpoint": str(formal_release.checkpoint_dir),
+        }
+        if milestone_release
+        else {
+            "formal_training_evidence": str(formal_release.evidence_path),
+            "formal_action_checkpoint": str(formal_release.checkpoint_dir),
+        }
+    )
+    release_hashes = (
+        {
+            "milestone_training_evidence": formal_release.evidence_sha256,
+            "milestone_action_checkpoint_metadata": formal_release.checkpoint_metadata_sha256,
+            "milestone_action_checkpoint_tree_sha256": sha256_tree(formal_release.checkpoint_dir),
+        }
+        if milestone_release
+        else {
+            "formal_training_evidence": formal_release.evidence_sha256,
+            "formal_action_checkpoint_metadata": formal_release.checkpoint_metadata_sha256,
+            "formal_action_checkpoint_tree_sha256": sha256_tree(formal_release.checkpoint_dir),
+        }
+    )
     deployment_manifest = {
-        "schema": "object_progress_deployment_refit_v1",
-        "status": "PASS",
+        "schema": (
+            "object_progress_milestone_refit_v1"
+            if milestone_release
+            else "object_progress_deployment_refit_v1"
+        ),
+        "status": "EXPLORATORY_PASS" if milestone_release else "PASS",
+        "release_scope": formal_release.release_scope,
         "manifest_sha256": manifest_json.get("manifest_sha256") or hashlib.sha256(manifest.read_bytes()).hexdigest(),
         "manifest_file_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
         "oof_plan_sha256": oof_plan_sha256,
@@ -799,7 +972,7 @@ def main() -> None:
         "deployment_query_episode_set_sha256": episode_set_sha256(query_episode_names),
         "preselected_epochs": {"detector": DETECTOR_EPOCH, "query": QUERY_EPOCH},
         "code": code,
-        **provenance_manifest_fields(formal_release, runtime_preflight_report, torch_python, jax_python),
+        **release_provenance,
         "refit_config": {
             "detector_epochs": DETECTOR_EPOCH,
             "query_epochs": 20,
@@ -822,8 +995,7 @@ def main() -> None:
             "sidecar_dir": str(args.sidecar_dir),
             "annotation_approval_report": str(args.annotation_approval_report),
             "libero_plus_index": str(args.libero_plus_index),
-            "formal_training_evidence": str(formal_release.evidence_path),
-            "formal_action_checkpoint": str(formal_release.checkpoint_dir),
+            **release_assets,
             "worker_dir": str(output_root / "worker"),
             **{label: str(path) for label, path in asset_paths.items()},
         },
@@ -837,14 +1009,13 @@ def main() -> None:
             "sidecar_report": sha256_file(args.sidecar_dir / "report.json"),
             "annotation_approval_report": sha256_file(args.annotation_approval_report),
             "libero_plus_index": sha256_file(args.libero_plus_index),
-            "formal_training_evidence": formal_release.evidence_sha256,
-            "formal_action_checkpoint_metadata": formal_release.checkpoint_metadata_sha256,
-            "formal_action_checkpoint_tree_sha256": sha256_tree(formal_release.checkpoint_dir),
+            **release_hashes,
             "torch_worker": sha256_file(scripts / "object_progress_torch_worker.py"),
             **{label: sha256_tree(path) for label, path in asset_paths.items()},
         },
     }
-    write_json(output_root / "deployment_manifest.json", deployment_manifest)
+    manifest_name = "milestone_manifest.json" if milestone_release else "deployment_manifest.json"
+    write_json(output_root / manifest_name, deployment_manifest)
     print(json.dumps(deployment_manifest, indent=2, sort_keys=True))
 
 

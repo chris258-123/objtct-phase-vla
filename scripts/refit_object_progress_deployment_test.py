@@ -245,3 +245,43 @@ def test_formal_release_resolves_committed_orbax_checkpoint_and_manifest(tmp_pat
     assert provenance["runtime_stage_map"]["visual_slots"]["runtime"] == "jax"
     assert provenance["runtime_stage_map"]["query_train"]["runtime"] == "torch"
     assert len(provenance["runtime_preflight_sha256"]) == 64
+
+
+def test_milestone_release_snapshots_exact_prefix_and_committed_checkpoint(tmp_path):
+    source_evidence = tmp_path / "live.jsonl"
+    checkpoint_root = tmp_path / "checkpoints"
+    checkpoint = checkpoint_root / "3"
+    checkpoint.mkdir(parents=True)
+    (checkpoint / subject.ORBAX_STEP_METADATA).write_text(
+        json.dumps({"commit_timestamp_nsecs": 123}), encoding="utf-8"
+    )
+    for item in ("params", "train_state"):
+        (checkpoint / item).mkdir()
+        (checkpoint / item / subject.ORBAX_ITEM_METADATA).write_text("{}", encoding="utf-8")
+    records = [
+        _record(
+            "run",
+            config=subject.FORMAL_CONFIG,
+            exp_name=subject.FORMAL_EXP_NAME,
+            git_commit="f" * 40,
+            num_train_steps=subject.FORMAL_STEPS,
+            start_step=0,
+        ),
+        _record("params", state_step=0, milestones=["state0"], trainable_params={"sha256": "1" * 64}),
+        *[
+            _record("metrics", step=state_step - 1, state_step=state_step, metrics={})
+            for state_step in range(1, 6)
+        ],
+    ]
+    _write_jsonl(source_evidence, records)
+    snapshot = tmp_path / "release" / "evidence_milestone_3.jsonl"
+
+    release = subject.require_milestone_release(source_evidence, checkpoint_root, 3, snapshot)
+
+    snapshot_records = [json.loads(line) for line in snapshot.read_text(encoding="utf-8").splitlines()]
+    assert release.release_scope == "milestone_exploratory"
+    assert release.checkpoint_dir == checkpoint
+    assert release.checkpoint_step == 3
+    assert release.evidence_sha256 == subject.sha256_file(snapshot)
+    assert [record["state_step"] for record in snapshot_records if record["record"] == "metrics"] == [1, 2, 3]
+    assert snapshot_records[-1]["state_step"] == 3
