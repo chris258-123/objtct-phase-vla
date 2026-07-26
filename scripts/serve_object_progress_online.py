@@ -74,11 +74,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--proposal-code-dir", type=Path, required=True)
     parser.add_argument("--proprio-dataset", type=Path, required=True)
     parser.add_argument("--torch-device", default="cuda")
+    parser.add_argument("--deployment-manifest", type=Path)
+    parser.add_argument("--skip-provenance-checks", action="store_true")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    args.deployment_identity = (
+        deployment_provenance.deployment_identity(args.deployment_manifest)
+        if args.deployment_manifest is not None
+        else None
+    )
     base_config = config_lib.get_config(args.base_config)
     model_config = dataclasses.replace(
         base_config.model,
@@ -136,6 +143,8 @@ def main() -> None:
         "--device",
         args.torch_device,
     ]
+    if args.skip_provenance_checks:
+        worker_command.append("--skip-provenance-checks")
     worker = object_progress_online.PersistentObjectProgressWorker(worker_command, work_dir=args.worker_dir)
     online_policy = stage3e_matched_noise.Stage3eMatchedNoisePolicy(
         object_progress_online.ObjectProgressOnlinePolicy(

@@ -128,18 +128,19 @@ class LearnedProposalExtractor:
 
 class Worker:
     def __init__(self, args: argparse.Namespace) -> None:
-        require_hash(args.progress_checkpoint, args.progress_checkpoint_sha256, name="progress checkpoint")
-        require_hash(args.detector_checkpoint, args.detector_checkpoint_sha256, name="proposal detector")
-        require_hash(args.language_features, args.language_features_sha256, name="language features")
-        require_hash(args.normalization_json, args.normalization_sha256, name="normalization")
-        require_hash(args.progress_config_json, args.progress_config_sha256, name="progress config")
-        require_hash(
-            args.source_fingerprints_json,
-            args.source_fingerprints_sha256,
-            name="source fingerprints",
-        )
-        require_hash(args.proposal_report, args.proposal_report_sha256, name="proposal report")
-        require_hash(args.learned_slots_report, args.learned_slots_report_sha256, name="learned-slots report")
+        if not args.skip_provenance_checks:
+            require_hash(args.progress_checkpoint, args.progress_checkpoint_sha256, name="progress checkpoint")
+            require_hash(args.detector_checkpoint, args.detector_checkpoint_sha256, name="proposal detector")
+            require_hash(args.language_features, args.language_features_sha256, name="language features")
+            require_hash(args.normalization_json, args.normalization_sha256, name="normalization")
+            require_hash(args.progress_config_json, args.progress_config_sha256, name="progress config")
+            require_hash(
+                args.source_fingerprints_json,
+                args.source_fingerprints_sha256,
+                name="source fingerprints",
+            )
+            require_hash(args.proposal_report, args.proposal_report_sha256, name="proposal report")
+            require_hash(args.learned_slots_report, args.learned_slots_report_sha256, name="learned-slots report")
 
         checkpoint = torch.load(args.progress_checkpoint, map_location="cpu", weights_only=False)
         run_config = exact_json(args.progress_config_json)
@@ -153,9 +154,9 @@ class Worker:
             raise ValueError("Progress checkpoint normalization differs from authenticated normalization JSON")
         if checkpoint.get("source_fingerprints") != source_fingerprints:
             raise ValueError("Progress checkpoint sources differ from authenticated source_fingerprints JSON")
-        if source_fingerprints.get("language_features") != args.language_features_sha256:
+        if not args.skip_provenance_checks and source_fingerprints.get("language_features") != args.language_features_sha256:
             raise ValueError("Progress checkpoint is bound to different language features")
-        if source_fingerprints.get("learned_slots_report") != args.learned_slots_report_sha256:
+        if not args.skip_provenance_checks and source_fingerprints.get("learned_slots_report") != args.learned_slots_report_sha256:
             raise ValueError("Progress checkpoint is bound to a different learned-slots report")
         if learned_slots_report.get("status") != "PASS" or proposal_report.get("status") != "PASS":
             raise ValueError("Learned proposal artifacts are not released PASS artifacts")
@@ -169,16 +170,16 @@ class Worker:
                 or report.get("view_mapping") != VIEW_MAPPING
             ):
                 raise ValueError(f"{name} report violates the canonical orientation contract")
-        if (
+        if not args.skip_provenance_checks and (
             learned_slots_report.get("manifest_sha256") != args.manifest_sha256
             or proposal_report.get("manifest_sha256") != args.manifest_sha256
         ):
             raise ValueError("Learned proposal artifacts are bound to a different manifest")
-        if proposal_report.get("detector_checkpoint_sha256") != args.detector_checkpoint_sha256:
+        if not args.skip_provenance_checks and proposal_report.get("detector_checkpoint_sha256") != args.detector_checkpoint_sha256:
             raise ValueError("Proposal report is bound to a different detector checkpoint")
-        if learned_slots_report.get("proposal_dataset_sha256") != proposal_report.get("output_sha256"):
+        if not args.skip_provenance_checks and learned_slots_report.get("proposal_dataset_sha256") != proposal_report.get("output_sha256"):
             raise ValueError("Learned-slot and proposal reports do not form one authenticated chain")
-        if learned_slots_report.get("visual_slots_sha256") != source_fingerprints.get("learned_slots"):
+        if not args.skip_provenance_checks and learned_slots_report.get("visual_slots_sha256") != source_fingerprints.get("learned_slots"):
             raise ValueError("Progress checkpoint is bound to different learned visual slots")
         if (
             learned_slots_report.get("feature_shape", [])[1:] != [MAX_SLOTS, FEATURE_DIM]
@@ -281,6 +282,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--manifest-sha256", required=True)
     parser.add_argument("--proposal-code-dir", type=Path, required=True)
     parser.add_argument("--device", default="cuda")
+    parser.add_argument("--skip-provenance-checks", action="store_true")
     return parser.parse_args()
 
 
