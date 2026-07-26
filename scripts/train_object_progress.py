@@ -55,6 +55,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--fold-assignment-sha256")
     parser.add_argument("--oof-plan-sha256")
     parser.add_argument("--selected-epoch", type=int)
+    parser.add_argument("--deployment-refit", action="store_true")
     return parser.parse_args()
 
 
@@ -249,6 +250,7 @@ def save_checkpoint(
             "normalization": normalization,
             "source_fingerprints": source_fingerprints,
             "metrics": metrics,
+            "deployment_refit": config["deployment_refit"],
         },
         temporary,
     )
@@ -329,6 +331,7 @@ def main() -> None:
         "train_episode_names": train_names,
         "validation_episode_names": validation_names,
         "heldout_episode_names": heldout_names,
+        "deployment_refit": args.deployment_refit,
     }
     args.output_dir.mkdir(parents=True, exist_ok=False)
     write_json(args.output_dir / "run_config.json", run_config)

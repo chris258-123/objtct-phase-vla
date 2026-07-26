@@ -3,10 +3,35 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
 import refit_object_progress_deployment as subject
+
+
+def test_query_resume_reuses_completed_stage_and_executes_query(tmp_path):
+    reused_log = tmp_path / "reused.log"
+    subject.run(
+        [sys.executable, "-c", "raise SystemExit(9)"],
+        stage="detector",
+        start_stage="query",
+        cwd=tmp_path,
+        log=reused_log,
+        pythonpath="",
+    )
+    assert not reused_log.exists()
+
+    query_log = tmp_path / "query.log"
+    subject.run(
+        [sys.executable, "-c", "print('query-pass')"],
+        stage="query",
+        start_stage="query",
+        cwd=tmp_path,
+        log=query_log,
+        pythonpath="",
+    )
+    assert query_log.read_text(encoding="utf-8") == "query-pass\n"
 
 
 def _record(record: str, **fields):
@@ -143,6 +168,7 @@ def test_runtime_preflight_failure_precedes_output_creation(tmp_path, monkeypatc
             jax_python=jax_python,
             formal_evidence=tmp_path / "formal.jsonl",
             formal_checkpoint_root=tmp_path / "checkpoints",
+            start_stage="all",
         ),
     )
     monkeypatch.setattr(subject, "require_refit_worktree", lambda _worktree: {})

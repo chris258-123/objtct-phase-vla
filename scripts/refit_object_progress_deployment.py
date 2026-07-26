@@ -644,7 +644,18 @@ def require_oof_release(oof_root: Path, approved_manifest: dict[str, Any]) -> tu
     return plan_sha256, episodes
 
 
-def run(command: list[str], *, cwd: Path, log: Path, pythonpath: str) -> None:
+def run(
+    command: list[str],
+    *,
+    stage: str,
+    start_stage: str,
+    cwd: Path,
+    log: Path,
+    pythonpath: str,
+) -> None:
+    if start_stage == "query" and stage != "query":
+        print(f"[refit] reuse completed stage: {stage}", flush=True)
+        return
     log.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
     env["PYTHONPATH"] = pythonpath
@@ -673,6 +684,7 @@ def parse_args() -> argparse.Namespace:
         parser.add_argument("--" + name.replace("_", "-"), type=Path, required=True)
     parser.add_argument("--workers", type=int, default=0)
     parser.add_argument("--milestone-checkpoint-step", type=int)
+    parser.add_argument("--start-stage", choices=("all", "query"), default="all")
     return parser.parse_args()
 
 
@@ -684,8 +696,10 @@ def main() -> None:
     canonical_root = args.canonical_root.expanduser().resolve()
     worktree = Path(__file__).resolve().parents[1]
     scripts = worktree / "scripts"
-    if output_root.exists():
+    if output_root.exists() and args.start_stage == "all":
         raise FileExistsError(f"Deployment output already exists: {output_root}")
+    if not output_root.exists() and args.start_stage == "query":
+        raise FileNotFoundError(f"Query resume requires an existing deployment output: {output_root}")
     try:
         output_root.relative_to(worktree)
     except ValueError:
@@ -711,7 +725,10 @@ def main() -> None:
     if len(manifest_json.get("items", [])) != EXPECTED_EPISODES:
         raise ValueError("Approved manifest does not contain 1,443 items")
     oof_plan_sha256, approved_episodes = require_oof_release(oof_root, manifest_json)
-    output_root.mkdir(parents=True, exist_ok=milestone_checkpoint_step is not None)
+    output_root.mkdir(
+        parents=True,
+        exist_ok=milestone_checkpoint_step is not None or args.start_stage == "query",
+    )
     logs = output_root / "logs"
     proprio = canonical_root / "proprio_dataset.npz"
     router = canonical_root / "router_dataset.npz"
@@ -736,6 +753,7 @@ def main() -> None:
             "--batch-size", "16", "--workers", str(args.workers), "--learning-rate", "1e-4",
             "--deployment-refit",
         ],
+        stage="detector", start_stage=args.start_stage,
         cwd=worktree, log=logs / "detector.log", pythonpath=pythonpath,
     )
     run(
@@ -746,6 +764,7 @@ def main() -> None:
             "--router-dataset", str(router), "--checkpoint", str(detector / "selected.pt"),
             "--output-dataset", str(proposals), "--output-report", str(proposal_report),
         ],
+        stage="proposals", start_stage=args.start_stage,
         cwd=worktree, log=logs / "proposals.log", pythonpath=pythonpath,
     )
     run(
@@ -756,6 +775,7 @@ def main() -> None:
             "--proposal-dataset", str(proposals), "--checkpoint", str(formal_release.checkpoint_dir),
             "--output-dir", str(learned), "--batch-size", "64",
         ],
+        stage="visual_slots", start_stage=args.start_stage,
         cwd=worktree, log=logs / "learned_slots.log", pythonpath=pythonpath,
     )
     run(
@@ -766,6 +786,7 @@ def main() -> None:
             "--visual-report", str(learned / "report.json"), "--proposal-dataset", str(proposals),
             "--output-dir", str(tracking),
         ],
+        stage="tracking_features", start_stage=args.start_stage,
         cwd=worktree, log=logs / "tracking_features.log", pythonpath=pythonpath,
     )
     run(
@@ -777,6 +798,7 @@ def main() -> None:
             "--tracking-features", str(tracking / "tracking_features.float16.npy"),
             "--tracking-feature-report", str(tracking / "report.json"), "--output-dir", str(causal),
         ],
+        stage="causal_tracking", start_stage=args.start_stage,
         cwd=worktree, log=logs / "causal_tracking.log", pythonpath=pythonpath,
     )
     run(
@@ -789,6 +811,7 @@ def main() -> None:
             "--output-dataset", str(tracked / "tracked_slot_dataset.npz"),
             "--output-report", str(tracked / "report.json"),
         ],
+        stage="tracked_slots", start_stage=args.start_stage,
         cwd=worktree, log=logs / "tracked_slots.log", pythonpath=pythonpath,
     )
     run(
@@ -802,6 +825,7 @@ def main() -> None:
             "--gt-assignments", str(causal / "gt_eval_assignments.int8.npy"),
             "--output-dir", str(index),
         ],
+        stage="query_index", start_stage=args.start_stage,
         cwd=worktree, log=logs / "query_index.log", pythonpath=pythonpath,
     )
     run(
@@ -820,6 +844,7 @@ def main() -> None:
             "--seed", "17", "--selected-epoch", str(QUERY_EPOCH), "--device", "cuda:0",
             "--deployment-refit",
         ],
+        stage="query", start_stage=args.start_stage,
         cwd=worktree, log=logs / "query.log", pythonpath=pythonpath,
     )
 
