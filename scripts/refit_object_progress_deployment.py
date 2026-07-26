@@ -31,6 +31,7 @@ FORMAL_STEPS = 35_000
 FORMAL_EVIDENCE_SCHEMA = "openpi.stage1-training-evidence-v2"
 ORBAX_STEP_METADATA = "_CHECKPOINT_METADATA"
 ORBAX_ITEM_METADATA = "_METADATA"
+SERVE_BASE_CONFIG = "pi05_libero"
 DEPLOYMENT_ALLOWED_DIRTY_FILE = "uv.lock"
 DEPLOYMENT_ALLOWED_DIRTY_SHA256 = "4f70e5e921c973ca3160c769fce446ebe9ddd3d5497bc0bcfe7978fa74ac246c"
 RUNTIME_STAGE_MAP = {
@@ -808,6 +809,7 @@ def main() -> None:
             "query_stride": 1,
             "workers": args.workers,
         },
+        "serve_base_config": SERVE_BASE_CONFIG,
         "assets": {
             "detector_checkpoint": str(detector / "selected.pt"),
             "proposal_dataset": str(proposals),
@@ -815,12 +817,14 @@ def main() -> None:
             "language_features": str(features / "language_features.float16.npy"),
             "proprio_dataset": str(proprio),
             "proposal_code_dir": str(scripts),
+            "torch_worker": str(scripts / "object_progress_torch_worker.py"),
             **{label: str(path) for label, path in report_paths.items()},
             "sidecar_dir": str(args.sidecar_dir),
             "annotation_approval_report": str(args.annotation_approval_report),
             "libero_plus_index": str(args.libero_plus_index),
             "formal_training_evidence": str(formal_release.evidence_path),
             "formal_action_checkpoint": str(formal_release.checkpoint_dir),
+            "worker_dir": str(output_root / "worker"),
             **{label: str(path) for label, path in asset_paths.items()},
         },
         "sha256": {
@@ -835,6 +839,8 @@ def main() -> None:
             "libero_plus_index": sha256_file(args.libero_plus_index),
             "formal_training_evidence": formal_release.evidence_sha256,
             "formal_action_checkpoint_metadata": formal_release.checkpoint_metadata_sha256,
+            "formal_action_checkpoint_tree_sha256": sha256_tree(formal_release.checkpoint_dir),
+            "torch_worker": sha256_file(scripts / "object_progress_torch_worker.py"),
             **{label: sha256_tree(path) for label, path in asset_paths.items()},
         },
     }

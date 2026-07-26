@@ -1,0 +1,162 @@
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import pytest
+import serve_object_progress_deployment as subject
+
+
+def _file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _fixture(tmp_path: Path) -> tuple[dict, dict, dict, dict]:
+    checkpoint = tmp_path / "checkpoint" / "34999"
+    checkpoint.mkdir(parents=True, exist_ok=True)
+    (checkpoint / "_CHECKPOINT_METADATA").write_text('{"commit_timestamp_nsecs": 1}', encoding="utf-8")
+    (checkpoint / "params").mkdir(exist_ok=True)
+    (checkpoint / "train_state").mkdir(exist_ok=True)
+    (checkpoint / "params" / "_METADATA").write_text("{}", encoding="utf-8")
+    (checkpoint / "train_state" / "_METADATA").write_text("{}", encoding="utf-8")
+
+    scripts = tmp_path / "repo" / "scripts"
+    scripts.mkdir(parents=True, exist_ok=True)
+    lockfile = scripts.parent / "uv.lock"
+    lockfile.write_text("lock", encoding="utf-8")
+    worker = scripts / "object_progress_torch_worker.py"
+    worker.write_text("worker", encoding="utf-8")
+    torch_python = tmp_path / "torch-python"
+    jax_python = tmp_path / "jax-python"
+    torch_python.write_bytes(b"torch")
+    jax_python.write_bytes(b"jax")
+    worker_dir = tmp_path / "deployment" / "worker"
+    code = {
+        "commit": "a" * 40,
+        "status_porcelain_v1_sha256": "b" * 64,
+        "tracked_diff_sha256": "c" * 64,
+        "untracked_files_sha256": {},
+        "allowed_dirty_files_sha256": {"uv.lock": _file_sha256(lockfile)},
+        "postflight_verified": True,
+    }
+    assets = {
+        "formal_action_checkpoint": str(checkpoint),
+        "torch_worker": str(worker),
+        "proposal_code_dir": str(scripts),
+        "worker_dir": str(worker_dir),
+    }
+    hashes = {
+        "formal_action_checkpoint_tree_sha256": subject.sha256_tree(checkpoint),
+        "formal_action_checkpoint_metadata": _file_sha256(checkpoint / "_CHECKPOINT_METADATA"),
+        "torch_worker": _file_sha256(worker),
+    }
+    manifest = {
+        "runtime_preflight": {
+            "torch": {"executable": str(torch_python), "executable_sha256": _file_sha256(torch_python)},
+            "jax": {"executable": str(jax_python), "executable_sha256": _file_sha256(jax_python)},
+        },
+        "serve_base_config": "pi05_libero",
+        "code": code,
+    }
+    return manifest, assets, hashes, {
+        "checkpoint": checkpoint,
+        "worker": worker,
+        "worker_dir": worker_dir,
+        "torch_python": torch_python,
+        "jax_python": jax_python,
+        "code": code,
+    }
+
+
+def _validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **overrides) -> None:
+    manifest, assets, hashes, paths = _fixture(tmp_path)
+    monkeypatch.setattr(subject, "code_fingerprint", lambda _worktree: paths["code"] | {"postflight_verified": True})
+    values = {
+        "checkpoint_dir": paths["checkpoint"],
+        "torch_python": paths["torch_python"],
+        "torch_worker": paths["worker"],
+        "worker_dir": paths["worker_dir"],
+        "base_config": "pi05_libero",
+        "current_python": paths["jax_python"],
+    }
+    values.update(overrides)
+    subject.validate_manifest_bindings(manifest, assets, hashes, **values)
+
+
+def test_checkpoint_path_mismatch_is_rejected(tmp_path, monkeypatch):
+    other = tmp_path / "other-checkpoint"
+    other.mkdir()
+    with pytest.raises(ValueError, match="checkpoint-dir"):
+        _validate(tmp_path, monkeypatch, checkpoint_dir=other)
+
+
+def test_checkpoint_tree_and_worker_hashes_are_authenticated(tmp_path, monkeypatch):
+    manifest, assets, hashes, paths = _fixture(tmp_path)
+    monkeypatch.setattr(subject, "code_fingerprint", lambda _worktree: paths["code"] | {"postflight_verified": True})
+    (paths["checkpoint"] / "params" / "payload").write_text("tampered", encoding="utf-8")
+    with pytest.raises(ValueError, match="checkpoint tree hash"):
+        subject.validate_manifest_bindings(
+            manifest,
+            assets,
+            hashes,
+            checkpoint_dir=paths["checkpoint"],
+            torch_python=paths["torch_python"],
+            torch_worker=paths["worker"],
+            worker_dir=paths["worker_dir"],
+            base_config="pi05_libero",
+            current_python=paths["jax_python"],
+        )
+
+    manifest, assets, hashes, paths = _fixture(tmp_path)
+    monkeypatch.setattr(subject, "code_fingerprint", lambda _worktree: paths["code"] | {"postflight_verified": True})
+    paths["worker"].write_text("tampered", encoding="utf-8")
+    with pytest.raises(ValueError, match="Torch worker hash"):
+        subject.validate_manifest_bindings(
+            manifest,
+            assets,
+            hashes,
+            checkpoint_dir=paths["checkpoint"],
+            torch_python=paths["torch_python"],
+            torch_worker=paths["worker"],
+            worker_dir=paths["worker_dir"],
+            base_config="pi05_libero",
+            current_python=paths["jax_python"],
+        )
+
+
+def test_worker_path_mismatch_is_rejected(tmp_path, monkeypatch):
+    other = tmp_path / "other-worker.py"
+    other.write_text("wrong", encoding="utf-8")
+    with pytest.raises(ValueError, match="torch-worker"):
+        _validate(tmp_path, monkeypatch, torch_worker=other)
+
+
+def test_worker_dir_mismatch_is_rejected(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="worker-dir"):
+        _validate(tmp_path, monkeypatch, worker_dir=tmp_path / "wrong-worker")
+
+
+def test_runtime_and_config_mismatch_are_rejected(tmp_path, monkeypatch):
+    other_python = tmp_path / "other-python"
+    other_python.write_bytes(b"other")
+    with pytest.raises(ValueError, match="torch-python"):
+        _validate(tmp_path, monkeypatch, torch_python=other_python)
+    with pytest.raises(ValueError, match="base-config"):
+        _validate(tmp_path, monkeypatch, base_config="pi05_libero_matched_flow")
+
+
+def test_code_fingerprint_drift_is_rejected(tmp_path, monkeypatch):
+    manifest, assets, hashes, paths = _fixture(tmp_path)
+    monkeypatch.setattr(subject, "code_fingerprint", lambda _worktree: {"commit": "different"})
+    with pytest.raises(ValueError, match="code worktree"):
+        subject.validate_manifest_bindings(
+            manifest,
+            assets,
+            hashes,
+            checkpoint_dir=paths["checkpoint"],
+            torch_python=paths["torch_python"],
+            torch_worker=paths["worker"],
+            worker_dir=paths["worker_dir"],
+            base_config="pi05_libero",
+            current_python=paths["jax_python"],
+        )
