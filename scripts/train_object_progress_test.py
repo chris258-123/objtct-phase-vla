@@ -19,7 +19,8 @@ except ModuleNotFoundError as error:
     nodes += [
         node
         for node in source.body
-        if isinstance(node, ast.FunctionDef) and node.name == "source_episode_name_map"
+        if isinstance(node, ast.FunctionDef)
+        and node.name in {"source_episode_name_map", "deployment_refit_population"}
     ]
     namespace = {"np": np}
     exec(compile(ast.Module(nodes, type_ignores=[]), __file__, "exec"), namespace)
@@ -37,3 +38,21 @@ def test_source_episode_name_map_uses_canonical_proprio_names():
     )
 
     assert subject.source_episode_name_map(sources) == {"suite/0005": 0}
+
+
+def test_deployment_refit_population_uses_every_authenticated_episode():
+    sources = SimpleNamespace(
+        episode_ranges={
+            0: np.asarray([0, 1], dtype=np.int64),
+            1: np.asarray([2], dtype=np.int64),
+            2: np.asarray([3, 4], dtype=np.int64),
+        },
+        source_rows=np.asarray([0, 1, 2, 3, 4], dtype=np.int64),
+        legacy_episode_indices=np.asarray([0, 0, 1, 2, 2], dtype=np.int64),
+        episode_names=np.asarray(["suite/0000", "suite/0001", "suite/0002"]),
+    )
+
+    names, episode_ids = subject.deployment_refit_population(sources)
+
+    assert names == ["suite/0000", "suite/0001", "suite/0002"]
+    assert episode_ids == [0, 1, 2]

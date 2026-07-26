@@ -72,6 +72,12 @@ def source_episode_name_map(sources: ProgressQuerySources) -> dict[str, int]:
         result[episode_name] = int(episode_id)
     return result
 
+
+def deployment_refit_population(sources: ProgressQuerySources) -> tuple[list[str], list[int]]:
+    episode_ids_by_name = source_episode_name_map(sources)
+    return list(episode_ids_by_name), list(episode_ids_by_name.values())
+
+
 def normalization_for_episode_ids(
     sources: ProgressQuerySources, episode_ids: list[int]
 ) -> ProgressNormalization:
@@ -293,6 +299,15 @@ def main() -> None:
             raise ValueError("OOF Query episode groups do not cover the authenticated release")
         if args.max_train_episodes is not None or args.max_val_episodes is not None:
             raise ValueError("OOF Query runs cannot truncate authenticated episode groups")
+        normalization = normalization_for_episode_ids(sources, train_episodes)
+    elif args.deployment_refit:
+        if args.max_train_episodes is not None or args.max_val_episodes is not None:
+            raise ValueError("Deployment Query refits cannot truncate the authenticated population")
+        train_names, train_episodes = deployment_refit_population(sources)
+        validation_names = list(train_names)
+        val_episodes = list(train_episodes)
+        heldout_names = []
+        heldout_episodes = []
         normalization = normalization_for_episode_ids(sources, train_episodes)
     else:
         train_names = validation_names = heldout_names = None
