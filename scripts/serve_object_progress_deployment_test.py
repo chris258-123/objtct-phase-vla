@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import inspect
 import json
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from openpi_client import deployment_provenance
 from openpi_client import websocket_client_policy
 import pytest
 import serve_object_progress_deployment as subject
+import serve_object_progress_online
 import websockets.asyncio.server
 
 from openpi.serving import websocket_policy_server
@@ -17,6 +19,11 @@ from openpi.serving import websocket_policy_server
 
 def _file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_online_server_accepts_authenticated_namespace_handoff():
+    parameter = inspect.signature(serve_object_progress_online.main).parameters["args"]
+    assert parameter.default is None
 
 
 def _fixture(tmp_path: Path) -> tuple[dict, dict, dict, dict]:
@@ -59,6 +66,8 @@ def _fixture(tmp_path: Path) -> tuple[dict, dict, dict, dict]:
         "torch_worker": _file_sha256(worker),
     }
     manifest = {
+        "schema": "object_progress_deployment_refit_v1",
+        "status": "PASS",
         "runtime_preflight": {
             "torch": {"executable": str(torch_python), "executable_sha256": _file_sha256(torch_python)},
             "jax": {"executable": str(jax_python), "executable_sha256": _file_sha256(jax_python)},
@@ -78,7 +87,14 @@ def _fixture(tmp_path: Path) -> tuple[dict, dict, dict, dict]:
 
 def _validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **overrides) -> None:
     manifest, assets, hashes, paths = _fixture(tmp_path)
-    monkeypatch.setattr(subject, "code_fingerprint", lambda _worktree: paths["code"] | {"postflight_verified": True})
+    monkeypatch.setattr(
+        subject,
+        "code_fingerprint",
+        lambda _worktree: {
+            key: paths["code"][key]
+            for key in ("commit", "status_porcelain_v1_sha256", "tracked_diff_sha256", "untracked_files_sha256")
+        },
+    )
     values = {
         "checkpoint_dir": paths["checkpoint"],
         "torch_python": paths["torch_python"],
@@ -96,6 +112,38 @@ def test_checkpoint_path_mismatch_is_rejected(tmp_path, monkeypatch):
     other.mkdir()
     with pytest.raises(ValueError, match="checkpoint-dir"):
         _validate(tmp_path, monkeypatch, checkpoint_dir=other)
+
+
+def test_milestone_checkpoint_is_authenticated(tmp_path, monkeypatch):
+    manifest, assets, hashes, paths = _fixture(tmp_path)
+    manifest.update(
+        schema="object_progress_milestone_refit_v1",
+        status="EXPLORATORY_PASS",
+        release_scope="milestone_exploratory",
+    )
+    assets["milestone_action_checkpoint"] = assets.pop("formal_action_checkpoint")
+    hashes["milestone_action_checkpoint_tree_sha256"] = hashes.pop("formal_action_checkpoint_tree_sha256")
+    hashes["milestone_action_checkpoint_metadata"] = hashes.pop("formal_action_checkpoint_metadata")
+    monkeypatch.setattr(
+        subject,
+        "code_fingerprint",
+        lambda _worktree: {
+            key: paths["code"][key]
+            for key in ("commit", "status_porcelain_v1_sha256", "tracked_diff_sha256", "untracked_files_sha256")
+        },
+    )
+
+    subject.validate_manifest_bindings(
+        manifest,
+        assets,
+        hashes,
+        checkpoint_dir=paths["checkpoint"],
+        torch_python=paths["torch_python"],
+        torch_worker=paths["worker"],
+        worker_dir=paths["worker_dir"],
+        base_config="pi05_libero",
+        current_python=paths["jax_python"],
+    )
 
 
 def test_checkpoint_tree_and_worker_hashes_are_authenticated(tmp_path, monkeypatch):

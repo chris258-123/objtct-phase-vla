@@ -73,6 +73,26 @@ def _resolved_dir(path: str | Path, label: str) -> Path:
     return resolved
 
 
+def action_checkpoint_keys(manifest: dict[str, object]) -> tuple[str, str, str]:
+    if manifest.get("schema") == "object_progress_deployment_refit_v1" and manifest.get("status") == "PASS":
+        return (
+            "formal_action_checkpoint",
+            "formal_action_checkpoint_tree_sha256",
+            "formal_action_checkpoint_metadata",
+        )
+    if (
+        manifest.get("schema") == "object_progress_milestone_refit_v1"
+        and manifest.get("status") == "EXPLORATORY_PASS"
+        and manifest.get("release_scope") == "milestone_exploratory"
+    ):
+        return (
+            "milestone_action_checkpoint",
+            "milestone_action_checkpoint_tree_sha256",
+            "milestone_action_checkpoint_metadata",
+        )
+    raise ValueError("Deployment manifest is not an authenticated release")
+
+
 def validate_manifest_bindings(
     manifest: dict[str, object],
     assets: dict[str, object],
@@ -87,18 +107,19 @@ def validate_manifest_bindings(
 ) -> None:
     """Reject any runtime or artifact that is not the released refit identity."""
 
-    expected_checkpoint = _resolved_dir(str(assets["formal_action_checkpoint"]), "Formal action checkpoint")
+    checkpoint_asset, checkpoint_tree_hash, checkpoint_metadata_hash = action_checkpoint_keys(manifest)
+    expected_checkpoint = _resolved_dir(str(assets[checkpoint_asset]), "Action checkpoint")
     requested_checkpoint = _resolved_dir(checkpoint_dir, "Requested action checkpoint")
     if requested_checkpoint != expected_checkpoint:
         raise ValueError(
-            "--checkpoint-dir differs from the manifest formal_action_checkpoint: "
+            f"--checkpoint-dir differs from the manifest {checkpoint_asset}: "
             f"{requested_checkpoint} != {expected_checkpoint}"
         )
-    if hashes.get("formal_action_checkpoint_tree_sha256") != sha256_tree(expected_checkpoint):
-        raise ValueError("Formal action checkpoint tree hash mismatch")
+    if hashes.get(checkpoint_tree_hash) != sha256_tree(expected_checkpoint):
+        raise ValueError("Action checkpoint tree hash mismatch")
     metadata_path = expected_checkpoint / "_CHECKPOINT_METADATA"
-    if hashes.get("formal_action_checkpoint_metadata") != sha256_file(metadata_path):
-        raise ValueError("Formal action checkpoint metadata hash mismatch")
+    if hashes.get(checkpoint_metadata_hash) != sha256_file(metadata_path):
+        raise ValueError("Action checkpoint metadata hash mismatch")
 
     expected_worker = _resolved_file(str(assets["torch_worker"]), "Manifest Torch worker")
     requested_worker = _resolved_file(torch_worker, "Requested Torch worker")
@@ -177,8 +198,7 @@ def main() -> None:
     args = parse_args()
     manifest_path = args.deployment_manifest.expanduser().resolve()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema") != "object_progress_deployment_refit_v1" or manifest.get("status") != "PASS":
-        raise ValueError("Deployment manifest is not a released refit manifest")
+    checkpoint_asset, _, _ = action_checkpoint_keys(manifest)
     assets = manifest.get("assets", {})
     hashes = manifest.get("sha256", {})
     required = {
@@ -191,7 +211,7 @@ def main() -> None:
         "proposal_report",
         "learned_slots_report",
         "proposal_code_dir",
-        "formal_action_checkpoint",
+        checkpoint_asset,
         "torch_worker",
         "worker_dir",
         "proprio_dataset",
@@ -199,7 +219,7 @@ def main() -> None:
     missing = sorted(required - set(assets))
     if missing:
         raise ValueError(f"Deployment manifest missing assets: {missing}")
-    for name in required - {"proposal_code_dir", "formal_action_checkpoint", "worker_dir"}:
+    for name in required - {"proposal_code_dir", checkpoint_asset, "worker_dir"}:
         path = Path(assets[name]).expanduser().resolve()
         if not path.is_file() or hashes.get(name) != sha256_file(path):
             raise ValueError(f"Deployment asset hash mismatch: {name}")

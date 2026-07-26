@@ -79,8 +79,9 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
-    args = parse_args()
+def main(args: argparse.Namespace | None = None) -> None:
+    if args is None:
+        args = parse_args()
     args.deployment_identity = (
         deployment_provenance.deployment_identity(args.deployment_manifest)
         if args.deployment_manifest is not None
