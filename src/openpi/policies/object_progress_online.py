@@ -24,6 +24,8 @@ from openpi.training.object_progress_online import GEOMETRY_DIM
 from openpi.training.object_progress_online import HISTORY
 from openpi.training.object_progress_online import MAX_SLOTS
 from openpi.training.object_progress_online import PROPRIO_DIM
+from openpi.training.progress_sidecar import PHASE_NAMES
+from openpi.training.progress_sidecar import ROLE_NAMES
 
 PROTOCOL_VERSION = "object_progress_online_v2"
 SOURCE_ORIENTATION = "libero_canonical_unflipped"
@@ -59,6 +61,37 @@ def _uint8_image(value: Any, *, name: str, shape: tuple[int, int, int] | None = 
     if shape is not None and image.shape != shape:
         raise ValueError(f"{name} must have shape {shape}, got {image.shape}")
     return image
+
+
+def _progress_summary(progress: dict[str, np.ndarray]) -> dict[str, Any]:
+    """Expose bounded ObjectProgress diagnostics without returning feature tensors."""
+
+    phase = np.asarray(progress["progress_phase_probabilities"])
+    phase_index = int(np.argmax(phase))
+    roles = np.asarray(progress["progress_role_probabilities"])
+    role_assignments = []
+    for role_index, row in enumerate(roles):
+        slot = int(np.argmax(row))
+        role_assignments.append(
+            {
+                "role": ROLE_NAMES[role_index] if role_index < len(ROLE_NAMES) else str(role_index),
+                "slot": None if slot == MAX_SLOTS else slot,
+                "confidence": float(row[slot]),
+            }
+        )
+    mask = np.asarray(progress["progress_slot_mask"], dtype=np.bool_)
+    return {
+        "phase": {
+            "argmax": phase_index,
+            "label": PHASE_NAMES[phase_index] if phase_index < len(PHASE_NAMES) else None,
+            "confidence": float(phase[phase_index]),
+        },
+        "role": {"assignments": role_assignments},
+        "slots": {
+            "active_count": int(mask.sum()),
+            "active_indices": np.flatnonzero(mask).astype(np.int64).tolist(),
+        },
+    }
 
 
 @nnx.jit
@@ -311,6 +344,7 @@ class ObjectProgressOnlinePolicy(_policy.BasePolicy):
                 "episode_id": request["episode_id"],
                 "request_index": request["request_index"],
             }
+            result["object_progress_summary"] = _progress_summary(progress)
             return result
         except Exception:
             self.worker.reset()

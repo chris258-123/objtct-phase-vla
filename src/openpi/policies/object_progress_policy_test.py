@@ -139,6 +139,17 @@ def test_camera_order_and_horizontal_flip_match_training_contract():
     assert "progress_belief" not in base_policy.observation
     assert worker.arrays["task_index"] == 7
     assert result["object_progress_state"] == {"episode_id": "episode", "request_index": 0}
+    assert result["object_progress_summary"] == {
+        "phase": {"argmax": 0, "label": "approach", "confidence": 0.25},
+        "role": {
+            "assignments": [
+                {"role": "primary", "slot": None, "confidence": 1.0},
+                {"role": "goal", "slot": None, "confidence": 1.0},
+                {"role": "fixture", "slot": None, "confidence": 1.0},
+            ]
+        },
+        "slots": {"active_count": 16, "active_indices": list(range(16))},
+    }
 
 
 def test_camera_contract_fails_closed_and_resets_worker():

@@ -7,7 +7,9 @@ from collections import deque
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
+from typing import Any
 
 from libero.libero import benchmark
 from libero.libero import get_libero_path
@@ -36,6 +38,9 @@ FROZEN_PROTOCOL = {
     "tasks_per_suite": 10,
     "wait_steps": 10,
 }
+REPLAY_TRACE_SCHEMA = "stage3e_replay_trace_v1"
+PROGRESS_PHASE_NAMES = ("approach", "engage", "manipulate", "complete")
+PROGRESS_ROLE_NAMES = ("primary", "goal", "fixture")
 
 
 def axis_angle(quat):
@@ -67,6 +72,137 @@ def write_json_atomic(path: Path, payload: dict) -> None:
     temporary.replace(path)
 
 
+def _array_digest(value: Any) -> dict[str, Any]:
+    """Return a reproducible, bounded content address for an array."""
+
+    array = np.asarray(value)
+    contiguous = np.ascontiguousarray(array)
+    digest = hashlib.sha256()
+    dtype = str(contiguous.dtype).encode("utf-8")
+    shape = json.dumps(list(contiguous.shape), separators=(",", ":")).encode("ascii")
+    digest.update(len(dtype).to_bytes(4, "big"))
+    digest.update(dtype)
+    digest.update(len(shape).to_bytes(4, "big"))
+    digest.update(shape)
+    digest.update(contiguous.tobytes(order="C"))
+    return {
+        "dtype": str(contiguous.dtype),
+        "shape": list(contiguous.shape),
+        "sha256": digest.hexdigest(),
+    }
+
+
+def _json_safe(value: Any) -> Any:
+    """Convert environment metadata to deterministic JSON without large payloads."""
+
+    if isinstance(value, np.ndarray):
+        return _array_digest(value)
+    if isinstance(value, np.generic):
+        return _json_safe(value.item())
+    if isinstance(value, dict):
+        return {str(key): _json_safe(value[key]) for key in sorted(value, key=str)}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return repr(value)
+
+
+def _progress_summary(result: dict[str, Any]) -> dict[str, Any]:
+    """Summarize server-side ObjectProgress outputs without affecting inference."""
+
+    summary: dict[str, Any] = {"state": _json_safe(result.get("object_progress_state"))}
+    server_summary = result.get("object_progress_summary")
+    if isinstance(server_summary, dict):
+        summary.update(
+            {
+                name: _json_safe(server_summary.get(name))
+                for name in ("phase", "role", "slots")
+            }
+        )
+        if all(
+            name not in result
+            for name in (
+                "progress_phase_probabilities",
+                "progress_role_probabilities",
+                "progress_slot_mask",
+            )
+        ):
+            return summary
+    phase = result.get("progress_phase_probabilities")
+    if phase is not None:
+        phase_array = np.asarray(phase)
+        phase_index = int(np.argmax(phase_array))
+        summary["phase"] = {
+            "argmax": phase_index,
+            "label": PROGRESS_PHASE_NAMES[phase_index]
+            if 0 <= phase_index < len(PROGRESS_PHASE_NAMES)
+            else None,
+            "confidence": float(phase_array[phase_index]),
+            "probabilities": phase_array.astype(np.float32).tolist(),
+            "content": _array_digest(phase_array),
+        }
+    else:
+        summary["phase"] = None
+    roles = result.get("progress_role_probabilities")
+    if roles is not None:
+        role_array = np.asarray(roles)
+        role_rows = []
+        for role_index, row in enumerate(role_array):
+            slot = int(np.argmax(row))
+            role_rows.append(
+                {
+                    "role": PROGRESS_ROLE_NAMES[role_index]
+                    if role_index < len(PROGRESS_ROLE_NAMES)
+                    else str(role_index),
+                    "slot": slot,
+                    "confidence": float(row[slot]),
+                }
+            )
+        summary["role"] = {"assignments": role_rows, "content": _array_digest(role_array)}
+    else:
+        summary["role"] = None
+    slot_mask = result.get("progress_slot_mask")
+    if slot_mask is not None:
+        mask = np.asarray(slot_mask, dtype=np.bool_)
+        summary["slots"] = {
+            "active_count": int(mask.sum()),
+            "active_indices": np.flatnonzero(mask).astype(np.int64).tolist(),
+            "mask": _array_digest(mask),
+            "visual_content": _array_digest(result["progress_visual_slots"])
+            if result.get("progress_visual_slots") is not None
+            else None,
+            "geometry_content": _array_digest(result["progress_geometry"])
+            if result.get("progress_geometry") is not None
+            else None,
+        }
+    else:
+        summary["slots"] = None
+    return summary
+
+
+def _append_trace(path: Path, record: dict[str, Any]) -> None:
+    """Append one complete JSONL event; never rewrite prior replay events."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _trace_path(args, task_id: int, initial_state_index: int) -> Path | None:
+    trace_dir = getattr(args, "trace_dir", None)
+    if trace_dir is None:
+        return None
+    return (
+        trace_dir
+        / args.suite
+        / f"task_{task_id:02d}"
+        / f"initial_{initial_state_index:02d}.jsonl"
+    )
+
+
 def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> dict:
     task = suite.get_task(task_id)
     initial_state = suite.get_task_init_states(task_id)[initial_state_index]
@@ -85,6 +221,8 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
     executed = 0
     done = False
     error = None
+    trace_path = _trace_path(args, task_id, initial_state_index)
+    pending_trace: dict[str, Any] | None = None
     try:
         episode_id = f"{args.suite}/{task_id}/{initial_state_index}"
         client.start_episode(episode_id)
@@ -138,18 +276,68 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                 chunk = np.asarray(result["actions"], dtype=np.float64)
                 if chunk.shape[0] < args.replan_steps or chunk.shape[1] != 7 or not np.isfinite(chunk).all():
                     raise ValueError(f"Invalid action chunk: {chunk.shape}")
-                action_plan.extend(chunk[: args.replan_steps])
+                planned_actions = chunk[: args.replan_steps].copy()
+                action_plan.extend(planned_actions)
+                if trace_path is not None:
+                    pending_trace = {
+                        "schema": REPLAY_TRACE_SCHEMA,
+                        "case": {
+                            "condition": args.condition,
+                            "suite": args.suite,
+                            "task_id": task_id,
+                            "initial_state_index": initial_state_index,
+                            "episode_id": episode_id,
+                        },
+                        "query_index": queries,
+                        "rollout_key": rollout_key,
+                        "executed_step_start": executed,
+                        "replan_steps": args.replan_steps,
+                        "observation": {
+                            "base": _array_digest(base),
+                            "wrist": _array_digest(wrist),
+                            "state": _array_digest(state),
+                        },
+                        "planned_actions": planned_actions.tolist(),
+                        "executed_actions": [],
+                        "environment_steps": [],
+                        "object_progress": _progress_summary(result),
+                    }
                 queries += 1
             action = np.asarray(action_plan.popleft(), dtype=np.float64)
             action_digest.update(action.tobytes())
-            obs, _, done, _ = env.step(action.tolist())
+            obs, reward, done, info = env.step(action.tolist())
+            if pending_trace is not None:
+                pending_trace["executed_actions"].append(action.tolist())
+                pending_trace["environment_steps"].append(
+                    {
+                        "executed_step": executed,
+                        "reward": _json_safe(reward),
+                        "done": bool(done),
+                        "info": _json_safe(info),
+                        "observation": {
+                            "state": _array_digest(state_from_obs(obs).astype(np.float32)),
+                            "base": _array_digest(obs["agentview_image"]),
+                            "wrist": _array_digest(obs["robot0_eye_in_hand_image"]),
+                        },
+                    }
+                )
             client.record_executed_action(action.astype(np.float32))
             executed += 1
+            if pending_trace is not None and (not action_plan or done):
+                pending_trace["executed_step_stop"] = executed
+                pending_trace["terminal_done"] = bool(done)
+                _append_trace(trace_path, pending_trace)
+                pending_trace = None
     except Exception as exc:
         error = repr(exc)
     finally:
+        if pending_trace is not None and trace_path is not None:
+            pending_trace["executed_step_stop"] = executed
+            pending_trace["terminal_done"] = bool(done)
+            pending_trace["error"] = error or "episode_finalized_before_replan_trace_completed"
+            _append_trace(trace_path, pending_trace)
         env.close()
-    return {
+    report = {
         "status": "PASS" if error is None and queries > 0 else "FAIL",
         "condition": args.condition,
         "client_mode": args.client_mode,
@@ -173,6 +361,13 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
         "protocol": FROZEN_PROTOCOL,
         "error": error,
     }
+    if trace_path is not None:
+        report["replay_trace"] = {
+            "schema": REPLAY_TRACE_SCHEMA,
+            "path": str(trace_path),
+            "append_only": True,
+        }
+    return report
 
 
 def main() -> None:
@@ -192,6 +387,11 @@ def main() -> None:
     parser.add_argument("--task-stop", type=int, default=10)
     parser.add_argument("--initial-state-start", type=int, required=True)
     parser.add_argument("--initial-state-stop", type=int, required=True)
+    parser.add_argument(
+        "--trace-dir",
+        type=Path,
+        help="Optional append-only per-case replay-trace root; omitted by default.",
+    )
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--wait-steps", type=int, default=10)
     parser.add_argument("--replan-steps", type=int, default=5)
