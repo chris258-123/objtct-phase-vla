@@ -496,9 +496,16 @@ def require_milestone_release(
     ]
     snapshot_path = snapshot_path.expanduser().resolve()
     snapshot_path.parent.mkdir(parents=True, exist_ok=True)
-    with snapshot_path.open("x", encoding="utf-8") as stream:
-        for record in snapshot_records:
-            stream.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
+    snapshot_bytes = b"".join(
+        (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+        for record in snapshot_records
+    )
+    if snapshot_path.exists():
+        if snapshot_path.read_bytes() != snapshot_bytes:
+            raise ValueError(f"Existing milestone evidence snapshot differs from source: {snapshot_path}")
+    else:
+        with snapshot_path.open("xb") as stream:
+            stream.write(snapshot_bytes)
     return FormalRelease(
         evidence_path=snapshot_path,
         evidence_sha256=sha256_file(snapshot_path),
