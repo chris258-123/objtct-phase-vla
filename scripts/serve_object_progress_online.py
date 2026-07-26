@@ -15,6 +15,7 @@ import numpy as np
 
 from openpi.policies import object_progress_online
 from openpi.policies import policy_config
+from openpi.policies import stage3e_matched_noise
 from openpi.serving import websocket_policy_server
 from openpi.training import config as config_lib
 
@@ -135,13 +136,15 @@ def main() -> None:
         args.torch_device,
     ]
     worker = object_progress_online.PersistentObjectProgressWorker(worker_command, work_dir=args.worker_dir)
-    online_policy = object_progress_online.ObjectProgressOnlinePolicy(
-        policy,
-        # OpenPI's Policy intentionally keeps the loaded model as an internal
-        # attribute; online SigLIP reuse requires that exact frozen instance.
-        encoder=object_progress_online.SiglipHistoryEncoder(policy._model),  # noqa: SLF001
-        worker=worker,
-        task_map=load_task_map(args.proprio_dataset),
+    online_policy = stage3e_matched_noise.Stage3eMatchedNoisePolicy(
+        object_progress_online.ObjectProgressOnlinePolicy(
+            policy,
+            # OpenPI's Policy intentionally keeps the loaded model as an internal
+            # attribute; online SigLIP reuse requires that exact frozen instance.
+            encoder=object_progress_online.SiglipHistoryEncoder(policy._model),  # noqa: SLF001
+            worker=worker,
+            task_map=load_task_map(args.proprio_dataset),
+        )
     )
     server = websocket_policy_server.WebsocketPolicyServer(
         policy=online_policy,

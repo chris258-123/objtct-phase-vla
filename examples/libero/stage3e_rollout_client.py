@@ -13,8 +13,8 @@ from libero.libero import benchmark
 from libero.libero import get_libero_path
 from libero.libero.envs import OffScreenRenderEnv
 import numpy as np
+from openpi_client import stage3e_client
 from openpi_client import websocket_client_policy
-
 
 DUMMY_ACTION = [0.0] * 6 + [-1.0]
 MAX_POLICY_STEPS = {
@@ -74,6 +74,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
     done = False
     error = None
     try:
+        client.start_episode(f"{args.suite}/{task_id}/{initial_state_index}")
         for _ in range(args.wait_steps):
             obs, _, done, _ = env.step(DUMMY_ACTION)
         while executed < MAX_POLICY_STEPS[args.suite] and not done:
@@ -85,6 +86,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
             base = np.ascontiguousarray(base, dtype=np.uint8)
             wrist = np.ascontiguousarray(wrist, dtype=np.uint8)
             state = state_from_obs(obs).astype(np.float32)
+            client.observe(base=base, wrist=wrist, state=state)
             base_history.append(base)
             wrist_history.append(wrist)
             state_history.append(state)
@@ -100,12 +102,13 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                     "observation/state": state,
                     "prompt": str(task.language),
                     "rollout_key": rollout_key,
-                    "por_history": {
+                }
+                if args.client_mode == stage3e_client.WEBSOCKET_CLIENT_MODE:
+                    element["por_history"] = {
                         "base": np.stack(base_history),
                         "wrist": np.stack(wrist_history),
                         "state": np.stack(state_history),
-                    },
-                }
+                    }
                 result = client.infer(element)
                 if result.get("matched_rollout_key") != rollout_key:
                     raise ValueError("Server returned a different matched rollout key")
@@ -123,6 +126,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
             action = np.asarray(action_plan.popleft(), dtype=np.float64)
             action_digest.update(action.tobytes())
             obs, _, done, _ = env.step(action.tolist())
+            client.record_executed_action(action.astype(np.float32))
             executed += 1
     except Exception as exc:
         error = repr(exc)
@@ -131,6 +135,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
     return {
         "status": "PASS" if error is None and queries > 0 else "FAIL",
         "condition": args.condition,
+        "client_mode": args.client_mode,
         "suite": args.suite,
         "task_id": task_id,
         "task_description": str(task.language),
@@ -156,6 +161,11 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--condition", required=True)
+    parser.add_argument(
+        "--client-mode",
+        choices=stage3e_client.CLIENT_MODES,
+        default=stage3e_client.WEBSOCKET_CLIENT_MODE,
+    )
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--suite", choices=tuple(MAX_POLICY_STEPS), required=True)
     parser.add_argument("--task-start", type=int, default=0)
@@ -173,9 +183,14 @@ def main() -> None:
         raise ValueError("Task range must be a non-empty subset of [0, 10)")
     if args.replan_steps != 5 or args.wait_steps != 10 or args.seed != 7:
         raise ValueError("Stage 3E runtime settings are frozen")
+    if args.client_mode == stage3e_client.OBJECT_PROGRESS_CLIENT_MODE and args.horizontal_flip_input:
+        raise ValueError("object_progress_online_v2 requires canonical unflipped client images")
 
     suite = benchmark.get_benchmark_dict()[args.suite]()
-    client = websocket_client_policy.WebsocketClientPolicy(args.host, args.port)
+    client = stage3e_client.Stage3eClientPolicy(
+        websocket_client_policy.WebsocketClientPolicy(args.host, args.port),
+        mode=args.client_mode,
+    )
     reports = []
     if suite.n_tasks != 10:
         raise ValueError(f"Stage 3E expects 10 tasks per suite, got {suite.n_tasks}")
@@ -184,8 +199,14 @@ def main() -> None:
             path = args.output_dir / f"task_{task_id:02d}" / f"initial_{initial_state_index:02d}.json"
             if path.exists():
                 report = json.loads(path.read_text(encoding="utf-8"))
-                identity = (report.get("condition"), report.get("suite"), report.get("task_id"), report.get("initial_state_index"))
-                expected = (args.condition, args.suite, task_id, initial_state_index)
+                identity = (
+                    report.get("condition"),
+                    report.get("client_mode"),
+                    report.get("suite"),
+                    report.get("task_id"),
+                    report.get("initial_state_index"),
+                )
+                expected = (args.condition, args.client_mode, args.suite, task_id, initial_state_index)
                 if (
                     identity != expected
                     or report.get("status") != "PASS"
@@ -208,6 +229,7 @@ def main() -> None:
         "status": "PASS",
         "scope": "STAGE3E_ROLLOUT_BLOCK",
         "condition": args.condition,
+        "client_mode": args.client_mode,
         "suite": args.suite,
         "task_start": args.task_start,
         "task_stop": args.task_stop,
