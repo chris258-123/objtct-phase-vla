@@ -10,6 +10,9 @@ from pathlib import Path
 import re
 from typing import Any
 
+import numpy as np
+from openpi_client import deployment_provenance
+
 SUITES = ("libero_spatial", "libero_object", "libero_goal", "libero_10")
 TASKS_PER_SUITE = 10
 INITIAL_STATES_PER_TASK = 10
@@ -37,7 +40,7 @@ FROZEN_PROTOCOL = {
         "libero_object": 280,
         "libero_spatial": 220,
     },
-    "noise_protocol": "stage3e_matched_noise_v1",
+    "noise_protocol": deployment_provenance.MATCHED_NOISE_PROTOCOL,
     "replan_steps": 5,
     "seed": 7,
     "suites": list(SUITES),
@@ -82,6 +85,14 @@ def sha256_file(path: Path) -> str:
         for block in iter(lambda: stream.read(4 * 1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def expected_noise_sha256(suite: str, task_id: int, initial_state_index: int, request_index: int) -> str:
+    rollout_key = f"{suite}/{task_id}/{initial_state_index}/{request_index}"
+    digest = hashlib.sha256(f"{FROZEN_PROTOCOL['noise_protocol']}|{rollout_key}".encode()).digest()
+    seed = int.from_bytes(digest[:8], "little")
+    noise = np.random.default_rng(seed).standard_normal((10, 32), dtype=np.float32)
+    return hashlib.sha256(noise.tobytes()).hexdigest()
 
 
 def _episode_path(root: Path, suite: str, task_id: int, initial_state_index: int) -> Path:
@@ -130,6 +141,7 @@ def _validate_episode(
     task_id: int,
     initial_state_index: int,
     required_client_mode: str | None,
+    required_deployment: dict[str, Any] | None,
 ) -> None:
     label = str(path)
     _require(report.get("condition") == condition, f"Condition differs in {label}")
@@ -140,6 +152,9 @@ def _validate_episode(
     _require(report.get("error") is None, f"Episode has a runtime error: {label}")
     if required_client_mode is not None:
         _require(report.get("client_mode") == required_client_mode, f"Candidate client_mode differs in {label}")
+    if required_deployment is not None:
+        _require(report.get("deployment") == required_deployment, f"Candidate deployment identity differs in {label}")
+        _require(report.get("protocol") == FROZEN_PROTOCOL, f"Candidate frozen protocol differs in {label}")
     _require(type(report.get("success")) is bool, f"success must be boolean in {label}")
     _require_int(report.get("env_seed"), FROZEN_PROTOCOL["seed"], f"env_seed in {label}")
     _require_int(report.get("wait_steps"), FROZEN_PROTOCOL["wait_steps"], f"wait_steps in {label}")
@@ -194,7 +209,11 @@ def _validate_episode(
 
 
 def _load_episode_reports(
-    root: Path, condition: str, *, required_client_mode: str | None = None
+    root: Path,
+    condition: str,
+    *,
+    required_client_mode: str | None = None,
+    required_deployment: dict[str, Any] | None = None,
 ) -> tuple[dict[tuple[str, int, int], dict[str, Any]], str]:
     expected_paths = _expected_episode_paths(root)
     _require_exact_episode_set(root, expected_paths)
@@ -210,6 +229,7 @@ def _load_episode_reports(
             task_id=task_id,
             initial_state_index=initial_state_index,
             required_client_mode=required_client_mode,
+            required_deployment=required_deployment,
         )
         reports[key] = report
     return reports, episode_report_tree_sha256(root, expected_paths)
@@ -247,7 +267,12 @@ def _summarize(reports: dict[tuple[str, int, int], dict[str, Any]]) -> dict[str,
 
 
 def _validate_block_summaries(
-    root: Path, condition: str, summary: dict[str, Any], *, required_client_mode: str | None = None
+    root: Path,
+    condition: str,
+    summary: dict[str, Any],
+    *,
+    required_client_mode: str | None = None,
+    required_deployment: dict[str, Any] | None = None,
 ) -> None:
     expected_paths = {root / suite / "block_00_10_summary.json" for suite in SUITES}
     observed_paths = set(root.glob("libero_*/block_*_summary.json"))
@@ -265,6 +290,12 @@ def _validate_block_summaries(
         _require(report.get("status") == "PASS", f"Block report is not PASS: {label}")
         if required_client_mode is not None:
             _require(report.get("client_mode") == required_client_mode, f"Candidate block client_mode differs: {label}")
+        if required_deployment is not None:
+            _require(
+                report.get("deployment") == required_deployment,
+                f"Candidate block deployment identity differs: {label}",
+            )
+            _require(report.get("protocol") == FROZEN_PROTOCOL, f"Candidate block frozen protocol differs: {label}")
         _require_int(report.get("episodes"), 100, f"block episodes in {label}")
         _require_int(report.get("errors"), 0, f"block errors in {label}")
         _require_int(report.get("task_start"), 0, f"block task_start in {label}")
@@ -310,6 +341,7 @@ def audit_candidate(
     baseline_root: Path,
     candidate_root: Path,
     candidate_condition: str,
+    deployment_manifest: Path,
     *,
     expected_baseline_audit_sha256: str = BASELINE_AUDIT_SHA256,
     expected_baseline_report_tree_sha256: str = BASELINE_EPISODE_REPORT_TREE_SHA256,
@@ -317,6 +349,7 @@ def audit_candidate(
     baseline_root = baseline_root.resolve()
     candidate_root = candidate_root.resolve()
     _require(candidate_condition == CANDIDATE_CONDITION, f"Candidate condition must equal {CANDIDATE_CONDITION}")
+    release_identity = deployment_provenance.deployment_identity(deployment_manifest)
 
     baseline_audit_path = baseline_root / "baseline_400_audit.json"
     _require(
@@ -334,11 +367,18 @@ def audit_candidate(
     _validate_block_summaries(baseline_root, BASELINE_CONDITION, baseline_summary)
 
     candidate_reports, candidate_tree_sha256 = _load_episode_reports(
-        candidate_root, candidate_condition, required_client_mode=CANDIDATE_CLIENT_MODE
+        candidate_root,
+        candidate_condition,
+        required_client_mode=CANDIDATE_CLIENT_MODE,
+        required_deployment=release_identity,
     )
     candidate_summary = _summarize(candidate_reports)
     _validate_block_summaries(
-        candidate_root, candidate_condition, candidate_summary, required_client_mode=CANDIDATE_CLIENT_MODE
+        candidate_root,
+        candidate_condition,
+        candidate_summary,
+        required_client_mode=CANDIDATE_CLIENT_MODE,
+        required_deployment=release_identity,
     )
 
     for key, baseline_report in baseline_reports.items():
@@ -351,6 +391,14 @@ def audit_candidate(
         _require(
             candidate_report["task_description"] == baseline_report["task_description"],
             f"Task description differs from baseline: {identity}",
+        )
+        expected_candidate_noise = [
+            expected_noise_sha256(key[0], key[1], key[2], request_index)
+            for request_index in range(candidate_report["queries"])
+        ]
+        _require(
+            candidate_report["noise_sha256_by_query"] == expected_candidate_noise,
+            f"Candidate noise differs from canonical Stage3E rollout keys: {identity}",
         )
         shared_queries = min(baseline_report["queries"], candidate_report["queries"])
         _require(shared_queries > 0, f"No shared matched-noise query exists: {identity}")
@@ -374,6 +422,7 @@ def audit_candidate(
         "frozen_rollout_protocol_matches": True,
         "initial_state_identity_matches_baseline_case_by_case": True,
         "matched_noise_common_prefix_matches_baseline_case_by_case": True,
+        "all_candidate_noise_matches_canonical_stage3e_keys": True,
         "strictly_exceeds_official_baseline": strictly_exceeds,
     }
     return {
@@ -388,6 +437,7 @@ def audit_candidate(
             "task_macro_success_rate": BASELINE_TASK_MACRO_SUCCESS_RATE,
         },
         "candidate_episode_report_tree_sha256": candidate_tree_sha256,
+        "deployment": release_identity,
         "comparison": {
             "minimum_successes_to_strictly_exceed": MINIMUM_CANDIDATE_SUCCESSES,
             "strictly_exceeds_baseline": strictly_exceeds,
@@ -414,10 +464,16 @@ def main() -> None:
     parser.add_argument("--baseline-root", type=Path, required=True)
     parser.add_argument("--candidate-root", type=Path, required=True)
     parser.add_argument("--candidate-condition", default=CANDIDATE_CONDITION, choices=(CANDIDATE_CONDITION,))
+    parser.add_argument("--deployment-manifest", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
-    report = audit_candidate(args.baseline_root, args.candidate_root, args.candidate_condition)
+    report = audit_candidate(
+        args.baseline_root,
+        args.candidate_root,
+        args.candidate_condition,
+        args.deployment_manifest,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2, sort_keys=True))

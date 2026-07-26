@@ -12,6 +12,7 @@ import re
 os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
 
 import numpy as np
+from openpi_client import deployment_provenance
 
 from openpi.policies import object_progress_online
 from openpi.policies import policy_config
@@ -146,11 +147,17 @@ def main() -> None:
             task_map=load_task_map(args.proprio_dataset),
         )
     )
+    metadata = online_policy.metadata
+    release_identity = getattr(args, "deployment_identity", None)
+    if release_identity is not None:
+        if release_identity.get("schema") != deployment_provenance.DEPLOYMENT_IDENTITY_SCHEMA:
+            raise ValueError("Deployment server identity has an unsupported schema")
+        metadata = {**metadata, deployment_provenance.SERVER_METADATA_KEY: release_identity}
     server = websocket_policy_server.WebsocketPolicyServer(
         policy=online_policy,
         host=args.host,
         port=args.port,
-        metadata=online_policy.metadata,
+        metadata=metadata,
     )
     server.serve_forever()
 

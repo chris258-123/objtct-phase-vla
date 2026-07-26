@@ -10,12 +10,22 @@ class RecordingPolicy:
     def __init__(self):
         self.requests = []
         self.error = None
+        self.returned_state = "echo"
 
     def infer(self, obs):
         self.requests.append(obs)
         if self.error is not None:
             raise self.error
-        return {"actions": np.zeros((2, 7), dtype=np.float32)}
+        request = obs["object_progress"]
+        returned_state = (
+            {"episode_id": request["episode_id"], "request_index": request["request_index"]}
+            if self.returned_state == "echo"
+            else self.returned_state
+        )
+        return {
+            "actions": np.zeros((2, 7), dtype=np.float32),
+            "object_progress_state": returned_state,
+        }
 
     def reset(self):
         pass
@@ -90,3 +100,22 @@ def test_history_is_left_padded_with_an_explicit_validity_mask():
     np.testing.assert_array_equal(history["valid"], [False] * 7 + [True])
     assert np.all(history["base"][:-1] == 0)
     assert np.all(history["base"][-1] == 3)
+
+
+@pytest.mark.parametrize(
+    "returned_state",
+    [
+        {"episode_id": "other", "request_index": 0},
+        {"episode_id": "episode", "request_index": 1},
+        None,
+    ],
+)
+def test_response_must_echo_episode_and_request_identity(returned_state):
+    transport = RecordingPolicy()
+    transport.returned_state = returned_state if returned_state is not None else {}
+    policy = ObjectProgressClientPolicy(transport)
+    policy.start_episode("episode")
+    _observe(policy)
+
+    with pytest.raises(ValueError, match="episode/request state"):
+        policy.infer(_observation())

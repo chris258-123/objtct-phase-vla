@@ -1,10 +1,18 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import json
 from pathlib import Path
 
+import numpy as np
+from openpi_client import deployment_provenance
+from openpi_client import websocket_client_policy
 import pytest
 import serve_object_progress_deployment as subject
+import websockets.asyncio.server
+
+from openpi.serving import websocket_policy_server
 
 
 def _file_sha256(path: Path) -> str:
@@ -160,3 +168,55 @@ def test_code_fingerprint_drift_is_rejected(tmp_path, monkeypatch):
             base_config="pi05_libero",
             current_python=paths["jax_python"],
         )
+
+
+class _EchoPolicy:
+    def infer(self, observation):
+        return {"echo": observation["value"], "actions": np.zeros((1, 7), dtype=np.float32)}
+
+    def reset(self):
+        pass
+
+
+def test_authenticated_identity_crosses_the_websocket_metadata_transport(tmp_path):
+    manifest_path = tmp_path / "deployment_manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema": deployment_provenance.DEPLOYMENT_MANIFEST_SCHEMA,
+                "status": "PASS",
+                "manifest_sha256": "1" * 64,
+                "serve_base_config": "pi05_libero",
+                "code": {"commit": "2" * 40, "postflight_verified": True},
+                "sha256": {"formal_action_checkpoint_tree_sha256": "3" * 64},
+            },
+            sort_keys=True,
+        ),
+        encoding="utf-8",
+    )
+    identity = deployment_provenance.deployment_identity(manifest_path)
+
+    async def exercise_transport() -> None:
+        server = websocket_policy_server.WebsocketPolicyServer(
+            _EchoPolicy(),
+            metadata={deployment_provenance.SERVER_METADATA_KEY: identity},
+        )
+        async with websockets.asyncio.server.serve(
+            server._handler,  # noqa: SLF001
+            "127.0.0.1",
+            0,
+            compression=None,
+            max_size=None,
+        ) as transport:
+            port = transport.sockets[0].getsockname()[1]
+            client = await asyncio.to_thread(
+                websocket_client_policy.WebsocketClientPolicy,
+                "127.0.0.1",
+                port,
+            )
+            deployment_provenance.validate_server_metadata(client.get_server_metadata(), identity)
+            response = await asyncio.to_thread(client.infer, {"value": 17})
+            assert response["echo"] == 17
+            await asyncio.to_thread(client._ws.close)  # noqa: SLF001
+
+    asyncio.run(exercise_transport())

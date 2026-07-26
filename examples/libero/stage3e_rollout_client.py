@@ -13,6 +13,7 @@ from libero.libero import benchmark
 from libero.libero import get_libero_path
 from libero.libero.envs import OffScreenRenderEnv
 import numpy as np
+from openpi_client import deployment_provenance
 from openpi_client import stage3e_client
 from openpi_client import websocket_client_policy
 
@@ -23,7 +24,18 @@ MAX_POLICY_STEPS = {
     "libero_goal": 300,
     "libero_10": 520,
 }
-NOISE_PROTOCOL = "stage3e_matched_noise_v1"
+NOISE_PROTOCOL = deployment_provenance.MATCHED_NOISE_PROTOCOL
+FROZEN_PROTOCOL = {
+    "horizontal_flip_input": False,
+    "initial_states_per_task": 10,
+    "max_policy_steps": MAX_POLICY_STEPS,
+    "noise_protocol": NOISE_PROTOCOL,
+    "replan_steps": 5,
+    "seed": 7,
+    "suites": list(MAX_POLICY_STEPS),
+    "tasks_per_suite": 10,
+    "wait_steps": 10,
+}
 
 
 def axis_angle(quat):
@@ -74,7 +86,8 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
     done = False
     error = None
     try:
-        client.start_episode(f"{args.suite}/{task_id}/{initial_state_index}")
+        episode_id = f"{args.suite}/{task_id}/{initial_state_index}"
+        client.start_episode(episode_id)
         for _ in range(args.wait_steps):
             obs, _, done, _ = env.step(DUMMY_ACTION)
         while executed < MAX_POLICY_STEPS[args.suite] and not done:
@@ -117,6 +130,10 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                     raise ValueError("Server returned a different matched noise SHA")
                 if result.get("matched_noise_protocol") != NOISE_PROTOCOL:
                     raise ValueError("Server returned a different matched noise protocol")
+                if args.client_mode == stage3e_client.OBJECT_PROGRESS_CLIENT_MODE:
+                    expected_state = {"episode_id": episode_id, "request_index": queries}
+                    if result.get("object_progress_state") != expected_state:
+                        raise ValueError("Server returned a different object-progress episode/request state")
                 noise_hashes.append(expected_noise)
                 chunk = np.asarray(result["actions"], dtype=np.float64)
                 if chunk.shape[0] < args.replan_steps or chunk.shape[1] != 7 or not np.isfinite(chunk).all():
@@ -152,6 +169,8 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
         "action_sequence_sha256": action_digest.hexdigest(),
         "noise_protocol": NOISE_PROTOCOL,
         "noise_sha256_by_query": noise_hashes,
+        "deployment": args.deployment_identity,
+        "protocol": FROZEN_PROTOCOL,
         "error": error,
     }
 
@@ -161,6 +180,7 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--condition", required=True)
+    parser.add_argument("--deployment-manifest", type=Path)
     parser.add_argument(
         "--client-mode",
         choices=stage3e_client.CLIENT_MODES,
@@ -185,10 +205,18 @@ def main() -> None:
         raise ValueError("Stage 3E runtime settings are frozen")
     if args.client_mode == stage3e_client.OBJECT_PROGRESS_CLIENT_MODE and args.horizontal_flip_input:
         raise ValueError("object_progress_online_v2 requires canonical unflipped client images")
+    if args.client_mode == stage3e_client.OBJECT_PROGRESS_CLIENT_MODE and args.deployment_manifest is None:
+        raise ValueError("object_progress_online_v2 requires --deployment-manifest")
 
     suite = benchmark.get_benchmark_dict()[args.suite]()
+    transport = websocket_client_policy.WebsocketClientPolicy(args.host, args.port)
+    if args.deployment_manifest is not None:
+        args.deployment_identity = deployment_provenance.deployment_identity(args.deployment_manifest)
+        deployment_provenance.validate_server_metadata(transport.get_server_metadata(), args.deployment_identity)
+    else:
+        args.deployment_identity = None
     client = stage3e_client.Stage3eClientPolicy(
-        websocket_client_policy.WebsocketClientPolicy(args.host, args.port),
+        transport,
         mode=args.client_mode,
     )
     reports = []
@@ -211,6 +239,8 @@ def main() -> None:
                     identity != expected
                     or report.get("status") != "PASS"
                     or report.get("horizontal_flip_input") is not args.horizontal_flip_input
+                    or report.get("deployment") != args.deployment_identity
+                    or report.get("protocol") != FROZEN_PROTOCOL
                 ):
                     raise ValueError(f"Cannot resume invalid episode report: {path}")
             else:
@@ -241,6 +271,8 @@ def main() -> None:
         "errors": sum(report["error"] is not None for report in reports),
         "noise_protocol": NOISE_PROTOCOL,
         "horizontal_flip_input": args.horizontal_flip_input,
+        "deployment": args.deployment_identity,
+        "protocol": FROZEN_PROTOCOL,
         "success_rate_claim_authorized": args.initial_state_start == 0 and args.initial_state_stop == 50,
     }
     write_json_atomic(

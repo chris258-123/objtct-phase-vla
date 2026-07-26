@@ -116,6 +116,14 @@ class ObjectProgressClientPolicy(base_policy.BasePolicy):
             self._previous_action_valid = False
             self._executed_since_query = False
             raise
+        expected_state = {"episode_id": self._episode_id, "request_index": self._request_index}
+        if result.get("object_progress_state") != expected_state:
+            self._request_index = 0
+            self._must_reset = True
+            self._previous_action.fill(0)
+            self._previous_action_valid = False
+            self._executed_since_query = False
+            raise ValueError("Server returned a different object-progress episode/request state")
         self._request_index += 1
         self._must_reset = False
         self._executed_since_query = False

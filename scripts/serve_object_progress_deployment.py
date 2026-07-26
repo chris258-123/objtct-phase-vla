@@ -10,6 +10,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from openpi_client import deployment_provenance
+
 
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
@@ -211,6 +213,7 @@ def main() -> None:
         worker_dir=args.worker_dir,
         base_config=args.base_config,
     )
+    release_identity = deployment_provenance.deployment_identity(manifest_path)
 
     from serve_object_progress_online import main as serve_main  # noqa: PLC0415
 
@@ -243,6 +246,7 @@ def main() -> None:
             proposal_code_dir=Path(assets["proposal_code_dir"]),
             proprio_dataset=Path(assets["proprio_dataset"]),
             torch_device=args.torch_device,
+            deployment_identity=release_identity,
         )
     )
 

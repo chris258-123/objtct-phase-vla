@@ -12,7 +12,14 @@ class RecordingPolicy:
 
     def infer(self, obs):
         self.requests.append(obs)
-        return {"actions": np.zeros((5, 7), dtype=np.float32)}
+        result = {"actions": np.zeros((5, 7), dtype=np.float32)}
+        if "object_progress" in obs:
+            protocol = obs["object_progress"]
+            result["object_progress_state"] = {
+                "episode_id": protocol["episode_id"],
+                "request_index": protocol["request_index"],
+            }
+        return result
 
     def reset(self) -> None:
         pass
