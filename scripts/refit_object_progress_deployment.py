@@ -495,7 +495,7 @@ def require_milestone_release(
         )
     ]
     snapshot_path = snapshot_path.expanduser().resolve()
-    snapshot_path.parent.mkdir(parents=True)
+    snapshot_path.parent.mkdir(parents=True, exist_ok=True)
     with snapshot_path.open("x", encoding="utf-8") as stream:
         for record in snapshot_records:
             stream.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")

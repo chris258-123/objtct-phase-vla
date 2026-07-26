@@ -301,6 +301,7 @@ def test_milestone_release_snapshots_exact_prefix_and_committed_checkpoint(tmp_p
     ]
     _write_jsonl(source_evidence, records)
     snapshot = tmp_path / "release" / "evidence_milestone_3.jsonl"
+    snapshot.parent.mkdir()
 
     release = subject.require_milestone_release(source_evidence, checkpoint_root, 3, snapshot)
 
