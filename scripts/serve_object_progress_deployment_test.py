@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import ast
 import hashlib
 import inspect
 import json
@@ -24,6 +25,17 @@ def _file_sha256(path: Path) -> str:
 def test_online_server_accepts_authenticated_namespace_handoff():
     parameter = inspect.signature(serve_object_progress_online.main).parameters["args"]
     assert parameter.default is None
+
+    source = ast.parse(Path(subject.__file__).read_text(encoding="utf-8-sig"))
+    namespaces = [
+        node
+        for node in ast.walk(source)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "Namespace"
+    ]
+    handoff_fields = {keyword.arg for keyword in namespaces[-1].keywords}
+    assert {"deployment_manifest", "skip_provenance_checks"} <= handoff_fields
 
 
 def _fixture(tmp_path: Path) -> tuple[dict, dict, dict, dict]:

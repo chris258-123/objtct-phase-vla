@@ -267,6 +267,8 @@ def main() -> None:
             proprio_dataset=Path(assets["proprio_dataset"]),
             torch_device=args.torch_device,
             deployment_identity=release_identity,
+            deployment_manifest=manifest_path,
+            skip_provenance_checks=False,
         )
     )
 

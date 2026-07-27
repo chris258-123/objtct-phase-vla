@@ -660,7 +660,7 @@ def run(
     log: Path,
     pythonpath: str,
 ) -> None:
-    if start_stage == "query" and stage != "query":
+    if start_stage == "finalize" or (start_stage == "query" and stage != "query"):
         print(f"[refit] reuse completed stage: {stage}", flush=True)
         return
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -691,7 +691,7 @@ def parse_args() -> argparse.Namespace:
         parser.add_argument("--" + name.replace("_", "-"), type=Path, required=True)
     parser.add_argument("--workers", type=int, default=0)
     parser.add_argument("--milestone-checkpoint-step", type=int)
-    parser.add_argument("--start-stage", choices=("all", "query"), default="all")
+    parser.add_argument("--start-stage", choices=("all", "query", "finalize"), default="all")
     return parser.parse_args()
 
 
@@ -705,8 +705,8 @@ def main() -> None:
     scripts = worktree / "scripts"
     if output_root.exists() and args.start_stage == "all":
         raise FileExistsError(f"Deployment output already exists: {output_root}")
-    if not output_root.exists() and args.start_stage == "query":
-        raise FileNotFoundError(f"Query resume requires an existing deployment output: {output_root}")
+    if not output_root.exists() and args.start_stage != "all":
+        raise FileNotFoundError(f"Refit resume requires an existing deployment output: {output_root}")
     try:
         output_root.relative_to(worktree)
     except ValueError:
@@ -734,7 +734,7 @@ def main() -> None:
     oof_plan_sha256, approved_episodes = require_oof_release(oof_root, manifest_json)
     output_root.mkdir(
         parents=True,
-        exist_ok=milestone_checkpoint_step is not None or args.start_stage == "query",
+        exist_ok=milestone_checkpoint_step is not None or args.start_stage != "all",
     )
     logs = output_root / "logs"
     proprio = canonical_root / "proprio_dataset.npz"

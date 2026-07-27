@@ -34,6 +34,19 @@ def test_query_resume_reuses_completed_stage_and_executes_query(tmp_path):
     assert query_log.read_text(encoding="utf-8") == "query-pass\n"
 
 
+def test_finalize_resume_reuses_query_stage(tmp_path):
+    query_log = tmp_path / "query.log"
+    subject.run(
+        [sys.executable, "-c", "raise SystemExit(9)"],
+        stage="query",
+        start_stage="finalize",
+        cwd=tmp_path,
+        log=query_log,
+        pythonpath="",
+    )
+    assert not query_log.exists()
+
+
 def _record(record: str, **fields):
     return {
         "schema": subject.FORMAL_EVIDENCE_SCHEMA,
