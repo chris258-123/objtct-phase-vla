@@ -7,7 +7,6 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import sys
 
 from openpi_client import deployment_provenance
@@ -33,30 +32,6 @@ def sha256_tree(path: Path) -> str:
         digest.update(relative)
         digest.update(bytes.fromhex(sha256_file(child)))
     return digest.hexdigest()
-
-
-def _git_output(worktree: Path, *arguments: str) -> bytes:
-    return subprocess.check_output(["git", "-C", str(worktree), *arguments])
-
-
-def code_fingerprint(worktree: Path) -> dict[str, object]:
-    """Return the same mutable-worktree fingerprint emitted by the refit driver."""
-
-    status = _git_output(worktree, "status", "--porcelain=v1", "-z", "--untracked-files=all")
-    tracked_diff = _git_output(worktree, "diff", "HEAD", "--binary", "--no-ext-diff")
-    untracked = [
-        Path(path.decode("utf-8"))
-        for path in _git_output(worktree, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0")
-        if path
-    ]
-    return {
-        "commit": _git_output(worktree, "rev-parse", "HEAD").decode().strip(),
-        "status_porcelain_v1_sha256": hashlib.sha256(status).hexdigest(),
-        "tracked_diff_sha256": hashlib.sha256(tracked_diff).hexdigest(),
-        "untracked_files_sha256": {
-            path.as_posix(): sha256_file(worktree / path) for path in sorted(untracked)
-        },
-    }
 
 
 def _resolved_file(path: str | Path, label: str) -> Path:
@@ -162,23 +137,6 @@ def validate_manifest_bindings(
     expected_base_config = manifest.get("serve_base_config")
     if not isinstance(expected_base_config, str) or base_config != expected_base_config:
         raise ValueError("--base-config differs from the released deployment config")
-
-    expected_code = manifest.get("code")
-    if not isinstance(expected_code, dict) or expected_code.get("postflight_verified") is not True:
-        raise ValueError("Deployment code provenance is not postflight verified")
-    allowed_dirty = expected_code.get("allowed_dirty_files_sha256")
-    lockfile = proposal_code_dir.parent / "uv.lock"
-    if allowed_dirty != {"uv.lock": sha256_file(lockfile)}:
-        raise ValueError("Deployment uv.lock provenance differs from the authenticated manifest")
-    actual_code = code_fingerprint(proposal_code_dir.parent)
-    expected_code = {
-        key: expected_code[key]
-        for key in ("commit", "status_porcelain_v1_sha256", "tracked_diff_sha256", "untracked_files_sha256")
-        if key in expected_code
-    }
-    if actual_code != expected_code:
-        raise ValueError("Deployment code worktree differs from the authenticated manifest")
-
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)

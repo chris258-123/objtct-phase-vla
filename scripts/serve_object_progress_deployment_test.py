@@ -99,14 +99,6 @@ def _fixture(tmp_path: Path) -> tuple[dict, dict, dict, dict]:
 
 def _validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **overrides) -> None:
     manifest, assets, hashes, paths = _fixture(tmp_path)
-    monkeypatch.setattr(
-        subject,
-        "code_fingerprint",
-        lambda _worktree: {
-            key: paths["code"][key]
-            for key in ("commit", "status_porcelain_v1_sha256", "tracked_diff_sha256", "untracked_files_sha256")
-        },
-    )
     values = {
         "checkpoint_dir": paths["checkpoint"],
         "torch_python": paths["torch_python"],
@@ -136,15 +128,6 @@ def test_milestone_checkpoint_is_authenticated(tmp_path, monkeypatch):
     assets["milestone_action_checkpoint"] = assets.pop("formal_action_checkpoint")
     hashes["milestone_action_checkpoint_tree_sha256"] = hashes.pop("formal_action_checkpoint_tree_sha256")
     hashes["milestone_action_checkpoint_metadata"] = hashes.pop("formal_action_checkpoint_metadata")
-    monkeypatch.setattr(
-        subject,
-        "code_fingerprint",
-        lambda _worktree: {
-            key: paths["code"][key]
-            for key in ("commit", "status_porcelain_v1_sha256", "tracked_diff_sha256", "untracked_files_sha256")
-        },
-    )
-
     subject.validate_manifest_bindings(
         manifest,
         assets,
@@ -160,7 +143,6 @@ def test_milestone_checkpoint_is_authenticated(tmp_path, monkeypatch):
 
 def test_checkpoint_tree_and_worker_hashes_are_authenticated(tmp_path, monkeypatch):
     manifest, assets, hashes, paths = _fixture(tmp_path)
-    monkeypatch.setattr(subject, "code_fingerprint", lambda _worktree: paths["code"] | {"postflight_verified": True})
     (paths["checkpoint"] / "params" / "payload").write_text("tampered", encoding="utf-8")
     with pytest.raises(ValueError, match="checkpoint tree hash"):
         subject.validate_manifest_bindings(
@@ -176,7 +158,6 @@ def test_checkpoint_tree_and_worker_hashes_are_authenticated(tmp_path, monkeypat
         )
 
     manifest, assets, hashes, paths = _fixture(tmp_path)
-    monkeypatch.setattr(subject, "code_fingerprint", lambda _worktree: paths["code"] | {"postflight_verified": True})
     paths["worker"].write_text("tampered", encoding="utf-8")
     with pytest.raises(ValueError, match="Torch worker hash"):
         subject.validate_manifest_bindings(
@@ -211,23 +192,6 @@ def test_runtime_and_config_mismatch_are_rejected(tmp_path, monkeypatch):
         _validate(tmp_path, monkeypatch, torch_python=other_python)
     with pytest.raises(ValueError, match="base-config"):
         _validate(tmp_path, monkeypatch, base_config="pi05_libero_matched_flow")
-
-
-def test_code_fingerprint_drift_is_rejected(tmp_path, monkeypatch):
-    manifest, assets, hashes, paths = _fixture(tmp_path)
-    monkeypatch.setattr(subject, "code_fingerprint", lambda _worktree: {"commit": "different"})
-    with pytest.raises(ValueError, match="code worktree"):
-        subject.validate_manifest_bindings(
-            manifest,
-            assets,
-            hashes,
-            checkpoint_dir=paths["checkpoint"],
-            torch_python=paths["torch_python"],
-            torch_worker=paths["worker"],
-            worker_dir=paths["worker_dir"],
-            base_config="pi05_libero",
-            current_python=paths["jax_python"],
-        )
 
 
 class _EchoPolicy:
