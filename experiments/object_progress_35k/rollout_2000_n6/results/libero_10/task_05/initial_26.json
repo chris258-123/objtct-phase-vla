@@ -1,0 +1,88 @@
+{
+  "action_sequence_sha256": "4f923218a1869eab88156da1066f511cda68c6be4e146223d63af1d983b69f89",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 149,
+  "horizontal_flip_input": false,
+  "initial_state_index": 26,
+  "initial_state_sha256": "d5719527459ad4a215f044b8dd0281724ad2fcc43610818a1edf0fcb0a64b27a",
+  "max_policy_steps": 520,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "367125f6d93cdddeab10bb07886a3eb971ab5bef246c7e67970c120ffc84b7fd",
+    "7044b115a298b388ad933eac14396f4ac40c439880f8be475bc7fb503db69952",
+    "70d10ad568f37b234a453d2dda50500a756f03151ab4800d4dd5c6d5bfa4845f",
+    "adae2aae8731684ce18bb579ef7b312e24d83c5ef46af9330ebaf9d806effbc7",
+    "c6f1d8ec6886953c010c5a279b6085398e7856e41fbf2133a4e6b138ee5c5cb7",
+    "d8bd8838fbe38cb5775d70371234dd759ac83e7519851a6622781f4fcfd9b305",
+    "86c4bb8734c7baf32d41c298055762b397d23b0ad9252ae58f4d22dd6cf1e428",
+    "61e368aacba8404b177fa1a5131c583f93cb3a894116c9bab901d2fe5c385776",
+    "e1ffe0acfbfc626d285440e28152164c69f0b1041c35ac2d5fd0cd0cd4bad849",
+    "ae5825d93c4eaa6f7355e260d94e81742802b9c9e4c7e56c55c83d9f59c8762f",
+    "beb066e8583333b8204fca8ec42963a9f0cdedbb42ea59673f5cb4617c259a07",
+    "39c9920f99ed81f4bf1653a8ab5ebc8eada6bff36fbfa9849c641514528ceed3",
+    "5740e4c69f9c5071d8be80b57a78aef416ce48cc28b330c25eb10a01d211a36c",
+    "0ffa26c0ea2a039a4696bf3422354ad76efe623f460f0083cb07e65c9a2af803",
+    "ab54ee457776fa20d859feae9b2818155eed393abdda3e92716320a731411606",
+    "daf93dd779cb0b09a14b62fb75b5c8225bcf27babefac4d5aa83649ec5b77130",
+    "7f0490e3a7ca86cb1f649eeaf0bc743eae8e3bdc771b788a13ef19343bc9be31",
+    "bd67718d6a7f81b786bfd4cba1c2b007ee0b0d22d0c4e1c8a21502e88e08009c",
+    "6ccda78ceff7fd077048e1d402e69c7335f31ba88e1ad685aded08b8ecfdbcfc",
+    "023519362791c46b52d29378fd787d4b2b090cfeb6cfd3c3aad9424718db58d9",
+    "d55ad2e3d0b929356dcbc8ad66f0b8c413c93238476e7687a655fdeb366fb1af",
+    "16fe5061dee8e3260c5f354ca356533229864f577b19483106e1ade781479a18",
+    "11f03060f15bfb5d48ca7b1bb128ac5db23dc91a56f78fa7dee89bd4161d8cc6",
+    "cc4fd9cf95c62b7bd75b06287fbf9235ed1631aa4024d6c4b105e6c0f8ae4678",
+    "6dc247c69d5f08d76a1b262febae6c3124af3bcc06db7a01051a571a3f893c59"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 25,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_10/task_05/initial_26/b3da1f7f45cd406784aba24fb37417ab.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "b3da1f7f45cd406784aba24fb37417ab"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_10",
+  "task_description": "pick up the book and place it in the back compartment of the caddy",
+  "task_id": 5,
+  "wait_steps": 10
+}

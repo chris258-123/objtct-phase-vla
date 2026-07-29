@@ -1,0 +1,374 @@
+{
+  "arms": [
+    {
+      "action_finite": true,
+      "action_seconds": [
+        15.488154422491789,
+        0.062463030219078064
+      ],
+      "action_shape": [
+        10,
+        7
+      ],
+      "allocator_environment": {
+        "XLA_PYTHON_CLIENT_ALLOCATOR": null,
+        "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.235",
+        "XLA_PYTHON_CLIENT_PREALLOCATE": "true"
+      },
+      "arm": "native",
+      "checkpoint": "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero",
+      "jax_device": "cuda:0",
+      "jax_version": "0.5.3",
+      "load_seconds": 8.281731065362692,
+      "memory_after_load": {
+        "bytes_in_use": 6706868224,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 57,
+        "peak_bytes_in_use": 6706868480,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_final": {
+        "bytes_in_use": 6706868224,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 2822,
+        "peak_bytes_in_use": 6906292992,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_initial": {
+        "bytes_in_use": 0,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 0,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 0,
+        "peak_bytes_in_use": 0,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 0,
+        "pool_bytes": 0
+      },
+      "nvidia_smi_peak_mib": 23502,
+      "pid": 34051,
+      "return_code": 0,
+      "schema": "object_progress_inference_memory_arm_v1",
+      "status": "PASS",
+      "wall_seconds": 24.34521957114339
+    },
+    {
+      "action_finite": true,
+      "action_seconds": [
+        22.359516981989145,
+        0.07363180443644524
+      ],
+      "action_shape": [
+        10,
+        7
+      ],
+      "allocator_environment": {
+        "XLA_PYTHON_CLIENT_ALLOCATOR": null,
+        "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.235",
+        "XLA_PYTHON_CLIENT_PREALLOCATE": "true"
+      },
+      "arm": "history_batch8",
+      "checkpoint": "/root/autodl-tmp/phase/object_progress_action_runs/object_phase_pi05_libero_matched_flow/oof_full35k_seed42_v1/34999",
+      "history_seconds": [
+        5.4025519490242,
+        0.04575767368078232
+      ],
+      "history_shapes": {
+        "patch_tokens": [
+          256,
+          2048
+        ],
+        "visual_history": [
+          8,
+          2,
+          2048
+        ]
+      },
+      "jax_device": "cuda:0",
+      "jax_version": "0.5.3",
+      "load_seconds": 5.557505816221237,
+      "memory_after_history": {
+        "bytes_in_use": 13422380544,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 1133,
+        "peak_bytes_in_use": 20191107328,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_after_load": {
+        "bytes_in_use": 6710422016,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 72,
+        "peak_bytes_in_use": 6710422272,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_final": {
+        "bytes_in_use": 13422380544,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 4647,
+        "peak_bytes_in_use": 20191107328,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_initial": {
+        "bytes_in_use": 0,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 0,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 0,
+        "peak_bytes_in_use": 0,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 0,
+        "pool_bytes": 0
+      },
+      "nvidia_smi_peak_mib": 23508,
+      "pid": 36562,
+      "return_code": 0,
+      "schema": "object_progress_inference_memory_arm_v1",
+      "status": "PASS",
+      "wall_seconds": 33.919195502996445
+    },
+    {
+      "action_finite": true,
+      "action_seconds": [
+        20.260067638009787,
+        0.06458860635757446
+      ],
+      "action_shape": [
+        10,
+        7
+      ],
+      "allocator_environment": {
+        "XLA_PYTHON_CLIENT_ALLOCATOR": null,
+        "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.235",
+        "XLA_PYTHON_CLIENT_PREALLOCATE": "true"
+      },
+      "arm": "history_microbatch2",
+      "checkpoint": "/root/autodl-tmp/phase/object_progress_action_runs/object_phase_pi05_libero_matched_flow/oof_full35k_seed42_v1/34999",
+      "history_seconds": [
+        5.596729274839163,
+        0.1358223594725132
+      ],
+      "history_shapes": {
+        "patch_tokens": [
+          256,
+          2048
+        ],
+        "visual_history": [
+          8,
+          2,
+          2048
+        ]
+      },
+      "jax_device": "cuda:0",
+      "jax_version": "0.5.3",
+      "load_seconds": 5.9060634933412075,
+      "memory_after_history": {
+        "bytes_in_use": 13569360128,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 2091,
+        "peak_bytes_in_use": 20419275520,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_after_load": {
+        "bytes_in_use": 6710422016,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 72,
+        "peak_bytes_in_use": 6710422272,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_final": {
+        "bytes_in_use": 13569360128,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 5605,
+        "peak_bytes_in_use": 20419275520,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_initial": {
+        "bytes_in_use": 0,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 0,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 0,
+        "peak_bytes_in_use": 0,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 0,
+        "pool_bytes": 0
+      },
+      "nvidia_smi_peak_mib": 23508,
+      "pid": 39319,
+      "return_code": 0,
+      "schema": "object_progress_inference_memory_arm_v1",
+      "status": "PASS",
+      "wall_seconds": 32.7060362957418
+    },
+    {
+      "action_finite": true,
+      "action_seconds": [
+        17.595215756446123,
+        0.07105256989598274
+      ],
+      "action_shape": [
+        10,
+        7
+      ],
+      "allocator_environment": {
+        "XLA_PYTHON_CLIENT_ALLOCATOR": null,
+        "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.235",
+        "XLA_PYTHON_CLIENT_PREALLOCATE": "true"
+      },
+      "arm": "history_microbatch1",
+      "checkpoint": "/root/autodl-tmp/phase/object_progress_action_runs/object_phase_pi05_libero_matched_flow/oof_full35k_seed42_v1/34999",
+      "history_seconds": [
+        6.042927075177431,
+        0.24880895018577576
+      ],
+      "history_shapes": {
+        "patch_tokens": [
+          256,
+          2048
+        ],
+        "visual_history": [
+          8,
+          2,
+          2048
+        ]
+      },
+      "jax_device": "cuda:0",
+      "jax_version": "0.5.3",
+      "load_seconds": 5.728654477745295,
+      "memory_after_history": {
+        "bytes_in_use": 13751738112,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 3378,
+        "peak_bytes_in_use": 21026056960,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_after_load": {
+        "bytes_in_use": 6710422016,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 72,
+        "peak_bytes_in_use": 6710422272,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_final": {
+        "bytes_in_use": 13751738112,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 6184,
+        "peak_bytes_in_use": 21026056960,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 23963908864,
+        "pool_bytes": 23963908864
+      },
+      "memory_initial": {
+        "bytes_in_use": 0,
+        "bytes_limit": 23963909100,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 0,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 0,
+        "peak_bytes_in_use": 0,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 0,
+        "pool_bytes": 0
+      },
+      "nvidia_smi_peak_mib": 23504,
+      "pid": 42028,
+      "return_code": 0,
+      "schema": "object_progress_inference_memory_arm_v1",
+      "status": "PASS",
+      "wall_seconds": 30.10569889098406
+    }
+  ],
+  "history_equivalence": {
+    "history_microbatch1": {
+      "fields": {
+        "patch_tokens": {
+          "exact": false,
+          "max_abs_error": 2.0,
+          "mean_abs_error": 0.016812389716506004
+        },
+        "visual_history": {
+          "exact": false,
+          "max_abs_error": 0.125,
+          "mean_abs_error": 0.003667539218440652
+        }
+      },
+      "status": "PASS"
+    },
+    "history_microbatch2": {
+      "fields": {
+        "patch_tokens": {
+          "exact": true,
+          "max_abs_error": 0.0,
+          "mean_abs_error": 0.0
+        },
+        "visual_history": {
+          "exact": true,
+          "max_abs_error": 0.0,
+          "mean_abs_error": 0.0
+        }
+      },
+      "status": "PASS"
+    }
+  },
+  "memory_fraction": 0.235,
+  "preallocate": true,
+  "repeats": 2,
+  "schema": "object_progress_inference_memory_benchmark_v1",
+  "status": "PASS"
+}

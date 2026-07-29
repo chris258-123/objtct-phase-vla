@@ -1,0 +1,284 @@
+{
+  "arms": [
+    {
+      "action_finite": true,
+      "action_seconds": [
+        21.844823095947504,
+        0.06299187988042831
+      ],
+      "action_shape": [
+        10,
+        7
+      ],
+      "allocator_environment": {
+        "XLA_PYTHON_CLIENT_ALLOCATOR": null,
+        "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.2",
+        "XLA_PYTHON_CLIENT_PREALLOCATE": "true"
+      },
+      "arm": "native",
+      "checkpoint": "/root/autodl-tmp/slotvla_project/checkpoints/pi05_libero",
+      "jax_device": "cuda:0",
+      "jax_version": "0.5.3",
+      "load_seconds": 8.040779937058687,
+      "memory_after_load": {
+        "bytes_in_use": 6706868224,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 57,
+        "peak_bytes_in_use": 6706868480,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 20394816512,
+        "pool_bytes": 20394816512
+      },
+      "memory_final": {
+        "bytes_in_use": 6706868224,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 2822,
+        "peak_bytes_in_use": 6906292992,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 20394816512,
+        "pool_bytes": 20394816512
+      },
+      "memory_initial": {
+        "bytes_in_use": 0,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 0,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 0,
+        "peak_bytes_in_use": 0,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 0,
+        "pool_bytes": 0
+      },
+      "nvidia_smi_peak_mib": 20102,
+      "pid": 44864,
+      "return_code": 0,
+      "schema": "object_progress_inference_memory_arm_v1",
+      "status": "PASS",
+      "wall_seconds": 30.44662205502391
+    },
+    {
+      "action_finite": true,
+      "action_seconds": [
+        33.587292056530714,
+        0.06821616366505623
+      ],
+      "action_shape": [
+        10,
+        7
+      ],
+      "allocator_environment": {
+        "XLA_PYTHON_CLIENT_ALLOCATOR": null,
+        "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.2",
+        "XLA_PYTHON_CLIENT_PREALLOCATE": "true"
+      },
+      "arm": "history_batch8",
+      "checkpoint": "/root/autodl-tmp/phase/object_progress_action_runs/object_phase_pi05_libero_matched_flow/oof_full35k_seed42_v1/34999",
+      "history_seconds": [
+        10.467572793364525,
+        0.04978995770215988
+      ],
+      "history_shapes": {
+        "patch_tokens": [
+          256,
+          2048
+        ],
+        "visual_history": [
+          8,
+          2,
+          2048
+        ]
+      },
+      "jax_device": "cuda:0",
+      "jax_version": "0.5.3",
+      "load_seconds": 5.858715400099754,
+      "memory_after_history": {
+        "bytes_in_use": 13422380544,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 1133,
+        "peak_bytes_in_use": 20245894656,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 20394816512,
+        "pool_bytes": 20394816512
+      },
+      "memory_after_load": {
+        "bytes_in_use": 6710422016,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 72,
+        "peak_bytes_in_use": 6710422272,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 20394816512,
+        "pool_bytes": 20394816512
+      },
+      "memory_final": {
+        "bytes_in_use": 13422380544,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 4647,
+        "peak_bytes_in_use": 20245894656,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 20394816512,
+        "pool_bytes": 20394816512
+      },
+      "memory_initial": {
+        "bytes_in_use": 0,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 0,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 0,
+        "peak_bytes_in_use": 0,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 0,
+        "pool_bytes": 0
+      },
+      "nvidia_smi_peak_mib": 20106,
+      "pid": 47220,
+      "return_code": 0,
+      "schema": "object_progress_inference_memory_arm_v1",
+      "status": "PASS",
+      "wall_seconds": 50.51278543844819
+    },
+    {
+      "allocator_environment": {
+        "XLA_PYTHON_CLIENT_ALLOCATOR": null,
+        "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.2",
+        "XLA_PYTHON_CLIENT_PREALLOCATE": "true"
+      },
+      "arm": "history_microbatch2",
+      "checkpoint": "/root/autodl-tmp/phase/object_progress_action_runs/object_phase_pi05_libero_matched_flow/oof_full35k_seed42_v1/34999",
+      "error": "RESOURCE_EXHAUSTED: Out of memory while trying to allocate 18874368 bytes.",
+      "error_type": "ValueError",
+      "jax_device": "cuda:0",
+      "jax_version": "0.5.3",
+      "load_seconds": 5.734923340380192,
+      "memory_after_load": {
+        "bytes_in_use": 6710422016,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 72,
+        "peak_bytes_in_use": 6710422272,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 20394816512,
+        "pool_bytes": 20394816512
+      },
+      "memory_at_failure": {
+        "bytes_in_use": 20378971904,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 1642,
+        "peak_bytes_in_use": 20378971904,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 20394816512,
+        "pool_bytes": 20394816512
+      },
+      "memory_initial": {
+        "bytes_in_use": 0,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 0,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 0,
+        "peak_bytes_in_use": 0,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 0,
+        "pool_bytes": 0
+      },
+      "nvidia_smi_peak_mib": 20098,
+      "pid": 50266,
+      "return_code": 1,
+      "schema": "object_progress_inference_memory_arm_v1",
+      "status": "FAIL",
+      "traceback": "Traceback (most recent call last):\n  File \"/root/autodl-tmp/phase/unified_architecture_worktree/scripts/benchmark_object_progress_inference_memory.py\", line 168, in _run_child\n    visual_history, patch_tokens = encode(base, wrist)\n                                   ^^^^^^^^^^^^^^^^^^^\n  File \"/root/autodl-tmp/phase/unified_architecture_worktree/scripts/benchmark_object_progress_inference_memory.py\", line 161, in encode\n    return _encode_microbatched(policy._model, base_images, wrist_images, microbatch_size)  # noqa: SLF001\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/autodl-tmp/phase/unified_architecture_worktree/scripts/benchmark_object_progress_inference_memory.py\", line 79, in _encode_microbatched\n    base_tokens, base_pooled = _embed_images(model, jnp.asarray(base[start:stop]))\n                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/autodl-tmp/slotvla_project/openpi/.venv/lib/python3.11/site-packages/flax/nnx/graph.py\", line 1081, in update_context_manager_wrapper\n    return f(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/root/autodl-tmp/slotvla_project/openpi/.venv/lib/python3.11/site-packages/flax/nnx/transforms/compilation.py\", line 345, in jit_wrapper\n    pure_args_out, pure_kwargs_out, pure_out = jitted_fn(\n                                               ^^^^^^^^^^\nValueError: RESOURCE_EXHAUSTED: Out of memory while trying to allocate 18874368 bytes.\n",
+      "wall_seconds": 26.782524824142456
+    },
+    {
+      "allocator_environment": {
+        "XLA_PYTHON_CLIENT_ALLOCATOR": null,
+        "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.2",
+        "XLA_PYTHON_CLIENT_PREALLOCATE": "true"
+      },
+      "arm": "history_microbatch1",
+      "checkpoint": "/root/autodl-tmp/phase/object_progress_action_runs/object_phase_pi05_libero_matched_flow/oof_full35k_seed42_v1/34999",
+      "error": "RESOURCE_EXHAUSTED: Out of memory while trying to allocate 18874368 bytes.",
+      "error_type": "ValueError",
+      "jax_device": "cuda:0",
+      "jax_version": "0.5.3",
+      "load_seconds": 5.8798743188381195,
+      "memory_after_load": {
+        "bytes_in_use": 6710422016,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 72,
+        "peak_bytes_in_use": 6710422272,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 20394816512,
+        "pool_bytes": 20394816512
+      },
+      "memory_at_failure": {
+        "bytes_in_use": 20382226944,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 2415919104,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 1369,
+        "peak_bytes_in_use": 20382226944,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 20394816512,
+        "pool_bytes": 20394816512
+      },
+      "memory_initial": {
+        "bytes_in_use": 0,
+        "bytes_limit": 20394816611,
+        "bytes_reserved": 0,
+        "largest_alloc_size": 0,
+        "largest_free_block_bytes": 0,
+        "num_allocs": 0,
+        "peak_bytes_in_use": 0,
+        "peak_bytes_reserved": 0,
+        "peak_pool_bytes": 0,
+        "pool_bytes": 0
+      },
+      "nvidia_smi_peak_mib": 20098,
+      "pid": 51880,
+      "return_code": 1,
+      "schema": "object_progress_inference_memory_arm_v1",
+      "status": "FAIL",
+      "traceback": "Traceback (most recent call last):\n  File \"/root/autodl-tmp/phase/unified_architecture_worktree/scripts/benchmark_object_progress_inference_memory.py\", line 168, in _run_child\n    visual_history, patch_tokens = encode(base, wrist)\n                                   ^^^^^^^^^^^^^^^^^^^\n  File \"/root/autodl-tmp/phase/unified_architecture_worktree/scripts/benchmark_object_progress_inference_memory.py\", line 161, in encode\n    return _encode_microbatched(policy._model, base_images, wrist_images, microbatch_size)  # noqa: SLF001\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/autodl-tmp/phase/unified_architecture_worktree/scripts/benchmark_object_progress_inference_memory.py\", line 79, in _encode_microbatched\n    base_tokens, base_pooled = _embed_images(model, jnp.asarray(base[start:stop]))\n                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/autodl-tmp/slotvla_project/openpi/.venv/lib/python3.11/site-packages/flax/nnx/graph.py\", line 1081, in update_context_manager_wrapper\n    return f(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^\n  File \"/root/autodl-tmp/slotvla_project/openpi/.venv/lib/python3.11/site-packages/flax/nnx/transforms/compilation.py\", line 345, in jit_wrapper\n    pure_args_out, pure_kwargs_out, pure_out = jitted_fn(\n                                               ^^^^^^^^^^\nValueError: RESOURCE_EXHAUSTED: Out of memory while trying to allocate 18874368 bytes.\n",
+      "wall_seconds": 21.451712485402822
+    }
+  ],
+  "history_equivalence": {
+    "history_microbatch1": {
+      "status": "NOT_AVAILABLE"
+    },
+    "history_microbatch2": {
+      "status": "NOT_AVAILABLE"
+    }
+  },
+  "memory_fraction": 0.2,
+  "preallocate": true,
+  "repeats": 2,
+  "schema": "object_progress_inference_memory_benchmark_v1",
+  "status": "FAIL"
+}

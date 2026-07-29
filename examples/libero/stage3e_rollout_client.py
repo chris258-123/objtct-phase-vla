@@ -27,17 +27,40 @@ MAX_POLICY_STEPS = {
     "libero_10": 520,
 }
 NOISE_PROTOCOL = deployment_provenance.MATCHED_NOISE_PROTOCOL
-FROZEN_PROTOCOL = {
-    "horizontal_flip_input": False,
-    "initial_states_per_task": 10,
-    "max_policy_steps": MAX_POLICY_STEPS,
-    "noise_protocol": NOISE_PROTOCOL,
-    "replan_steps": 5,
-    "seed": 7,
-    "suites": list(MAX_POLICY_STEPS),
-    "tasks_per_suite": 10,
-    "wait_steps": 10,
-}
+# N=8 is retained for the chunk-size sensitivity experiment; formal runs use N=6.
+SUPPORTED_REPLAN_STEPS = (5, 6, 8)
+SUPPORTED_ACTION_HORIZONS = (10, 12)
+
+
+def rollout_protocol(
+    replan_steps: int,
+    *,
+    action_horizon: int = 10,
+    initial_states_per_task: int = 10,
+) -> dict[str, Any]:
+    if replan_steps not in SUPPORTED_REPLAN_STEPS:
+        raise ValueError(f"Unsupported replan steps: {replan_steps}")
+    if action_horizon not in SUPPORTED_ACTION_HORIZONS:
+        raise ValueError(f"Unsupported action horizon: {action_horizon}")
+    if replan_steps > action_horizon:
+        raise ValueError("replan_steps cannot exceed action_horizon")
+    if not 1 <= initial_states_per_task <= 50:
+        raise ValueError(f"Unsupported initial states per task: {initial_states_per_task}")
+    return {
+        "action_horizon": action_horizon,
+        "horizontal_flip_input": False,
+        "initial_states_per_task": initial_states_per_task,
+        "max_policy_steps": MAX_POLICY_STEPS,
+        "noise_protocol": NOISE_PROTOCOL,
+        "replan_steps": replan_steps,
+        "seed": 7,
+        "suites": list(MAX_POLICY_STEPS),
+        "tasks_per_suite": 10,
+        "wait_steps": 10,
+    }
+
+
+FROZEN_PROTOCOL = rollout_protocol(5)
 REPLAY_TRACE_SCHEMA = "stage3e_replay_trace_v1"
 PROGRESS_PHASE_NAMES = ("approach", "engage", "manipulate", "complete")
 PROGRESS_ROLE_NAMES = ("primary", "goal", "fixture")
@@ -61,10 +84,10 @@ def state_from_obs(obs):
     )
 
 
-def expected_noise_sha256(rollout_key: str) -> str:
+def expected_noise_sha256(rollout_key: str, action_horizon: int) -> str:
     digest = hashlib.sha256(f"{NOISE_PROTOCOL}|{rollout_key}".encode()).digest()
     seed = int.from_bytes(digest[:8], "little")
-    noise = np.random.default_rng(seed).standard_normal((10, 32), dtype=np.float32)
+    noise = np.random.default_rng(seed).standard_normal((action_horizon, 32), dtype=np.float32)
     return hashlib.sha256(noise.tobytes()).hexdigest()
 
 
@@ -333,14 +356,14 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
             if decode_action:
                 if result.get("matched_rollout_key") != rollout_key:
                     raise ValueError("Server returned a different matched rollout key")
-                expected_noise = expected_noise_sha256(rollout_key)
+                expected_noise = expected_noise_sha256(rollout_key, args.action_horizon)
                 if result.get("matched_noise_sha256") != expected_noise:
                     raise ValueError("Server returned a different matched noise SHA")
                 if result.get("matched_noise_protocol") != NOISE_PROTOCOL:
                     raise ValueError("Server returned a different matched noise protocol")
                 noise_hashes.append(expected_noise)
                 chunk = np.asarray(result["actions"], dtype=np.float64)
-                if chunk.shape[0] < args.replan_steps or chunk.shape[1] != 7 or not np.isfinite(chunk).all():
+                if chunk.shape != (args.action_horizon, 7) or not np.isfinite(chunk).all():
                     raise ValueError(f"Invalid action chunk: {chunk.shape}")
                 planned_actions = chunk[: args.replan_steps].copy()
                 action_plan.extend(planned_actions)
@@ -364,6 +387,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                             "rollout_key": rollout_key,
                             "matched_noise_sha256": expected_noise,
                             "executed_step_start": executed,
+                            "action_horizon": args.action_horizon,
                             "replan_steps": args.replan_steps,
                             "observation": {
                                 "base": _array_digest(base),
@@ -422,6 +446,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
         "env_seed": args.seed,
         "wait_steps": args.wait_steps,
         "max_policy_steps": MAX_POLICY_STEPS[args.suite],
+        "action_horizon": args.action_horizon,
         "replan_steps": args.replan_steps,
         "horizontal_flip_input": args.horizontal_flip_input,
         "queries": queries,
@@ -431,7 +456,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
         "noise_protocol": NOISE_PROTOCOL,
         "noise_sha256_by_query": noise_hashes,
         "deployment": args.deployment_identity,
-        "protocol": FROZEN_PROTOCOL,
+        "protocol": args.protocol,
         "error": error,
     }
     trace_written = False
@@ -453,6 +478,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                         "deployment": _json_safe(args.deployment_identity),
                         "initial_state_sha256": initial_state_sha256,
                         "env_seed": args.seed,
+                        "action_horizon": args.action_horizon,
                         "noise_protocol": NOISE_PROTOCOL,
                     },
                     *trace_records,
@@ -462,6 +488,7 @@ def run_episode(args, client, suite, task_id: int, initial_state_index: int) -> 
                         "trace_invocation_id": trace_invocation_id,
                         "status": report["status"],
                         "queries": queries,
+                        "action_horizon": args.action_horizon,
                         "executed_policy_steps": executed,
                         "success": bool(done),
                         "noise_sha256_by_query": noise_hashes,
@@ -504,15 +531,21 @@ def main() -> None:
     )
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--wait-steps", type=int, default=10)
-    parser.add_argument("--replan-steps", type=int, default=5)
+    parser.add_argument("--action-horizon", type=int, choices=SUPPORTED_ACTION_HORIZONS, default=10)
+    parser.add_argument("--replan-steps", type=int, choices=SUPPORTED_REPLAN_STEPS, default=5)
     parser.add_argument("--horizontal-flip-input", action="store_true")
     args = parser.parse_args()
     if not (0 <= args.initial_state_start < args.initial_state_stop <= 50):
         raise ValueError("Initial-state range must be a non-empty subset of [0, 50)")
     if not (0 <= args.task_start < args.task_stop <= 10):
         raise ValueError("Task range must be a non-empty subset of [0, 10)")
-    if args.replan_steps != 5 or args.wait_steps != 10 or args.seed != 7:
-        raise ValueError("Stage 3E runtime settings are frozen")
+    if args.wait_steps != 10 or args.seed != 7:
+        raise ValueError("Stage 3E seed and wait steps are frozen")
+    args.protocol = rollout_protocol(
+        args.replan_steps,
+        action_horizon=args.action_horizon,
+        initial_states_per_task=args.initial_state_stop - args.initial_state_start,
+    )
     if args.client_mode in stage3e_client.OBJECT_PROGRESS_CLIENT_MODES and args.horizontal_flip_input:
         raise ValueError("object_progress_online_v2 requires canonical unflipped client images")
     if args.client_mode == stage3e_client.OBJECT_PROGRESS_CLIENT_MODE and args.deployment_manifest is None:
@@ -550,7 +583,7 @@ def main() -> None:
                     or report.get("status") != "PASS"
                     or report.get("horizontal_flip_input") is not args.horizontal_flip_input
                     or report.get("deployment") != args.deployment_identity
-                    or report.get("protocol") != FROZEN_PROTOCOL
+                    or report.get("protocol") != args.protocol
                 ):
                     raise ValueError(f"Cannot resume invalid episode report: {path}")
             else:
@@ -582,7 +615,7 @@ def main() -> None:
         "noise_protocol": NOISE_PROTOCOL,
         "horizontal_flip_input": args.horizontal_flip_input,
         "deployment": args.deployment_identity,
-        "protocol": FROZEN_PROTOCOL,
+        "protocol": args.protocol,
         "success_rate_claim_authorized": args.initial_state_start == 0 and args.initial_state_stop == 50,
     }
     write_json_atomic(

@@ -1,0 +1,87 @@
+{
+  "action_sequence_sha256": "d775c0c4bd77b8faf8b384473da787297c20d397e0ba7636767ad7923b19c1a3",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 139,
+  "horizontal_flip_input": false,
+  "initial_state_index": 23,
+  "initial_state_sha256": "a908a6adf34b19db8ca2aadf44af35f23b19800ecc295882d55df41d51b3b9a0",
+  "max_policy_steps": 220,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "3ba039df27f95041aac74a82b0ddbf9930ed80224d8d22b5c571156337a8fd74",
+    "eeb9f37aaf47c7de023da523d0275e627b4568bdc2869235fb27851808972142",
+    "b49283541319a5e29adddeb585bfc07dd5b02a67821ea91a1daed907516051e6",
+    "13efe78c2f44beff9bcd8a9246cb1808da4761bd506849256eeb1d70869c4f39",
+    "72f34897c90b816f8363e2f7fe7f3e3ee286abe169ede183a4d92101598791a7",
+    "029607a4683984c4f323ab2a5ee9a229806ad3c852a0f489726ac9f06b8c2e02",
+    "8465b25b1e28fa789a725790216d398bf272e8f4861b5e1e56b92ba345971fdb",
+    "fdaf68a24904ce3b01a2bafd428911cd65ddc04e0d550ea575e131cf3f9e3f26",
+    "e52889818f71be8bf6e26ad8bfd4c48fcdfb9ec9e29be74f0ac4d0d99939350c",
+    "a32a3db7747c67bacd704d80603960ad026711e107299ec93548e6c4505db2d0",
+    "eed0eac4e4af03bcb8b3087d4cac53052d2e4c0cbc7843586595593d7702914b",
+    "864f4ac70321242081fbf9ca31a80788adcf12f00ac22fd1d8540f61e0d02a55",
+    "4e9d74d6a0c0ddba6c1d47031f2c4279ed7457e4ac36338bceb88eab212918c1",
+    "1c958136292e09c69d89793d454925b9b614512465f7c7bdffc42f9640c6864c",
+    "9e2401533f09a9e8d2a4d414b8380502d1db73b754a6218978f12026da0fea29",
+    "48fab6877890c426436e5afcc85f625150ae8c1870dc9f4f4a144a8b15b0b2b3",
+    "434e83322fd57b02f7423e6f5113851373050ed362aafd71daf75bf0587144c4",
+    "9a2fcdc3ef676127240435906306d8a6d42b9944a57fee14b86207731ea52116",
+    "7d27801196f119d01bb455977844c1872e42043ab619353d10f441cca3a6cf2f",
+    "5b17a94ea553906c693fbf2896be053b5af48f1f3a6a622c45115e1e799ef751",
+    "2516145ddd2fb700a1e1ff4240b165ae5e88720643ae2632862a9a44f2571ba4",
+    "63a736736856a5e7188e3c48620970f706633e397fac1318b2b7a6edde058bac",
+    "0ed0ae5eba38d7f51aa6309385f6c60f0b07ebbf3d5293f5e9f853e9465c0efe",
+    "5f36ab8c48b32fbf33bcb747d5b6b5c1c35e211c8755cf2be22bdcd278b72ab8"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 24,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_spatial/task_04/initial_23/906cb881c58b482e8782428fbfe89996.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "906cb881c58b482e8782428fbfe89996"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_spatial",
+  "task_description": "pick up the black bowl in the top drawer of the wooden cabinet and place it on the plate",
+  "task_id": 4,
+  "wait_steps": 10
+}

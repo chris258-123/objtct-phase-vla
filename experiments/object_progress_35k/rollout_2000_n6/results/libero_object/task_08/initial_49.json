@@ -1,0 +1,87 @@
+{
+  "action_sequence_sha256": "c16b73364cc10badd595cebf27592a7512186d43b9ab1db947360ba2899ac762",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 144,
+  "horizontal_flip_input": false,
+  "initial_state_index": 49,
+  "initial_state_sha256": "e3b82d6e23f72507d0fbe97cf27f729a0a86913c1a1f98706322fcd727c84e5d",
+  "max_policy_steps": 280,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "d6ad4a8019f6686a1ba1fdacb437cbeadfa0fe455ba756a5c8d84c5ef6bbc1af",
+    "6d50ffedb6f1e71b8e7e32fc3b55b3ad2b110828e79e0bd424437e3fbae6f160",
+    "6ede6a8bd1da932b35cfec878bdd202feff042f3a8d182e9835c49ba8516d4b8",
+    "2c7d5675661e398dfac9effe9aa52131a2187c698786c1739b057ce019102ce5",
+    "d7f386164c5f1c28e38eced38dc7f7d6acce6c13beee3da81c8942bcb3a91140",
+    "a0e0c9b51d8703f774f40803857e011c9e51c7c237fcfc1c08b9a44ff52462d4",
+    "5bfbeacba404b737cee02e5aa55c3bb01d527f784ffd4bbbe856b9c23f2f989d",
+    "182b995fc8d3f44f936769475ff6d6574beab279f1f1715e7b783d82e39c4c58",
+    "1e7113bf8cd87a621f7edc8a821d3257bc6c8f2d2612486cc1419f5eed0277d5",
+    "5c0f021d9e814517b645197d746a37b2c97d6ceb841015d86b434ede8426ce29",
+    "33301787466373e963c76a1e1fe8faccb92227527f55ac193a43e7d05844da9d",
+    "f7c7b7ae702340072f6d3ea886307e1b292f2e5f92bb97fc84d012d3cf2f0ed4",
+    "ac59acf8fd1803b45041736b8cb526b658aad25dbee61200a656e1929d9340a4",
+    "f2fac8d37f4f112fbbd291e0e9ef0049697b12f9dc2d09f4d31158dd28a50fa6",
+    "c9f669f4f7041ae1e7acf092b7ad32dc6e3a5d149bf0b8d2c1dcf7b9bc60aa12",
+    "d95819f91f3a3c7f856b8149818d9e4698cdae1014ca222a60e4ffdc562e1bee",
+    "20fb7a50025c0c346bf71837f6271e172843a59759568f0da03e017c616450f5",
+    "b8a6e00980589ec50387bcbe81493faf846d234505b4703d331c7f0bdec71bde",
+    "958922446817bba12b1b4a972fad17aec35e94a698b89fc84d2683037364b884",
+    "14d0c861f848b2fac96e3319f66e8ea9167527d5bb26fe9627f04950bf78d4fa",
+    "15848add0d42ceac79ab5d7a3016c1b0e317b8166064dfc263c3c3d7bbfcbe16",
+    "b7b982549e7be42f3fccea4a35bd03ced267f0432d0734a49da24519860baa05",
+    "d94c00256e972b3114c0506130c7b6ed6e1d88665fc0ca3a2e1b106ee53ee26b",
+    "e36926bbc64cbd8c969b7e34c25ae58171c418ab98ebb48b4e3db27bb160ee71"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 24,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_object/task_08/initial_49/f44f7b4836f641bc9204a2637ccdaf74.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "f44f7b4836f641bc9204a2637ccdaf74"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_object",
+  "task_description": "pick up the chocolate pudding and place it in the basket",
+  "task_id": 8,
+  "wait_steps": 10
+}

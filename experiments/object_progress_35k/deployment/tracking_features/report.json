@@ -1,0 +1,18 @@
+{
+  "dtype": "float16",
+  "finite": true,
+  "manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+  "object_name_inputs": false,
+  "padding_zero": true,
+  "projection": "fixed_signed_group_v1",
+  "projection_seed": 20260721,
+  "proposal_dataset_sha256": "347ca265f24c8f009d03a987cf1146959759541901cfc8e00e0aa8148bde7788",
+  "shape": [
+    244901,
+    16,
+    64
+  ],
+  "source_visual_sha256": "d94c85408099f51dcdeb6eb1f72f235b73e49dfae6b3e56410b8528eaee3bc39",
+  "status": "PASS",
+  "tracking_features_sha256": "577cb09c8cd83e26003ad9da327db6e1e0bc00a62d1a4ee62ebaddaa4a42120f"
+}

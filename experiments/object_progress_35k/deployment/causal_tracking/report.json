@@ -1,0 +1,656 @@
+{
+  "claim_boundary": "Causal proposal identity only; not Router/action/task success.",
+  "failures": [],
+  "format_version": "causal_proposal_tracker_v1",
+  "full_max_active_tracks": 16,
+  "full_rows": 244901,
+  "future_frame_inputs": false,
+  "gates": {
+    "all_valid_proposals_assigned": true,
+    "max_active_tracks_le_16": true,
+    "name_phase_language_inputs_absent": true,
+    "padding_track_ids_minus_one": true,
+    "prefix_invariance_exact": true,
+    "target_adjacent_continuity_ge_0_90": true,
+    "target_association_f1_ge_0_80": true,
+    "target_track_purity_ge_0_95": true,
+    "test_not_used_for_selection": true,
+    "tracking_feature_integrity": true
+  },
+  "gt_eval_assignments_sha256": "68edcf15f0f3ff78c403b0aa8c9bd4d235a3daefeee4e5d83e7cb298d75159cf",
+  "manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+  "object_name_inputs": false,
+  "phase_inputs": false,
+  "prefix_invariance": {
+    "passed": true,
+    "prefixes_checked": 32
+  },
+  "selected_validation": {
+    "all_objects": {
+      "adjacent_continuity": 0.9957060345650185,
+      "adjacent_pairs": 178157,
+      "association_f1": 0.962635389391115,
+      "id_switch_rate": 0.004293965434981506,
+      "matched_observations": 179553,
+      "mean_fragments_per_gt": 1.5193929173693086,
+      "track_completeness": 0.9375894582658045,
+      "track_purity": 0.9890561561210339
+    },
+    "config": {
+      "appearance_weight": 0.5,
+      "cosine_gate": 0.75,
+      "ema": 0.9,
+      "iou_gate": 0.3,
+      "max_age": 8
+    },
+    "max_active_tracks": 16,
+    "routing_targets": {
+      "adjacent_continuity": 0.9934429300735329,
+      "adjacent_pairs": 42702,
+      "association_f1": 0.961311586683105,
+      "id_switch_rate": 0.006557069926467096,
+      "matched_observations": 43366,
+      "mean_fragments_per_gt": 1.4269662921348314,
+      "track_completeness": 0.9303371304708759,
+      "track_purity": 0.994419591384956
+    },
+    "rows": 25360
+  },
+  "status": "RELEASED",
+  "task_language_inputs": false,
+  "test": {
+    "all_objects": {
+      "adjacent_continuity": 0.9956850053937433,
+      "adjacent_pairs": 177984,
+      "association_f1": 0.9619401286216853,
+      "id_switch_rate": 0.004314994606256728,
+      "matched_observations": 179387,
+      "mean_fragments_per_gt": 1.5292153589315527,
+      "track_completeness": 0.9364502444435773,
+      "track_purity": 0.9888564946177817
+    },
+    "config": {
+      "appearance_weight": 0.5,
+      "cosine_gate": 0.75,
+      "ema": 0.9,
+      "iou_gate": 0.3,
+      "max_age": 8
+    },
+    "max_active_tracks": 16,
+    "routing_targets": {
+      "adjacent_continuity": 0.9935932420568065,
+      "adjacent_pairs": 42143,
+      "association_f1": 0.9608906975545526,
+      "id_switch_rate": 0.006406757943193453,
+      "matched_observations": 42811,
+      "mean_fragments_per_gt": 1.4382022471910112,
+      "track_completeness": 0.9298778351358296,
+      "track_purity": 0.9940435869285931
+    },
+    "rows": 25205
+  },
+  "test_used_for_selection": false,
+  "track_ids_sha256": "763b7ec2beac43861aec9b3c7a4a9da8b4066b6b918d9028bccbbd652e2fbac6",
+  "tracking_features_sha256": "577cb09c8cd83e26003ad9da327db6e1e0bc00a62d1a4ee62ebaddaa4a42120f",
+  "validation_grid": [
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9961113327676409,
+        "adjacent_pairs": 177953,
+        "association_f1": 0.9587448272632157,
+        "id_switch_rate": 0.0038886672323591442,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.6112984822934233,
+        "track_completeness": 0.9288510913212255,
+        "track_purity": 0.990626723028855
+      },
+      "config": {
+        "appearance_weight": 0.0,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.0,
+        "max_age": 2
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9940192790299505,
+        "adjacent_pairs": 42637,
+        "association_f1": 0.9562310044633469,
+        "id_switch_rate": 0.005980720970049536,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.5056179775280898,
+        "track_completeness": 0.9187612415256191,
+        "track_purity": 0.9968869621362357
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9956442912711821,
+        "adjacent_pairs": 178157,
+        "association_f1": 0.9617882803964535,
+        "id_switch_rate": 0.004355708728817853,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.5008431703204048,
+        "track_completeness": 0.9390263599048749,
+        "track_purity": 0.9856811080850779
+      },
+      "config": {
+        "appearance_weight": 0.0,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.0,
+        "max_age": 8
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9934663481804131,
+        "adjacent_pairs": 42702,
+        "association_f1": 0.9599401248447543,
+        "id_switch_rate": 0.006533651819586872,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.4157303370786516,
+        "track_completeness": 0.9277314024812064,
+        "track_purity": 0.9944657104644191
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9954650947160205,
+        "adjacent_pairs": 177953,
+        "association_f1": 0.9501904220426183,
+        "id_switch_rate": 0.0045349052839794846,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.7563237774030354,
+        "track_completeness": 0.913100867153431,
+        "track_purity": 0.990420655739531
+      },
+      "config": {
+        "appearance_weight": 0.0,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.1,
+        "max_age": 2
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9924009662968784,
+        "adjacent_pairs": 42637,
+        "association_f1": 0.9405368710172982,
+        "id_switch_rate": 0.007599033703121649,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.696629213483146,
+        "track_completeness": 0.8931420928838261,
+        "track_purity": 0.993243554858645
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9943869732876058,
+        "adjacent_pairs": 178157,
+        "association_f1": 0.9477679118065487,
+        "id_switch_rate": 0.005613026712394165,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.760539629005059,
+        "track_completeness": 0.9115915634937873,
+        "track_purity": 0.9869342199796161
+      },
+      "config": {
+        "appearance_weight": 0.0,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.1,
+        "max_age": 8
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9904922486066227,
+        "adjacent_pairs": 42702,
+        "association_f1": 0.9338958221011356,
+        "id_switch_rate": 0.00950775139337734,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.7348314606741573,
+        "track_completeness": 0.8828805977032699,
+        "track_purity": 0.9911681962828022
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9953976611801992,
+        "adjacent_pairs": 177953,
+        "association_f1": 0.9513846705580885,
+        "id_switch_rate": 0.004602338819800766,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.7841483979763912,
+        "track_completeness": 0.9126943019609809,
+        "track_purity": 0.9935005263069957
+      },
+      "config": {
+        "appearance_weight": 0.0,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.3,
+        "max_age": 2
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9931280343363745,
+        "adjacent_pairs": 42637,
+        "association_f1": 0.9462410525144873,
+        "id_switch_rate": 0.006871965663625468,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.6606741573033708,
+        "track_completeness": 0.9007748005349813,
+        "track_purity": 0.996541069040262
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9943925863143183,
+        "adjacent_pairs": 178157,
+        "association_f1": 0.9505058115357597,
+        "id_switch_rate": 0.005607413685681739,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.781618887015177,
+        "track_completeness": 0.9121485021135821,
+        "track_purity": 0.9922307062538638
+      },
+      "config": {
+        "appearance_weight": 0.0,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.3,
+        "max_age": 8
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9915928996299939,
+        "adjacent_pairs": 42702,
+        "association_f1": 0.9438223491935429,
+        "id_switch_rate": 0.008407100370006138,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.6876404494382022,
+        "track_completeness": 0.8965318452243694,
+        "track_purity": 0.9963796522621409
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9961956246874175,
+        "adjacent_pairs": 177953,
+        "association_f1": 0.9588187049507091,
+        "id_switch_rate": 0.0038043753125824864,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.6079258010118045,
+        "track_completeness": 0.9273306488891859,
+        "track_purity": 0.9925203143361571
+      },
+      "config": {
+        "appearance_weight": 0.25,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.0,
+        "max_age": 2
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9940896404531275,
+        "adjacent_pairs": 42637,
+        "association_f1": 0.9561548609276846,
+        "id_switch_rate": 0.005910359546872468,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.501123595505618,
+        "track_completeness": 0.9187381819858875,
+        "track_purity": 0.9967486048978462
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9956948085115938,
+        "adjacent_pairs": 178157,
+        "association_f1": 0.9625559487464712,
+        "id_switch_rate": 0.004305191488406246,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.5219224283305228,
+        "track_completeness": 0.9375838888796065,
+        "track_purity": 0.9888946439212934
+      },
+      "config": {
+        "appearance_weight": 0.25,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.0,
+        "max_age": 8
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9934663481804131,
+        "adjacent_pairs": 42702,
+        "association_f1": 0.9610744783528634,
+        "id_switch_rate": 0.006533651819586872,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.4269662921348314,
+        "track_completeness": 0.9303371304708759,
+        "track_purity": 0.9939122815108611
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9961956246874175,
+        "adjacent_pairs": 177953,
+        "association_f1": 0.9588187049507091,
+        "id_switch_rate": 0.0038043753125824864,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.6079258010118045,
+        "track_completeness": 0.9273306488891859,
+        "track_purity": 0.9925203143361571
+      },
+      "config": {
+        "appearance_weight": 0.25,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.1,
+        "max_age": 2
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9940896404531275,
+        "adjacent_pairs": 42637,
+        "association_f1": 0.9561548609276846,
+        "id_switch_rate": 0.005910359546872468,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.501123595505618,
+        "track_completeness": 0.9187381819858875,
+        "track_purity": 0.9967486048978462
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9956948085115938,
+        "adjacent_pairs": 178157,
+        "association_f1": 0.9625559487464712,
+        "id_switch_rate": 0.004305191488406246,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.5219224283305228,
+        "track_completeness": 0.9375838888796065,
+        "track_purity": 0.9888946439212934
+      },
+      "config": {
+        "appearance_weight": 0.25,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.1,
+        "max_age": 8
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9934663481804131,
+        "adjacent_pairs": 42702,
+        "association_f1": 0.9610744783528634,
+        "id_switch_rate": 0.006533651819586872,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.4269662921348314,
+        "track_completeness": 0.9303371304708759,
+        "track_purity": 0.9939122815108611
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9961956246874175,
+        "adjacent_pairs": 177953,
+        "association_f1": 0.9588187049507091,
+        "id_switch_rate": 0.0038043753125824864,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.6079258010118045,
+        "track_completeness": 0.9273306488891859,
+        "track_purity": 0.9925203143361571
+      },
+      "config": {
+        "appearance_weight": 0.25,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.3,
+        "max_age": 2
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9940896404531275,
+        "adjacent_pairs": 42637,
+        "association_f1": 0.9561548609276846,
+        "id_switch_rate": 0.005910359546872468,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.501123595505618,
+        "track_completeness": 0.9187381819858875,
+        "track_purity": 0.9967486048978462
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9956948085115938,
+        "adjacent_pairs": 178157,
+        "association_f1": 0.9625559487464712,
+        "id_switch_rate": 0.004305191488406246,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.5219224283305228,
+        "track_completeness": 0.9375838888796065,
+        "track_purity": 0.9888946439212934
+      },
+      "config": {
+        "appearance_weight": 0.25,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.3,
+        "max_age": 8
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9934663481804131,
+        "adjacent_pairs": 42702,
+        "association_f1": 0.9610744783528634,
+        "id_switch_rate": 0.006533651819586872,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.4269662921348314,
+        "track_completeness": 0.9303371304708759,
+        "track_purity": 0.9939122815108611
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9961843857647806,
+        "adjacent_pairs": 177953,
+        "association_f1": 0.9586973319841886,
+        "id_switch_rate": 0.0038156142352193667,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.6062394603709949,
+        "track_completeness": 0.9270744571240803,
+        "track_purity": 0.9925537306533447
+      },
+      "config": {
+        "appearance_weight": 0.5,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.0,
+        "max_age": 2
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9940661866454019,
+        "adjacent_pairs": 42637,
+        "association_f1": 0.9553299962269547,
+        "id_switch_rate": 0.005933813354598083,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.501123595505618,
+        "track_completeness": 0.9172162523636028,
+        "track_purity": 0.9967486048978462
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9957060345650185,
+        "adjacent_pairs": 178157,
+        "association_f1": 0.962635389391115,
+        "id_switch_rate": 0.004293965434981506,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.5193929173693086,
+        "track_completeness": 0.9375894582658045,
+        "track_purity": 0.9890561561210339
+      },
+      "config": {
+        "appearance_weight": 0.5,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.0,
+        "max_age": 8
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9934429300735329,
+        "adjacent_pairs": 42702,
+        "association_f1": 0.961311586683105,
+        "id_switch_rate": 0.006557069926467096,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.4269662921348314,
+        "track_completeness": 0.9303371304708759,
+        "track_purity": 0.994419591384956
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9961843857647806,
+        "adjacent_pairs": 177953,
+        "association_f1": 0.9586973319841886,
+        "id_switch_rate": 0.0038156142352193667,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.6062394603709949,
+        "track_completeness": 0.9270744571240803,
+        "track_purity": 0.9925537306533447
+      },
+      "config": {
+        "appearance_weight": 0.5,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.1,
+        "max_age": 2
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9940661866454019,
+        "adjacent_pairs": 42637,
+        "association_f1": 0.9553299962269547,
+        "id_switch_rate": 0.005933813354598083,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.501123595505618,
+        "track_completeness": 0.9172162523636028,
+        "track_purity": 0.9967486048978462
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9957060345650185,
+        "adjacent_pairs": 178157,
+        "association_f1": 0.962635389391115,
+        "id_switch_rate": 0.004293965434981506,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.5193929173693086,
+        "track_completeness": 0.9375894582658045,
+        "track_purity": 0.9890561561210339
+      },
+      "config": {
+        "appearance_weight": 0.5,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.1,
+        "max_age": 8
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9934429300735329,
+        "adjacent_pairs": 42702,
+        "association_f1": 0.961311586683105,
+        "id_switch_rate": 0.006557069926467096,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.4269662921348314,
+        "track_completeness": 0.9303371304708759,
+        "track_purity": 0.994419591384956
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9961843857647806,
+        "adjacent_pairs": 177953,
+        "association_f1": 0.9586973319841886,
+        "id_switch_rate": 0.0038156142352193667,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.6062394603709949,
+        "track_completeness": 0.9270744571240803,
+        "track_purity": 0.9925537306533447
+      },
+      "config": {
+        "appearance_weight": 0.5,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.3,
+        "max_age": 2
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9940661866454019,
+        "adjacent_pairs": 42637,
+        "association_f1": 0.9553299962269547,
+        "id_switch_rate": 0.005933813354598083,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.501123595505618,
+        "track_completeness": 0.9172162523636028,
+        "track_purity": 0.9967486048978462
+      },
+      "rows": 25360
+    },
+    {
+      "all_objects": {
+        "adjacent_continuity": 0.9957060345650185,
+        "adjacent_pairs": 178157,
+        "association_f1": 0.962635389391115,
+        "id_switch_rate": 0.004293965434981506,
+        "matched_observations": 179553,
+        "mean_fragments_per_gt": 1.5193929173693086,
+        "track_completeness": 0.9375894582658045,
+        "track_purity": 0.9890561561210339
+      },
+      "config": {
+        "appearance_weight": 0.5,
+        "cosine_gate": 0.75,
+        "ema": 0.9,
+        "iou_gate": 0.3,
+        "max_age": 8
+      },
+      "max_active_tracks": 16,
+      "routing_targets": {
+        "adjacent_continuity": 0.9934429300735329,
+        "adjacent_pairs": 42702,
+        "association_f1": 0.961311586683105,
+        "id_switch_rate": 0.006557069926467096,
+        "matched_observations": 43366,
+        "mean_fragments_per_gt": 1.4269662921348314,
+        "track_completeness": 0.9303371304708759,
+        "track_purity": 0.994419591384956
+      },
+      "rows": 25360
+    }
+  ],
+  "validation_selection_metric": "routing_target_association_f1"
+}

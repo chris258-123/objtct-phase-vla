@@ -37,6 +37,7 @@ def test_identity_binds_manifest_checkpoint_code_and_protocol(tmp_path: Path) ->
 
     assert identity == {
         "schema": subject.DEPLOYMENT_IDENTITY_SCHEMA,
+        "release_scope": "formal",
         "deployment_manifest_sha256": subject.sha256_file(manifest),
         "approved_training_manifest_sha256": "1" * 64,
         "formal_action_checkpoint_tree_sha256": "4" * 64,

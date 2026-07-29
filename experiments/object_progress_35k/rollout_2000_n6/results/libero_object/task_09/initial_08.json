@@ -1,0 +1,84 @@
+{
+  "action_sequence_sha256": "487b0e2785881316a64704312ba8cab8b5ea9642129a59338eec69733a73a2b7",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 122,
+  "horizontal_flip_input": false,
+  "initial_state_index": 8,
+  "initial_state_sha256": "82eef5895d1776883089ad565e13f9d2376761edbd61a0766ecb00335126f5f2",
+  "max_policy_steps": 280,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "0896c3af71e2e322073fb7e7361ae7aba3df68d1d63b14c70e08baf275656e74",
+    "e7bbd2afb8a2070e402c9ce2cfa67b9309ef1a4f030d6149e359a40f952f3edc",
+    "d72bc4e754f49747fbb6176ee97fb3cced7ab59bf34b7abd3ac0602e77ad41cd",
+    "322f69f1292373142e15e8b5178d8a77083422f46bea4ae45124da4e3d24fb0e",
+    "18f43a042e9a5901aa164c24be9d3e4f3e5292491388fa16b180ad0907fce22b",
+    "9b73f0e0de9bbd69a4e50413f73bc9e5596cea27c19d75bc98dbc83ae0006832",
+    "9f34996eb7074c4c28f7c9b8bfd1afb93a48c897dde6d1d34026576a2ec7a126",
+    "40beb8bdc4a4efc621102c04d00b5513fb54fa854e97463e7c5dc888b96ed73f",
+    "12a0025d2b2d21d8f999035b129fa2739cd2efd32454f6060ef666a215fa0d44",
+    "0bf06de6547786fa179fa6b048dd1087e9dd6527ee38d5838fbbe3959955028c",
+    "536544e785aa966dbe3c173cefaf85b9457812d15900da917f703670aaf1bbe6",
+    "27cae1cc537d361017b70ce0f27960f45f0024b164f4a914b5c2c928f0c8e9c9",
+    "3626e0b129c96763346e4bc98bb9d0db0853fde1d3032ebcf9dff63d9108895c",
+    "cae1a0a8ea4f1e747ea51843f34a102f259200a3dd8e94fe533197783dcdd300",
+    "75fa49cb4f20e3764838a1080d95cd59988cde445fa24148a03cde9c14243d80",
+    "9539774d870f6a3b9ee99a9a9f2ddef51e0009da1cc88aa124d0d38923bde17f",
+    "37b5efa5dfececcf6901a304f1df573a8c3cbc1c22e716c553787994e1e94736",
+    "7dd69d0ee6683cde046cb8768fc023c64d9b30b862735d638fdc0cd925d5aa50",
+    "44ae0fe45b95d4ed892c583fd609a63a2a4b9d36bab7a5e6ca5b5be1231a17c4",
+    "4569fdd8ec300dc11aa83d6fd06b7afd835287e1ddb82a0f1bde90b914810b2e",
+    "e272f4f8260251f4247dddff9ee3ac66294d549ba670ab7a7d2ed0c7262396f6"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 21,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_object/task_09/initial_08/299a6318198b4777b1f9836f6e8a8b91.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "299a6318198b4777b1f9836f6e8a8b91"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_object",
+  "task_description": "pick up the orange juice and place it in the basket",
+  "task_id": 9,
+  "wait_steps": 10
+}

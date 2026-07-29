@@ -1,0 +1,84 @@
+{
+  "action_sequence_sha256": "066aafd99b1960ec3f52b5f2c1dd7fbb1ee5e28ed47a92864e3943f9675718e8",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 125,
+  "horizontal_flip_input": false,
+  "initial_state_index": 41,
+  "initial_state_sha256": "3017e73791237224c2ee466506e9e07e957eab6c3c15c124fabf5b17ef8ad17b",
+  "max_policy_steps": 280,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "fe1322c129d673a1c4e2dff86bf97c3d9e2669066784a99cd28ee1e84967da73",
+    "df4f71e433363b1cef7881ff39031d15345b807febb45c5ca6697d7cc59d9bfb",
+    "5ba71b36b1fcaf6eb948ee6af6e8b30ee77ce4d268d3c9dd09ef2728a96b450e",
+    "aebe38fe975fbc27ec3a7bae2ceac6c8eb077a1cc0b2c7ff4528ebc246c9ba43",
+    "d4443f9c5f487b41ad92d21ed47325e6145c6d92351310711fb3442efec2a325",
+    "66d2fae29954b8781016e780f8ed999074e2776de78b3d647a3ae16e67f247c2",
+    "62a31f82120d854b7446145c44ea14d33a06612b73efd214adcc46c13ad7cf24",
+    "627129eb96ffe7cb8a68d6e51f7af0d006cb5b23b78345fe8f91bb43d181e01d",
+    "e0a625681b7914906bccacee776811cd6823ae536627a7af2ecbb72f11728852",
+    "0e0e50e13b5e02c291e56bf4321f8a9d15caa42680a082fc4d1c6ec622218ba3",
+    "7bfa7968c69abd8c0706e9e437fd70d46f0e4f8b2bd5497f8e040512c5969bb3",
+    "32033c9dbdb9221ddda97820c55e15333d10b90ef73d5822facb14dbda81a560",
+    "f9b9ee8dba011a4bf1652370b5dfcad592e31f8e33aa52d4130d2ee85901f2ef",
+    "1c94ecd388a774a779c4f65257bcf29090bd65e77c3a53b6b57fd6688c893e0b",
+    "da74d8c4618619964deda8d89746c4901cf4377b1a29ac7f0479dc5b9ab19bb0",
+    "6defd6b339f7a869253544a754643d4e82ac1062872afc3c7fa4a61d81f8a17b",
+    "adb1a87995295904417c107571f7da2de79cdaa0a6f7c637030c367935e6e7d4",
+    "c7cd5f98283a2c21b25c3f79a106dc1f2df66565d5b395a00a45701bbe840c95",
+    "989f78452c0812db32362772c95d04baef209c8b7411a5d40d0d8a7c6e6cba5d",
+    "32d5758f2ff56ff0435e6c21ef91372141c06463a6661705bc6e0456490abf16",
+    "943cd5201940870ab27a470846310fcf416596135638868048deb0fbf6553376"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 21,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_object/task_01/initial_41/52593c7899e244849315498e9f9e087e.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "52593c7899e244849315498e9f9e087e"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_object",
+  "task_description": "pick up the cream cheese and place it in the basket",
+  "task_id": 1,
+  "wait_steps": 10
+}

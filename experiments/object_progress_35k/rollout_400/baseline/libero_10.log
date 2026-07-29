@@ -1,0 +1,325 @@
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/autodl-tmp/slotvla_project/openpi/.venv/lib/python3.11/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=0 success=True steps=280
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=1 success=True steps=274
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=2 success=True steps=277
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=3 success=True steps=267
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=4 success=True steps=314
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=5 success=True steps=256
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=6 success=True steps=313
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=7 success=True steps=263
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=8 success=True steps=244
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=0 initial=9 success=True steps=236
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=0 success=True steps=245
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=1 success=True steps=252
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=2 success=True steps=260
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=3 success=True steps=257
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=4 success=True steps=251
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=5 success=True steps=235
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=6 success=True steps=253
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=7 success=True steps=245
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=8 success=True steps=274
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=1 initial=9 success=True steps=242
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=0 success=True steps=206
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=1 success=True steps=240
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=2 success=True steps=247
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=3 success=True steps=272
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=4 success=True steps=247
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=5 success=True steps=250
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=6 success=True steps=282
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=7 success=True steps=229
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=8 success=True steps=246
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=2 initial=9 success=True steps=271
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=0 success=True steps=225
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=1 success=True steps=203
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=2 success=True steps=217
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=3 success=True steps=248
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=4 success=True steps=237
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=5 success=True steps=202
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=6 success=True steps=214
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=7 success=True steps=224
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=8 success=True steps=240
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=3 initial=9 success=True steps=212
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=0 success=True steps=231
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=1 success=True steps=216
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=2 success=True steps=228
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=3 success=True steps=219
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=4 success=True steps=244
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=5 success=True steps=220
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=6 success=True steps=228
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=7 success=True steps=239
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=8 success=True steps=222
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=4 initial=9 success=True steps=216
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=0 success=True steps=190
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=1 success=True steps=145
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=2 success=True steps=171
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=3 success=False steps=520
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=4 success=True steps=181
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=5 success=True steps=173
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=6 success=True steps=165
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=7 success=True steps=168
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=8 success=True steps=142
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=5 initial=9 success=True steps=181
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=0 success=True steps=234
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=1 success=True steps=211
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=2 success=True steps=214
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=3 success=True steps=216
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=4 success=True steps=214
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=5 success=True steps=230
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=6 success=True steps=219
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=7 success=True steps=207
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=8 success=True steps=273
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=6 initial=9 success=False steps=520
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=0 success=True steps=245
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=1 success=True steps=271
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=2 success=True steps=261
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=3 success=True steps=248
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=4 success=True steps=274
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=5 success=True steps=264
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=6 success=True steps=286
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=7 success=True steps=248
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=8 success=True steps=267
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=7 initial=9 success=True steps=255
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=0 success=True steps=406
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=1 success=True steps=377
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=2 success=False steps=520
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=3 success=False steps=520
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=4 success=False steps=520
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=5 success=True steps=430
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=6 success=False steps=520
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=7 success=True steps=396
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=8 success=True steps=404
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=8 initial=9 success=True steps=371
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=0 success=True steps=259
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=1 success=True steps=260
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=2 success=True steps=246
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=3 success=True steps=299
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=4 success=True steps=262
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=5 success=True steps=283
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=6 success=True steps=259
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=7 success=True steps=229
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=8 success=False steps=520
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[Warning]: datasets path /root/autodl-tmp/slotvla_project/openpi/third_party/libero/libero/libero/../datasets does not exist!
+[official_baseline] libero_10 task=9 initial=9 success=True steps=320
+{
+  "condition": "official_baseline",
+  "diagnostic_success_rate": 0.93,
+  "episodes": 100,
+  "errors": 0,
+  "horizontal_flip_input": false,
+  "initial_state_start": 0,
+  "initial_state_stop": 10,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "scope": "STAGE3E_ROLLOUT_BLOCK",
+  "status": "PASS",
+  "success_rate_claim_authorized": false,
+  "successes": 93,
+  "suite": "libero_10",
+  "task_start": 0,
+  "task_stop": 10
+}

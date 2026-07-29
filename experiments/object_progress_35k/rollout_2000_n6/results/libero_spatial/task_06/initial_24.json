@@ -1,0 +1,80 @@
+{
+  "action_sequence_sha256": "993786dfb41064ff25ef62b1834a33cb609e923ce2d813ab28f355ea37873a38",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 98,
+  "horizontal_flip_input": false,
+  "initial_state_index": 24,
+  "initial_state_sha256": "0e049e58bca8daf06ea4d88e13b2c2733c2c4444894717ecba36cfa5d1fa0d12",
+  "max_policy_steps": 220,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "ccd32cfbf24a3bb0e96350356ad3abfb93e6fd63777447388b8ebf257aeeb2e6",
+    "2e919f03848c7c4bf2652b99a7e56e219c016155a0aa909ad9aba8272c8e1047",
+    "0350ac8fb6e20ec3e49f9b6bddc59b8546082bbcdf25930c80beb9e8eadcc9b2",
+    "6df3828d30e34d6b814dac6700d3e37f4ef7e839d4b2a6fdb7714e8989f5685d",
+    "df5e81e8825af8b757accb50edcada856d3e9ae9bcad4bbe372726d7a8493c44",
+    "fe92da54f8470d5558393aada249c9acc202a1d4c4fda5a7e3312d6eb8e0f169",
+    "c1914d8ac5298c61df1b78f4db36a3c271dae505e6a3bb06d824ab801be9128f",
+    "960a2ed8e8befe8efc01998ca12330d01118676c7ee34f751ae253c9ee4c77eb",
+    "e8fcde96c18eec4846e7f5441e6c114fa7ce19eb0757727cd72b10b3aa5f3f3e",
+    "188ad1a93d0e5bc69f3be9989e1e8078cefc03c1dc8d3b20a50ce86cdd4c5b9c",
+    "1e5d81c064b5eea9c64398295678aed9c2de34810e96d97f57688a166a2fdebd",
+    "ff1c756310d40494410276ddb76e14c6f5cd23395f415d21650a4b1181e95a4d",
+    "18f054aec33a0d5bc54bfb75cfc3ef4aa4547b0f2e4b06e11ad348567cffb76c",
+    "94a7bfc41b87d24bc5032c5eb01aa1d7f1fc13177f38cf5043f36581f7d92a0e",
+    "a382ffa9ffd65e66659e85d292cddb1be4d3a1acfc87af7995322c31296f375e",
+    "45ec1cbf5c639fc69e8fd3d1dd9cc1f8baa358ec3bbe58b878b7b661d846775b",
+    "1fb1db9e38f6312fd96b7fae00ef595fc3aa4e07b9454d5eda733af1ce1f96df"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 17,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_spatial/task_06/initial_24/cf3adca0e6d4492c8ed701b683bc2b65.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "cf3adca0e6d4492c8ed701b683bc2b65"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_spatial",
+  "task_description": "pick up the black bowl next to the cookie box and place it on the plate",
+  "task_id": 6,
+  "wait_steps": 10
+}

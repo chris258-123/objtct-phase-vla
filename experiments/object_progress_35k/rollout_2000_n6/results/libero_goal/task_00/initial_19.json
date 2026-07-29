@@ -1,0 +1,87 @@
+{
+  "action_sequence_sha256": "84b8f6e446cc8c008c56dbc711ca490f168783ecb1ee51c9944d64280a0aa4d0",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 139,
+  "horizontal_flip_input": false,
+  "initial_state_index": 19,
+  "initial_state_sha256": "325574a4420cdd742b1031be71a7367a678cd076c39aeffc4dd8187e2a5c058e",
+  "max_policy_steps": 300,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "2fee19ee046a3ca42f95a78d797c973fe37d4f55fff8e0ed56ed0aa87db24b7f",
+    "e28582d59d529032e9b965cd2c97e29a25e3abb2b411fd5cff3cdd62f7f51bbb",
+    "dcc4ccca92dd8c6d9eab53a909892aca7a27535a489fc2b92094fc9fa2b254ab",
+    "3c21cce8e34295cf9f8b00a0af88f58b80514ed9472dd6fb4b145fbef7c07d11",
+    "9cbee49a85016df5d29af00cb3cb6382404828dd1d058c1a47cba1d10b6c4a1b",
+    "b885b2ce09882e0a4d4426e5d6ff9216064f00ced4eeeb6fd9e63711e3d5525b",
+    "3bea0733021c4f592e25a36a59430f73be7c741d409e0bdb2c192f930746a975",
+    "3785e7e95d36d2be2cc111624cb4b4391c4cddff53e74c74990a1bba15a38adc",
+    "6cc145d78c8f8555bcf1ae06ae3c503d1d72b68aaf8ee92e6d8f2b5d06bcca9c",
+    "196952d58181eaaca0514f00dd53b44894c80de0d3f31ac7698920d07811a004",
+    "81972b9fc4d0a522dc5dbb6be0d6266ded80f6d9a9c25c4c9a545920336a6c7f",
+    "c76d0b17a6b21bd68246ce4344dfd5a7a0b3bb31b1e9ef01582696a5026dd775",
+    "3c20b971f898e2637ba30e7a9b0b2aba7ad12e7d9e3cf3ac333fe61e421ad4f4",
+    "7952a56c72fc9952679cc5d1e8c21d68b5a1d35797ffa6b30417eaf5e60d5c5c",
+    "9ed133707e01b78fbf8fd4981aa5f205656ad409ac239e13494379f4b606a8eb",
+    "3e8213ee4fc1562b9e47f8835589e55fbf7e9ab824981db151c0315fdb32703c",
+    "3bd67a4a07367d8fbcab32dc09948ff4fd4b99c1cd5ed5825e07fa7fe9ad325a",
+    "a148113226cd1365d7e8315d1ae37b6582f11a42f3fb8acde38ac50d99721415",
+    "0a20533d9bd3bfe705acabad5c1db99323ec3926c0f652dca6cd21c980239558",
+    "94e4b0e1fd99fbea0dd46f846a86702c4cfdce34d96b232280086b8c9128e448",
+    "d7cebca3baaf35a38f244256e9872697710bd2ac5c0e4cbd9efb39493364ce76",
+    "8608c9f7f6679287d02277aa4b0ad24f36b3e6c7852e25b8c52c7735f001ec2b",
+    "f550d2cf77d29ef46ddfb891edc0802342b5d61e9e21073308825fb0150603b7",
+    "8ca1f2242b1b4089a2a3502d8873f6c1c245436072acca1e189a8059ee3a8a77"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 24,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_goal/task_00/initial_19/b5ce945adee045d1aa29a0127baf4819.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "b5ce945adee045d1aa29a0127baf4819"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_goal",
+  "task_description": "open the middle drawer of the cabinet",
+  "task_id": 0,
+  "wait_steps": 10
+}

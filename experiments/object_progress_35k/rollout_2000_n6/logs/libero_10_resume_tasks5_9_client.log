@@ -1,0 +1,44 @@
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/autodl-tmp/slotvla_project/openpi/.venv/lib/python3.11/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=0 success=True steps=181
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=1 success=True steps=145
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=2 success=True steps=152
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=3 success=True steps=166
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=4 success=True steps=172
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=5 success=True steps=163
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=6 success=True steps=165
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=7 success=True steps=162
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=8 success=True steps=154
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=9 success=True steps=188
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=10 success=True steps=172
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=11 success=True steps=178
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=12 success=True steps=153
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=13 success=True steps=159
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=14 success=True steps=177
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=15 success=True steps=206
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=16 success=True steps=218
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=17 success=True steps=190
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=18 success=False steps=520
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=19 success=True steps=246
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=20 success=True steps=180
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=21 success=True steps=199
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=22 success=True steps=155
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=23 success=True steps=181
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=24 success=True steps=180
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=25 success=True steps=164
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=26 success=True steps=149
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=27 success=True steps=196
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=28 success=False steps=520
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=29 success=True steps=160
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=30 success=True steps=170
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=31 success=True steps=361
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=32 success=True steps=196
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=33 success=True steps=193
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=34 success=True steps=176
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=5 initial=35 success=True steps=302

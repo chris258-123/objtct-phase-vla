@@ -146,9 +146,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--torch-worker", type=Path, required=True)
     parser.add_argument("--worker-dir", type=Path, required=True)
     parser.add_argument("--base-config", default="pi05_libero")
+    parser.add_argument(
+        "--action-horizon",
+        type=int,
+        help="Optional experimental inference action horizon; defaults to the released base-config horizon.",
+    )
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--torch-device", default="cuda")
+    parser.add_argument(
+        "--action-input-orientation",
+        choices=("training_horizontal_flip", "canonical_unflipped"),
+        default="training_horizontal_flip",
+    )
     return parser.parse_args()
 
 
@@ -199,6 +209,7 @@ def main() -> None:
         argparse.Namespace(
             checkpoint_dir=args.checkpoint_dir,
             base_config=args.base_config,
+            action_horizon=args.action_horizon,
             host=args.host,
             port=args.port,
             torch_python=args.torch_python,
@@ -224,6 +235,7 @@ def main() -> None:
             proposal_code_dir=Path(assets["proposal_code_dir"]),
             proprio_dataset=Path(assets["proprio_dataset"]),
             torch_device=args.torch_device,
+            action_input_orientation=args.action_input_orientation,
             deployment_identity=release_identity,
             deployment_manifest=manifest_path,
             skip_provenance_checks=False,

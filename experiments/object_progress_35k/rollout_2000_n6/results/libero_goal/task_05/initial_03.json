@@ -1,0 +1,87 @@
+{
+  "action_sequence_sha256": "19a41470b59147c694e1a96320d11688b9b9f850ec266082c682b19a7b0169a7",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 140,
+  "horizontal_flip_input": false,
+  "initial_state_index": 3,
+  "initial_state_sha256": "3a96707ff7ce9e08324be529565c2ce5545c17092d83c16e16ffd0223a25ec8c",
+  "max_policy_steps": 300,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "49d34794beb8db18fc29927e243a15dc05acbd04a638ec989ab9d1ddbe6b71c8",
+    "39811b925dc9505d84a9d20202d99ed0242762780cbf69bc447341b0af27c830",
+    "c6d996e155ffd3709f1e21597fac6a9027cea45e8805bea243271739ce0df823",
+    "761b4be5f97d60c2c28b36bf07ba08fefc9bdcb058d19cbe53a7b782cd440b1e",
+    "9a9640574fdc0b6e0ecbc5ae8f5103ce8cd1eeb578ffaed99a596c84ee864865",
+    "6a02aa9329008d41cabe241a681f416a8741b9f2585567781e857f1c113c394c",
+    "afeba4aad9bcc50505b3e65166fb47fc94a65bbe49f07324dd4899c3c9a02ce2",
+    "c27bf856f1664dd529903435fe8d78d10b2400a58d0251c2ff36e27852e8a978",
+    "1a3a67edada368538f059301e8b50c2d9708a1a0da3e903d2c2aad723d5507c9",
+    "5afb479064aefb283a32d945402cd5e35088425c3c7495b0b89fc81bf3eb5141",
+    "063466beb85b1fd87a9e92be13e4a6bf1556c8fe554d7e75068331e892b85efb",
+    "ec2f609df93a4d6d1d10d72253191fdb536e033d92a9cfc85654525f205fc6cf",
+    "75e540334c81a99b8d26c2477543911516a42253f5203b5234356cba99cdfa64",
+    "ffee3e1de92dd7c0adee871b5184caca81bf6ede3076cdb1abbfe21b92119deb",
+    "a26b14021a98a8e5263138e0442d21a60d6e6a1b073c23e8d2a68bd461bfdb38",
+    "da0da3b790ca043c9cf32e8091a4c2345fab65966cce07f00ca019378183660d",
+    "0b23bc03ab90d472fb5f07575878a05fe7da808190d3672d012b7b7d3feedac0",
+    "7ee23e22ac9abf51ca3ab48506d09ab58ff3f725f7b24e6ddad1b3f03ae98df9",
+    "8225276c570425bde253518ca510b4ba6b7e049beceff92dae632b0d8e5fcef2",
+    "08229e52914c778f8a68d041d25e9192a169d0f587125b85da8dc51d7b658c51",
+    "f3eb5032eb40630e2b3f22cf4cd62b9fb9c4d7c4fb06ee07d60ddc93c43b02c2",
+    "51d5e4138c51c8ba6e4a5d54b75f039f057850be39f848d00b14952082df0e15",
+    "d3ff976c057b6a0883622a1c85435fc09bdb973140d093fd01f6f201689540be",
+    "e906294e438918b291fb8b5c125c9f25ed5400be1e0f2afba42b0a812389d2b2"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 24,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_goal/task_05/initial_03/2191541606424b2eb0ea8d61aef84f0f.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "2191541606424b2eb0ea8d61aef84f0f"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_goal",
+  "task_description": "push the plate to the front of the stove",
+  "task_id": 5,
+  "wait_steps": 10
+}

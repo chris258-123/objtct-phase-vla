@@ -1,0 +1,50 @@
+{
+  "causal_carry": false,
+  "checkpoint": "/root/autodl-tmp/phase/object_progress_action_runs/object_phase_pi05_libero_matched_flow/oof_full35k_seed42_v1/34999",
+  "episodes": 1443,
+  "feature_dtype": "float16",
+  "feature_shape": [
+    244901,
+    16,
+    2048
+  ],
+  "finite": true,
+  "flip_contract": {
+    "applied": true,
+    "axis": "horizontal",
+    "includes_history": true,
+    "stage": "before_openpi_image_preprocessing",
+    "views": [
+      "base_0_rgb",
+      "left_wrist_0_rgb"
+    ]
+  },
+  "future_frame_inputs": false,
+  "manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+  "object_names_in_feature_file": false,
+  "openpi_view": "base_0_rgb",
+  "openpi_views": [
+    "base_0_rgb",
+    "left_wrist_0_rgb"
+  ],
+  "orientation": "training_horizontal_flip",
+  "padding_zero": true,
+  "patch_grid": [
+    16,
+    16
+  ],
+  "proposal_dataset_sha256": "347ca265f24c8f009d03a987cf1146959759541901cfc8e00e0aa8148bde7788",
+  "rows": 244901,
+  "source_views": [
+    "agentview_rgb",
+    "eye_in_hand_rgb"
+  ],
+  "status": "PASS",
+  "tracking_features": false,
+  "view": "agentview_rgb",
+  "view_mapping": {
+    "base_0_rgb": "agentview_rgb",
+    "left_wrist_0_rgb": "eye_in_hand_rgb"
+  },
+  "visual_slots_sha256": "d94c85408099f51dcdeb6eb1f72f235b73e49dfae6b3e56410b8528eaee3bc39"
+}

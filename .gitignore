@@ -166,3 +166,33 @@ cython_debug/
 #  and can be added to the global gitignore or merged into this file.  For a more nuclear
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
+
+# Object-Progress artifacts: keep checkpoints, data, tensors, videos and live rollout outputs out of Git.
+artifacts/
+experiments/**/traces/
+experiments/**/worker/
+experiments/**/live/
+**/train_state/
+**/*.pt
+**/*.pth
+**/*.ckpt
+**/*.safetensors
+**/*.npy
+**/*.npz
+**/*.hdf5
+**/*.h5
+**/*.zarr/
+**/*.mp4
+MUJOCO_LOG.TXT
+
+# Curated, immutable experiment text logs are intentionally versioned.
+!experiments/
+!experiments/**/
+!experiments/**/*.log
+!experiments/**/*.json
+!experiments/**/*.jsonl
+!experiments/**/*.md
+!experiments/**/*.sh
+!experiments/**/*.txt
+
+configs/object_progress.env

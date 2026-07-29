@@ -29,6 +29,7 @@ from openpi.training.progress_sidecar import ROLE_NAMES
 
 PROTOCOL_VERSION = "object_progress_online_v2"
 SOURCE_ORIENTATION = "libero_canonical_unflipped"
+ACTION_INPUT_ORIENTATIONS = ("training_horizontal_flip", "canonical_unflipped")
 PROTOCOL_FIELDS = {
     "version",
     "episode_id",
@@ -243,15 +244,19 @@ class ObjectProgressOnlinePolicy(_policy.BasePolicy):
         encoder: SiglipHistoryEncoder,
         worker: ObjectProgressWorker,
         task_map: dict[str, int],
+        action_input_orientation: str = "training_horizontal_flip",
     ) -> None:
         if not task_map or any(
             not isinstance(key, str) or not isinstance(value, int) for key, value in task_map.items()
         ):
             raise ValueError("task_map must be a non-empty normalized-prompt to integer mapping")
+        if action_input_orientation not in ACTION_INPUT_ORIENTATIONS:
+            raise ValueError(f"Unsupported action input orientation: {action_input_orientation!r}")
         self.policy = policy
         self.encoder = encoder
         self.worker = worker
         self.task_map = task_map
+        self.action_input_orientation = action_input_orientation
 
     @property
     def metadata(self) -> dict[str, Any]:
@@ -263,6 +268,7 @@ class ObjectProgressOnlinePolicy(_policy.BasePolicy):
                 "camera_order": list(CAMERA_ORDER),
                 "source_orientation": SOURCE_ORIENTATION,
                 "server_orientation": "training_horizontal_flip",
+                "action_input_orientation": self.action_input_orientation,
                 "previous_action_semantics": "actual_last_executed_7d_action",
             },
         }
@@ -344,8 +350,11 @@ class ObjectProgressOnlinePolicy(_policy.BasePolicy):
             if request["decode_action"]:
                 current_base = _uint8_image(data["observation/image"], name="observation/image")
                 current_wrist = _uint8_image(data["observation/wrist_image"], name="observation/wrist_image")
-                data["observation/image"] = np.flip(current_base, axis=1).copy()
-                data["observation/wrist_image"] = np.flip(current_wrist, axis=1).copy()
+                if self.action_input_orientation == "training_horizontal_flip":
+                    current_base = np.flip(current_base, axis=1).copy()
+                    current_wrist = np.flip(current_wrist, axis=1).copy()
+                data["observation/image"] = current_base
+                data["observation/wrist_image"] = current_wrist
                 data.update(progress)
                 result = self.policy.infer(data, noise=noise)
                 result["object_progress_state"] = state

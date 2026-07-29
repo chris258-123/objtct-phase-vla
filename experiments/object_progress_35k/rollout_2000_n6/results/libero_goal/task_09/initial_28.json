@@ -1,0 +1,92 @@
+{
+  "action_sequence_sha256": "17cf55b2b1dff06d747da395bfd99f154ba71ddf0724e53afbe1b9c6135eb858",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 171,
+  "horizontal_flip_input": false,
+  "initial_state_index": 28,
+  "initial_state_sha256": "a4654bde320296ce87dca8f769f40c9d38ae2180e8c318c162aad862abe1caa3",
+  "max_policy_steps": 300,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "28901ce4770807d040511238bc1721e9c809ad002743cfe8d3c556b54fead8a4",
+    "500d0a306caf6f84f74d7eba7a6140701b75b92548f16410ffb29a1f3810e2e7",
+    "4e394ad5d6c79ccb4f334a2b1af944ad1a8bd142dcbb9eaa0f9b8f7097955593",
+    "7fbf93d071c46455f532e9d16aa2fad4e189a1ac077790bf3fccc3fa7e31e03d",
+    "7b2226052ba33ee44ac2d58b0eb2331549de41c5d791debc2e5314df7ff919f4",
+    "2ecb0526cf3db60cc57580a9a52b243e5dc9926ad2f5a6324f62544e32aed36f",
+    "c6f5c238d675d1508159b97efc81215e04a2c19bfff56c399c4dcee30eac9fa3",
+    "8a7cbf20ba45d1cbe54876ba46dff4032d5404df74d8af905754363d8ef0f149",
+    "7388e453332a606d5fb25bc3bc5068c954657572f277d32835abc9d05464573e",
+    "bb0e61f6ec3d8c0df5dd94febaaf262b7c500cd2ad99dccfde5d7039ca7c5a91",
+    "0fc7accc086ff66b526dfdf7b97d9416871b3421406db26941294c9160b3e5ca",
+    "c0cdf2f4c5dbaa4647318d540dd4c22511bc9f58283ada616bc4f8e3bc3cefd3",
+    "65bfa07ec2fecec876f00d86e65145865dbea2fb104e8153b6dfef445392d091",
+    "716e1f0e5325b698043a7deab08b39d171bf6941c510fdb2eab792f0b0a2cb35",
+    "ed36ef48649c27995893966023a6ff488f23a236f4c5ba85ee0707c19ac2eec1",
+    "d15faf64b0a20709fec9dd609445812c6b3745110c90a76ce0e7f46068870a8a",
+    "1f896f86a08cf31f6044c7d62ea936655b5539bf1c5ec96e0e827fb4e54e4e1a",
+    "4e220bae7afbfe86a5e0422d0807f49c786d48403f123f2d626a8c811379ddb0",
+    "0fd2871779949f494a7a04fa89530acdcfbca212fa369ad0514c304a0f5adea7",
+    "bae2272d50cea2eabaf2b7bea3d2c242f63a095bafa7d88a0ff1a56ea6d95dba",
+    "769a950167137b9455898776d45269efa272b5684f842e807158b6e87825aedd",
+    "d95ee7fdac9545f7a6e3f3a7ac917d56e547047c9b0d225ae135b998c614f9a2",
+    "9ed1d9c73223c4ac0f37d1fb12b94885ad2ee62b61a0997b05e9b32bddff958f",
+    "c96fa09a2153f8b5dfd753e26fea73459bd8899bd4e966529920404ad4bdd599",
+    "1c9e9fdca69f7cb3362300519ffb44a64ca4f6ec00550f5bde5176be1dca0782",
+    "bef73a9f18d3a03ea9b68d6a0b9dea2658de9d0bdf45855cb5cb8637236e1ef1",
+    "86980d4be2d1212829bdf706dfae0264a159f25e99bc763b76092a1c1ed3fed3",
+    "8fd0b51a8dba0883fdc10475afe54a22775a57c8c94e2d2d468ea22c5b271bf8",
+    "6bfacf933a7263a11dfa109bf0081939ee18f8a8dc5b730caf1a1b59b3bc25bc"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 29,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_goal/task_09/initial_28/1111cd90306947c28a6379ecd1841ea0.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "1111cd90306947c28a6379ecd1841ea0"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_goal",
+  "task_description": "put the wine bottle on the rack",
+  "task_id": 9,
+  "wait_steps": 10
+}

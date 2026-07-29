@@ -1,3 +1,11 @@
+# Object-Phase VLA / Object-Progress 35k
+
+This repository is the reproducible code and curated experiment record for the Object-Progress conditioned pi0.5 LIBERO project. The released 35k route is on `main`; checkpoints, datasets and generated tensors are deliberately external. Start with [migration and launch instructions](docs/MIGRATION.md) and the [35k experiment archive](experiments/object_progress_35k/).
+
+The remainder is the upstream OpenPI documentation on which this project is based.
+
+---
+
 # openpi
 
 openpi holds open-source models and packages for robotics, published by the [Physical Intelligence team](https://www.physicalintelligence.company/).

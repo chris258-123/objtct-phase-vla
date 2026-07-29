@@ -1,0 +1,87 @@
+{
+  "action_sequence_sha256": "5b71971dc4e8047cbf10f49cb87d8b57e6864a54af7c75ba4671929bc3b28b14",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 143,
+  "horizontal_flip_input": false,
+  "initial_state_index": 48,
+  "initial_state_sha256": "2201e58cffa228884ae27c98c5182296bbeea362900f12ba10bc4294d8132efa",
+  "max_policy_steps": 280,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "c75478ac1bc71e262210de496facd988adce9adad7d74d983717f3c4f1d7fcf4",
+    "54760a601dfed43e1a266d532f963c764aaac70f668bdeea041a3e1ad4f5162d",
+    "5565bca7f9b50fd8b20128c953a07d0549798dd475ce3116a7d9021312b4bb0e",
+    "b212444ec615e878147f5dc7e2e3e2ac01e584617c0491b3b8f17c323ab48bee",
+    "38882d57f9d591060ac9b4664c4939bd051d90a6f4c54783849d039ac5e478c0",
+    "667357d97facee1dffb074441ba81330bb3f054a70cf894df8ceedb285f5cdf1",
+    "aab433bf7bb902769ba8ffe42d6584cf890e3670a8ce553aa7f7d513487e390b",
+    "d18b09571717dd92558fa19ef958bdcdf0783b3435ae05eb35a5e9cac1e1ea4b",
+    "645e8a354ab0e19f1fbd746c682b6791dceca3fd2aad8e0180312f82cc35de47",
+    "f1d9540cab56784d602713abcb8f4ba0b358bb0a0d23fcc9eb618d1793ca40a2",
+    "0f83e1b29698ff89f25315df6dda2472866619ad4743eae829ba40503ed13d53",
+    "ae661a84109c58137e41b925b87a3274e955127ba03ff7eeef4b3b968ed64389",
+    "ae1514643f9ab5e50c9996616ab423fbe70b4248dc499ef8be655e34910efe15",
+    "2a2a5d343858836bc596ef91b31d72be080ae0d265771e8c4c643a477128b9c7",
+    "0cf26ea077944152e5efc93b13d005ba2d4e3748ca6d4f37838da4d6bf4126f7",
+    "58ca6efc9619c24aad178d5bf111f940f85183f98aed31c5917d01ef8a4a00b2",
+    "8b5cc733ea5268c3d907bfc053448799b4840c6e13579831e3a026e5347aa322",
+    "c70203d1a3707e86ba2d3673cbf4b12b9ea37efa7294f3296e5c8427cd22af90",
+    "63c556fd7684f01ab3e1f738646d21d59dbf1ec3be2584e3ded47321f65de7cd",
+    "915cbf0587e36e643225193d8d837e73df602a7b61d91b34848a94b991ff3739",
+    "a0e77f920375185a489bcfdd60d089d73a0be10fd1b8849d7dcbdf733b0ae9c4",
+    "6fe4c45f74f86df14e7d77c4e0456d13a8f37001f87f853abd66b44e19dd00c9",
+    "70b41c918051463b1fdf1831cf9b6eaaec46771a1a5610dc2859f5dcf2aacc67",
+    "98bfe15d4b7ee65d1cd142b97717e15dbcbc5f18dcab28cce65305fb61186cdb"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 24,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_object/task_06/initial_48/e8271161dd474ceea5724f7d7cc55eb8.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "e8271161dd474ceea5724f7d7cc55eb8"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_object",
+  "task_description": "pick up the butter and place it in the basket",
+  "task_id": 6,
+  "wait_steps": 10
+}

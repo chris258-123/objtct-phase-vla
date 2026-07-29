@@ -1,0 +1,76 @@
+{
+  "action_sequence_sha256": "fabaeca944fa7b340ec3229c1016ab00243627813c387316ecf0ae74a83d9e16",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 78,
+  "horizontal_flip_input": false,
+  "initial_state_index": 27,
+  "initial_state_sha256": "bf009c1e8ffbeadd9b039461e4fd505517198090a670ca521fb26382e915257e",
+  "max_policy_steps": 300,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "ade98e5713b9db8ae3107d8d4f332483a239590052ecca5c678a5cbfb76a53cc",
+    "52437e47013d26d8d2d7e547f3d0219720102651765eb9d73f7e47c60d3897b5",
+    "f713351705f3d7ab1d93a8764eff14d191bc7958379d3e286be1386d8de31af8",
+    "3ac32f03ef4a6038a053694c984428d67c6c4d613496082e1a1982347ad268aa",
+    "be1f73a8510fc0f60eac2b9a75d6e174326dd0217cbcb2ef70b30f77d2e156eb",
+    "140cf2754b0510c47153daa4bca4cead6d761a6e7a4f8ded3fe501b51a7dacb1",
+    "b7178247b4a03cb5388177c66b91bb0e668d64d123915aca39a1557d3b2927e5",
+    "bb30935437fff7ebb54de47efa89e926e375e94e0c71ee06f23c28d9061a0822",
+    "ddab0dfb917e51269baa1f21acccfbaa5198388b57d5ce52334adfb39f612809",
+    "3ef371c697d0fdee489189f72a3515db73ebd5546d4899c807d6391144c14e62",
+    "4363bcdc067d7e80a0d2afab79e1c891db9ccc23953ce970374b5053bfdde794",
+    "51f86021d8902034a080241fcf0c4c807652364923eacaac90468d2a3fb27c7e",
+    "5cba83adef2e20b758506fc6a8d6da07334316c88479e2362cd378c4d77840ed"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 13,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_goal/task_07/initial_27/c77816f64c1a4a839ced0a2de62a4276.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "c77816f64c1a4a839ced0a2de62a4276"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_goal",
+  "task_description": "turn on the stove",
+  "task_id": 7,
+  "wait_steps": 10
+}

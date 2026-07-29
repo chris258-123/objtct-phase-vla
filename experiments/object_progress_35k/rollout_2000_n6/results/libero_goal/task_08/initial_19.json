@@ -1,0 +1,82 @@
+{
+  "action_sequence_sha256": "6adf79a3623e25dcb32630fe96c3a99519faa8d1eed54425d60881d1d0669358",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 111,
+  "horizontal_flip_input": false,
+  "initial_state_index": 19,
+  "initial_state_sha256": "4f343dbc929ebe2b2057d69807d32d15b2a62cd9031c5a825d0c79147aea2fb0",
+  "max_policy_steps": 300,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "5dc7603c4d41f06aa936e08fb573a6901669ee3067acefd15346396e2b41e201",
+    "ec1fed570a0b8cbc2e7946d36efe310cfd353d6467b154b4b817b8b3c97fb8a7",
+    "b3005c800229ceab89ea7634ff38dbae4f4d29d19e96bff17894982fdde1d807",
+    "3c9dd6b2a24b7077ab4027775f04201c865e027682dca0bf59bc79b13b467582",
+    "eb25539c27bdef3f16125d243828cfeac040cc9e5460689b4d273ef8c0a19070",
+    "450eab21215028df36a18619729179e9f9a27459e9cffc7822f71e55be7fc1a7",
+    "2691a67ec1302435b0ed055ce495bd4369954e0c6b53eb67a7f058cfbfdedb3f",
+    "77e93baa31a0ceff481221206b7ff5f28df22948a7fae25392ea8423c08ab75d",
+    "27f8e7165b9f65c17f819d43d9d8ab84390d286b59dc25012d63679d680af134",
+    "5c13247a5dc526e3e6e155a21ef3f6ab429097356ac31a46d4b6a80f7de177d3",
+    "0c6d9ba1c7a7c75701a0e80d469ff445d37d32b33c98bbd7c0a4f170823344a0",
+    "ba98e15b4a67ff141ef246087592073b68cb701e647495f025a4839c25db1d87",
+    "9686b53a44b14b381a9fd518eba1b90490f598090816da5e225bda6a678b1ca9",
+    "55c07bbcde346a4c03fae7e947e2ddd293aca0f35769be9153046e99690b3399",
+    "8953296e071ca0c27ccf41875efe598b2d3f9af3e591165b911c9b377653de36",
+    "2fa47bd1190eb52d85e7fd0a25c0fae15bfd75f2df6637257c16788779e5a567",
+    "f33f5c469a80adee010509c8bcbfe0ecc9aab63641f1c7d1d877a73d97dff70a",
+    "0051bab732b6726db1441ee36c50c143d2ed8331d11097403f828b59a5b5e829",
+    "8f0c73ffacec11dca6c4459c346f6a8fcb289c249099bd9e385d0d381945aec2"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 19,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_goal/task_08/initial_19/618023365d804344a866e93cacf20b8a.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "618023365d804344a866e93cacf20b8a"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_goal",
+  "task_description": "put the bowl on the plate",
+  "task_id": 8,
+  "wait_steps": 10
+}

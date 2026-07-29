@@ -1,0 +1,25 @@
+episodes=128/1443
+episodes=256/1443
+episodes=384/1443
+episodes=512/1443
+episodes=640/1443
+episodes=768/1443
+episodes=896/1443
+episodes=1024/1443
+episodes=1152/1443
+episodes=1280/1443
+episodes=1408/1443
+{
+  "status": "PASS",
+  "manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+  "rows": 244901,
+  "max_active_slots": 16,
+  "causal_source_indices": true,
+  "positive_within_mask": true,
+  "matched_count_consistent": true,
+  "certain_test_zero_current_rows": 651,
+  "certain_test_recovered_rows": 227,
+  "certain_test_recovery_rate": 0.3486943164362519,
+  "object_name_inputs": false,
+  "output_sha256": "8d41cd2ec496af29c3994ebccfc430a8a62a6502c7135e95c9c2b32ff3070c1e"
+}

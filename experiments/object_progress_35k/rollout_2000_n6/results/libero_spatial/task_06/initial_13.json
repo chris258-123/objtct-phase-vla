@@ -1,0 +1,87 @@
+{
+  "action_sequence_sha256": "535ca8752383c349fb557fd16c0289621ca24bf69f61db5e24e728dcff08e481",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 144,
+  "horizontal_flip_input": false,
+  "initial_state_index": 13,
+  "initial_state_sha256": "5b5f5be6756670be320c90d8ddc74a90debb4c433c896028bac1169196d00f26",
+  "max_policy_steps": 220,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "70b8fe3c8a1e537b76dc98e8b4bcd22712b082e2cd3f4c97e35c28ca145a3b43",
+    "5d649c49f2b852e27baceccfe4b659d0f0f03c6c63bd5f4003f0287e3c38c5a5",
+    "d97d2873a13a2b0c772cbf7ed380d7c3a5b6c2f0203d5c5b0e1c4914a899a7a0",
+    "4c574fb401f2dc3cb873abf206da044a2be4a62542848130387c2fe12cbede91",
+    "7e74395c0d8270599e2bcfe15ca14158db22b869d82d966a95af3a73302f86d8",
+    "5cbbb667e59a3700b7102df2647b0511d6abe3a88e8f6805619ef4e88eee831f",
+    "1341d29195acb4e126db4a1da1daaa92b86da0c07cdefd6ebd1912a523aaa876",
+    "6b10f507c32380387cc7ba24992c8117d44036b6b218fe408af522e4cce7be5c",
+    "60d1e55bc35698e4be7fbee03056720dad5076d8e845e0609de8d2f90102bb50",
+    "6a7362f8a6f1f51bc7bf36aa4701acbbfbf4502616df5295dfd7695c4cf5a98a",
+    "16e0e66a1c5ef13cf5c9bfddb3217c7a1252092497bfdd36d29f86734aa133dc",
+    "f469b2bbe1c4d334929d6a680a084451fc2dff5604cd4fcb864c3f403551bbdc",
+    "fa52c316087228f5a80d5a5033111b43e29fb75c49a2b467535b4de1249130e5",
+    "e063a52bf0000d7ee2f9c27907f48b74a8f8ef76c79bcbb09eb19500d1282753",
+    "19ec1d15414f39b5d5577c72341f712ba4e6202f974edb59bd97deee8c016d7d",
+    "4f1f4eaeef694d6c2d9ad420ea1dccb5096564536c5046fa1cf8df5adfe9fd72",
+    "3ca11fc1ad1c58ac2292810147d5c8c0eabb8a6bf605275fbef60e8970822fea",
+    "5388acbdc7a673c0ac05ac1812ebd11ae24574c762b642b9b5fe5e99d7c98f5c",
+    "4fbc2bd231fbeb4583484ef441ac8298d49b2cfb1173e3ccfac5fd8379c4cb5d",
+    "d500af6226b707e7ec1c26345b904eea559bc7f7757e72e4faf7653a3d0d59e9",
+    "0577d52a38de2523fcf7835de89231ddf6d5d90258a40f3de1609886202cdf9b",
+    "4c44c436d9c292377afead6dbde0c0b400582694becc51a9971e395b5a23f2ec",
+    "a2c508db21e56be31a51e43c45a8e0fbd772b0a24c61ce281f59769835cab864",
+    "76af66c7337470872c5f3337c99b3d77f925d973cca6516c7d8421f9f028a85b"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 24,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_spatial/task_06/initial_13/23a2710f25a54eebb14d508fa8f32b16.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "23a2710f25a54eebb14d508fa8f32b16"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_spatial",
+  "task_description": "pick up the black bowl next to the cookie box and place it on the plate",
+  "task_id": 6,
+  "wait_steps": 10
+}

@@ -1,0 +1,17 @@
+{
+  "condition": "official_baseline",
+  "diagnostic_success_rate": 0.97,
+  "episodes": 100,
+  "errors": 0,
+  "horizontal_flip_input": false,
+  "initial_state_start": 0,
+  "initial_state_stop": 10,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "scope": "STAGE3E_ROLLOUT_BLOCK",
+  "status": "PASS",
+  "success_rate_claim_authorized": false,
+  "successes": 97,
+  "suite": "libero_object",
+  "task_start": 0,
+  "task_stop": 10
+}

@@ -1,0 +1,75 @@
+{
+  "annotation_approval_report_sha256": "aba37c9a248ce186929ae8cc2fa35a636f5e7cbd842d65b1c0ebdfa8ffe957c3",
+  "excluded_episodes": [],
+  "excluded_rows": 0,
+  "files": {
+    "previous_action_valid.bool.npy": {
+      "dtype": "bool",
+      "sha256": "fccb00c0970107744ece333ca2baa5ead4c8231e034b247f97b4e5ffadd9a6ca",
+      "shape": [
+        231914
+      ]
+    },
+    "previous_actions.float32.npy": {
+      "dtype": "float32",
+      "sha256": "f4753d405b1f824c162d4d32848c1d2ca196fcb55cf992adff1b268ec09bff09",
+      "shape": [
+        231914,
+        7
+      ]
+    },
+    "role_slot_targets.uint8.npy": {
+      "dtype": "uint8",
+      "sha256": "125acda6900d920c14bcf53630e99b45514de4ba08b5bcab67917709b895d19f",
+      "shape": [
+        231914,
+        3
+      ]
+    },
+    "sidecar_rows.int64.npy": {
+      "dtype": "int64",
+      "sha256": "2bc39b39cfc694d7666ab2aa2a04bdf8083476f1763cda3894d6558ca67321ee",
+      "shape": [
+        231914
+      ]
+    },
+    "source_rows.int64.npy": {
+      "dtype": "int64",
+      "sha256": "eacd85b16d5e7aa1015f76b37dc35b0116cd62f8f1cb984f5c5f4a4cf9d86199",
+      "shape": [
+        231914
+      ]
+    },
+    "split_ids.uint8.npy": {
+      "dtype": "uint8",
+      "sha256": "8b77c9678a4436bca07446516c396cc527469fc9d566b7b3f2a64011898762fb",
+      "shape": [
+        231914
+      ]
+    },
+    "task_indices.int16.npy": {
+      "dtype": "int16",
+      "sha256": "014f2e3a032e70b43d1eb553d063d420c2800da2508495e3ba5ec22c955cff34",
+      "shape": [
+        231914
+      ]
+    }
+  },
+  "format_version": "progress_query_index_v2",
+  "future_frame_inputs": false,
+  "gt_assignments_sha256": "b72a8153355744463c4e450b78aa43c485403cf689a4994f6973c4311dcf4ddd",
+  "manifest_eligible_episodes": 1443,
+  "manifest_sha256": "ae8f1471f20d1eb681855ff75c115b60f2d427a5cd2a32d19563802d0ff84d56",
+  "null_slot": 16,
+  "observable_role_rows": 298607,
+  "progress_sidecar_report_sha256": "6930f2ff071d316ab422190f52fcc0e405dc10bcb569b90a326e6a97f55eccf7",
+  "proposal_track_ids_sha256": "896cb495ce75fbe7e4c2cf707de208ea592ccfe571ddd6ab25ec5fdfdcf7830b",
+  "proprio_sha256": "dc4bdc8d86c0a9eedb788525d1ed836b7a05e0ebcdee4bc75d66abdc6a65060f",
+  "required_role_rows": 312337,
+  "role_observation_rate": 0.9560410710226455,
+  "rows": 231914,
+  "selected_episodes": 1443,
+  "status": "PASS",
+  "tracked_slots_sha256": "298cb6abd8d52e997a75b4dad1150695a99affcbbff621f8c2b6a2910d4e624d",
+  "training_manifest_fingerprint": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0"
+}

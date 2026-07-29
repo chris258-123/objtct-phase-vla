@@ -49,6 +49,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
     parser.add_argument("--base-config", default="pi05_libero")
+    parser.add_argument(
+        "--action-horizon",
+        type=int,
+        help="Optional experimental inference action horizon; defaults to the base-config horizon.",
+    )
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--torch-python", type=Path, required=True)
@@ -74,6 +79,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--proposal-code-dir", type=Path, required=True)
     parser.add_argument("--proprio-dataset", type=Path, required=True)
     parser.add_argument("--torch-device", default="cuda")
+    parser.add_argument(
+        "--action-input-orientation",
+        choices=object_progress_online.ACTION_INPUT_ORIENTATIONS,
+        default="training_horizontal_flip",
+    )
     parser.add_argument("--deployment-manifest", type=Path)
     parser.add_argument("--skip-provenance-checks", action="store_true")
     return parser.parse_args()
@@ -88,8 +98,12 @@ def main(args: argparse.Namespace | None = None) -> None:
         else None
     )
     base_config = config_lib.get_config(args.base_config)
+    action_horizon = args.action_horizon or base_config.model.action_horizon
+    if action_horizon <= 0:
+        raise ValueError(f"--action-horizon must be positive, got {action_horizon}")
     model_config = dataclasses.replace(
         base_config.model,
+        action_horizon=action_horizon,
         pi05=True,
         object_progress_conditioning=True,
         por=False,
@@ -155,7 +169,13 @@ def main(args: argparse.Namespace | None = None) -> None:
             encoder=object_progress_online.SiglipHistoryEncoder(policy._model),  # noqa: SLF001
             worker=worker,
             task_map=load_task_map(args.proprio_dataset),
-        )
+            action_input_orientation=getattr(
+                args,
+                "action_input_orientation",
+                "training_horizontal_flip",
+            ),
+        ),
+        action_horizon=model_config.action_horizon,
     )
     metadata = online_policy.metadata
     release_identity = getattr(args, "deployment_identity", None)

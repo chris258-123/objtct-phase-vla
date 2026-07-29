@@ -1,0 +1,110 @@
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/autodl-tmp/slotvla_project/openpi/.venv/lib/python3.11/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=0 success=True steps=230
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=1 success=True steps=284
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=2 success=True steps=256
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=3 success=True steps=262
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=4 success=True steps=332
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=5 success=True steps=244
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=6 success=True steps=298
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=7 success=True steps=250
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=8 success=True steps=357
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=9 success=True steps=239
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=10 success=True steps=267
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=11 success=True steps=287
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=12 success=True steps=248
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=13 success=True steps=211
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=14 success=True steps=263
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=15 success=True steps=242
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=16 success=True steps=257
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=17 success=True steps=236
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=18 success=True steps=231
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=19 success=True steps=262
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=20 success=True steps=227
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=21 success=True steps=258
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=22 success=True steps=231
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=23 success=True steps=279
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=24 success=True steps=255
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=25 success=True steps=251
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=26 success=True steps=245
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=27 success=True steps=230
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=28 success=True steps=281
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=29 success=True steps=232
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=30 success=True steps=302
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=31 success=True steps=306
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=32 success=True steps=291
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=33 success=True steps=346
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=34 success=True steps=267
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=35 success=True steps=295
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=36 success=True steps=253
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=37 success=True steps=262
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=38 success=True steps=255
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=39 success=True steps=247
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=40 success=True steps=381
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=41 success=True steps=241
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=42 success=True steps=280
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=43 success=True steps=256
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=44 success=True steps=246
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=45 success=True steps=253
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=46 success=True steps=291
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=47 success=True steps=290
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=48 success=True steps=223
+[object_progress_35k_action_unflipped_n6_formal] libero_10 task=7 initial=49 success=True steps=260
+{
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "diagnostic_success_rate": 1.0,
+  "episodes": 50,
+  "errors": 0,
+  "horizontal_flip_input": false,
+  "initial_state_start": 0,
+  "initial_state_stop": 50,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "scope": "STAGE3E_ROLLOUT_BLOCK",
+  "status": "PASS",
+  "success_rate_claim_authorized": true,
+  "successes": 50,
+  "suite": "libero_10",
+  "task_start": 7,
+  "task_stop": 8
+}

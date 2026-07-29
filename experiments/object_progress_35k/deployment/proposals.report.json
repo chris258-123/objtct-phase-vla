@@ -1,0 +1,53 @@
+{
+  "canonical_row_count": 244901,
+  "detector_checkpoint_sha256": "03d4a0843b8f1adfd12ae6c7ad5ca0e389cd435965afc0d17096ab3f2db467b5",
+  "episodes": 1443,
+  "episodes_sha256": "78eb66ad5d65b5491b28f3b46c16ead665f44fa8e8b1bb780d6915ba61e51f04",
+  "flip_contract": {
+    "applied": true,
+    "axis": "horizontal",
+    "includes_history": true,
+    "stage": "before_openpi_image_preprocessing",
+    "views": [
+      "base_0_rgb",
+      "left_wrist_0_rgb"
+    ]
+  },
+  "fold": null,
+  "fold_assignment_sha256": null,
+  "future_frame_inputs": false,
+  "gates": {
+    "rows_complete": true,
+    "target_coverage50_ge_0_90": true
+  },
+  "manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+  "matched_target_boxes": 419745,
+  "max_proposals": 16,
+  "mean_proposals": 8.180044181118085,
+  "micro_target_coverage50": 0.9400089131150441,
+  "min_target_coverage50": 0.9,
+  "object_name_inputs": false,
+  "oof": false,
+  "oof_plan_sha256": null,
+  "openpi_view": "base_0_rgb",
+  "openpi_views": [
+    "base_0_rgb",
+    "left_wrist_0_rgb"
+  ],
+  "orientation": "training_horizontal_flip",
+  "output_sha256": "347ca265f24c8f009d03a987cf1146959759541901cfc8e00e0aa8148bde7788",
+  "rows": 244901,
+  "rows_without_matched_target": 7145,
+  "source_views": [
+    "agentview_rgb",
+    "eye_in_hand_rgb"
+  ],
+  "status": "PASS",
+  "target_boxes": 446533,
+  "tracking_features": false,
+  "view": "agentview_rgb",
+  "view_mapping": {
+    "base_0_rgb": "agentview_rgb",
+    "left_wrist_0_rgb": "eye_in_hand_rgb"
+  }
+}

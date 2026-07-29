@@ -1,0 +1,14 @@
+{
+  "causal_source_indices": true,
+  "certain_test_recovered_rows": 227,
+  "certain_test_recovery_rate": 0.3486943164362519,
+  "certain_test_zero_current_rows": 651,
+  "manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+  "matched_count_consistent": true,
+  "max_active_slots": 16,
+  "object_name_inputs": false,
+  "output_sha256": "8d41cd2ec496af29c3994ebccfc430a8a62a6502c7135e95c9c2b32ff3070c1e",
+  "positive_within_mask": true,
+  "rows": 244901,
+  "status": "PASS"
+}

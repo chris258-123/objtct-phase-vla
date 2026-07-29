@@ -1,0 +1,88 @@
+{
+  "action_sequence_sha256": "219266e5a4759400d771e6fe705afe179245bf20913abddd77f0c93d2bd0ec67",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 150,
+  "horizontal_flip_input": false,
+  "initial_state_index": 24,
+  "initial_state_sha256": "5cd7c1c0fccf742066bd6a051aa3213818b58a800cf0f920c4bc867a50a89d58",
+  "max_policy_steps": 280,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "7895a13d187a3293864481ebbaec3bf4a15595a279937be877d8d2b3a8fa559a",
+    "4cc7311fa1a01a4e7563f796a99878ce948e59dc1665042117d9dec37f21840b",
+    "4cd79f45a50d0baced6e118525f33ba5f2e0c10eb60722c8faf8dcc0c4ee655a",
+    "1d5c55bf221fe62d2525fea5c74c347d215d1fff278b1d03cdba828560253c14",
+    "f37ccaa8decedb2c8b71a258b44ab110e59c2b79c4cdf7ce03caaa0eef903d96",
+    "d5895db4704f9914337b4d27fcba6809f37de7aa2efed73f640bb082c2eb73ce",
+    "3776fda031d22b065bfc74481c9320b9e5457e9cce417e36f0a99bf6d9de3eca",
+    "735ec20e61e5e2de677be943f070d8c19dac1a6a7953155d724735c1988b4076",
+    "d1ef648146a7f4a5add848e0307e4e6d105f7bc605b82c45016241649853c69d",
+    "cb2f4d248136b01c02ddde6d6c796d1c6ce4c37846adc87ce679f96bb15831ef",
+    "aed90d524f67c9592fbb9c2bb2c3c007e8d787fa5216a3169eb05317b775c518",
+    "fb81664c7fd3f5a3a25c5938644156188c8d4429df5752351fbc8a5bb4fd65e8",
+    "6847291ed25a734b8d356c4817dfc66a532a6eaedf8350346040c993bc0137cc",
+    "05c401b3b6a1c0c090596c2dbb2764f89fc077ba8d3f2151509686dc9ef18c28",
+    "761d6eef0094cc9337bbbc83c91b84acf5c5a6f1dcc0abef3d93ea6eeb81d890",
+    "609293f0dc1f4e41fdef4ee197480337a626892d6f01796d6712cfaee64c932f",
+    "055d914ef221f1b07e3085abffb3e807fefe4e44218a14926534f90a67695fe3",
+    "d9c1b63fde935f236b1d476ef7b2deddb594b869c4b70145ab228a7b95d80586",
+    "f2fddea76c7b4b84447e09b923b997295844f2b1e45c5eec3ea5e4211edf04fd",
+    "d170aca7bb333f7ac7d6f328acd622ecf103a0eca80c92fdc7565a6eaacd7dd6",
+    "93793d0ea96623b3f8675449618e3ff7bddfe48bef036ae843948ffd2fc2e5cb",
+    "029afade424b8c0df57c70ba4be522eadd8d64a07641659e2cfa163cdac5e122",
+    "1e4735239dce9cd44b86f3fda8441fea17bfefe47cd6e0d34f2162cf790652fb",
+    "44abf7cee51d2d15050c360334435f42e69d50dec531119684a3ba4f73ab1a0b",
+    "4dc8503332045c49bf609a3f02ea1bb1e60288a46d5c96bf8e1c1c2002eabe0e"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 25,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_object/task_06/initial_24/40fe0fcce5aa47eab0d7ec3e854e244d.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "40fe0fcce5aa47eab0d7ec3e854e244d"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_object",
+  "task_description": "pick up the butter and place it in the basket",
+  "task_id": 6,
+  "wait_steps": 10
+}

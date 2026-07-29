@@ -1,0 +1,560 @@
+[robosuite WARNING] No private macro file found! (macros.py:53)
+[robosuite WARNING] It is recommended to use a private macro file (macros.py:54)
+[robosuite WARNING] To setup, run: python /root/autodl-tmp/slotvla_project/openpi/.venv/lib/python3.11/site-packages/robosuite/scripts/setup_macros.py (macros.py:55)
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=0 success=True steps=149
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=1 success=True steps=151
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=2 success=True steps=146
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=3 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=4 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=5 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=6 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=7 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=8 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=9 success=True steps=212
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=10 success=True steps=145
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=11 success=True steps=138
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=12 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=13 success=True steps=182
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=14 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=15 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=16 success=True steps=145
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=17 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=18 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=19 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=20 success=True steps=145
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=21 success=True steps=142
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=22 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=23 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=24 success=True steps=136
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=25 success=True steps=146
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=26 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=27 success=True steps=142
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=28 success=True steps=183
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=29 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=30 success=True steps=137
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=31 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=32 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=33 success=True steps=151
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=34 success=True steps=156
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=35 success=True steps=142
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=36 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=37 success=True steps=129
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=38 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=39 success=True steps=165
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=40 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=41 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=42 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=43 success=True steps=138
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=44 success=True steps=145
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=45 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=46 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=47 success=True steps=153
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=48 success=True steps=168
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=0 initial=49 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=0 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=1 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=2 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=3 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=4 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=5 success=True steps=146
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=6 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=7 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=8 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=9 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=10 success=True steps=129
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=11 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=12 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=13 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=14 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=15 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=16 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=17 success=True steps=129
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=18 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=19 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=20 success=True steps=149
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=21 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=22 success=True steps=203
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=23 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=24 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=25 success=True steps=129
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=26 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=27 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=28 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=29 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=30 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=31 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=32 success=True steps=121
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=33 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=34 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=35 success=True steps=160
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=36 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=37 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=38 success=True steps=148
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=39 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=40 success=True steps=115
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=41 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=42 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=43 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=44 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=45 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=46 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=47 success=True steps=121
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=48 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=1 initial=49 success=True steps=156
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=0 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=1 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=2 success=True steps=103
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=3 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=4 success=True steps=110
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=5 success=True steps=152
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=6 success=True steps=114
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=7 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=8 success=True steps=114
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=9 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=10 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=11 success=True steps=114
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=12 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=13 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=14 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=15 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=16 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=17 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=18 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=19 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=20 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=21 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=22 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=23 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=24 success=True steps=113
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=25 success=True steps=115
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=26 success=True steps=113
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=27 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=28 success=True steps=121
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=29 success=True steps=115
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=30 success=True steps=114
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=31 success=True steps=111
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=32 success=True steps=114
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=33 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=34 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=35 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=36 success=True steps=186
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=37 success=True steps=159
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=38 success=True steps=133
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=39 success=True steps=121
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=40 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=41 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=42 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=43 success=True steps=115
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=44 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=45 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=46 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=47 success=True steps=113
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=48 success=True steps=138
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=2 initial=49 success=True steps=115
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=0 success=True steps=156
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=1 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=2 success=True steps=114
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=3 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=4 success=True steps=121
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=5 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=6 success=True steps=174
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=7 success=True steps=114
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=8 success=True steps=137
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=9 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=10 success=True steps=121
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=11 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=12 success=True steps=133
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=13 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=14 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=15 success=True steps=162
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=16 success=True steps=150
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=17 success=True steps=164
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=18 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=19 success=True steps=172
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=20 success=True steps=165
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=21 success=True steps=169
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=22 success=True steps=173
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=23 success=True steps=168
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=24 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=25 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=26 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=27 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=28 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=29 success=False steps=280
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=30 success=True steps=121
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=31 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=32 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=33 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=34 success=False steps=280
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=35 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=36 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=37 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=38 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=39 success=True steps=133
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=40 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=41 success=True steps=112
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=42 success=True steps=127
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=43 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=44 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=45 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=46 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=47 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=48 success=True steps=121
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=3 initial=49 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=0 success=True steps=137
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=1 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=2 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=3 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=4 success=True steps=138
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=5 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=6 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=7 success=True steps=152
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=8 success=True steps=137
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=9 success=True steps=147
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=10 success=True steps=133
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=11 success=True steps=137
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=12 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=13 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=14 success=True steps=148
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=15 success=True steps=147
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=16 success=True steps=129
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=17 success=True steps=127
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=18 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=19 success=True steps=150
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=20 success=True steps=136
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=21 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=22 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=23 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=24 success=True steps=138
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=25 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=26 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=27 success=True steps=151
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=28 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=29 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=30 success=True steps=227
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=31 success=True steps=147
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=32 success=True steps=161
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=33 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=34 success=True steps=136
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=35 success=True steps=148
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=36 success=True steps=142
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=37 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=38 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=39 success=True steps=138
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=40 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=41 success=False steps=280
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=42 success=True steps=147
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=43 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=44 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=45 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=46 success=False steps=280
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=47 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=48 success=True steps=138
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=4 initial=49 success=True steps=133
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=0 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=1 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=2 success=True steps=129
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=3 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=4 success=True steps=166
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=5 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=6 success=True steps=158
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=7 success=True steps=174
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=8 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=9 success=True steps=212
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=10 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=11 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=12 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=13 success=True steps=145
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=14 success=True steps=177
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=15 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=16 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=17 success=True steps=142
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=18 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=19 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=20 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=21 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=22 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=23 success=False steps=280
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=24 success=False steps=280
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=25 success=True steps=166
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=26 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=27 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=28 success=True steps=137
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=29 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=30 success=True steps=136
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=31 success=True steps=142
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=32 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=33 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=34 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=35 success=True steps=127
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=36 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=37 success=True steps=206
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=38 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=39 success=True steps=115
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=40 success=True steps=127
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=41 success=True steps=166
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=42 success=True steps=154
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=43 success=True steps=133
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=44 success=True steps=179
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=45 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=46 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=47 success=True steps=129
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=48 success=True steps=146
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=5 initial=49 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=0 success=True steps=202
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=1 success=True steps=171
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=2 success=True steps=148
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=3 success=True steps=167
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=4 success=True steps=148
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=5 success=True steps=151
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=6 success=True steps=151
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=7 success=True steps=142
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=8 success=True steps=154
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=9 success=True steps=155
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=10 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=11 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=12 success=True steps=150
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=13 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=14 success=True steps=136
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=15 success=True steps=154
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=16 success=True steps=145
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=17 success=True steps=154
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=18 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=19 success=True steps=162
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=20 success=True steps=153
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=21 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=22 success=True steps=165
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=23 success=True steps=161
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=24 success=True steps=150
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=25 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=26 success=True steps=149
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=27 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=28 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=29 success=True steps=196
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=30 success=True steps=161
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=31 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=32 success=True steps=152
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=33 success=True steps=149
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=34 success=True steps=154
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=35 success=True steps=138
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=36 success=True steps=159
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=37 success=True steps=166
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=38 success=True steps=154
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=39 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=40 success=True steps=158
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=41 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=42 success=True steps=137
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=43 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=44 success=True steps=155
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=45 success=True steps=148
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=46 success=True steps=153
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=47 success=True steps=147
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=48 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=6 initial=49 success=True steps=136
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=0 success=True steps=127
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=1 success=False steps=280
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=2 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=3 success=True steps=127
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=4 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=5 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=6 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=7 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=8 success=True steps=127
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=9 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=10 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=11 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=12 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=13 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=14 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=15 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=16 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=17 success=True steps=128
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=18 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=19 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=20 success=True steps=133
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=21 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=22 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=23 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=24 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=25 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=26 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=27 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=28 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=29 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=30 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=31 success=True steps=127
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=32 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=33 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=34 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=35 success=True steps=129
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=36 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=37 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=38 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=39 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=40 success=True steps=174
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=41 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=42 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=43 success=True steps=132
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=44 success=True steps=129
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=45 success=True steps=136
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=46 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=47 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=48 success=True steps=125
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=7 initial=49 success=True steps=131
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=0 success=True steps=149
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=1 success=True steps=164
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=2 success=True steps=149
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=3 success=True steps=162
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=4 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=5 success=True steps=147
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=6 success=True steps=150
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=7 success=True steps=152
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=8 success=True steps=155
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=9 success=True steps=153
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=10 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=11 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=12 success=True steps=146
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=13 success=True steps=151
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=14 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=15 success=True steps=153
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=16 success=True steps=149
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=17 success=True steps=146
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=18 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=19 success=True steps=154
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=20 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=21 success=True steps=152
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=22 success=True steps=161
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=23 success=True steps=146
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=24 success=True steps=150
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=25 success=True steps=154
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=26 success=True steps=152
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=27 success=True steps=170
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=28 success=True steps=157
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=29 success=True steps=142
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=30 success=True steps=165
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=31 success=True steps=152
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=32 success=True steps=148
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=33 success=True steps=174
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=34 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=35 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=36 success=True steps=161
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=37 success=True steps=206
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=38 success=True steps=149
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=39 success=True steps=135
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=40 success=True steps=141
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=41 success=True steps=139
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=42 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=43 success=True steps=159
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=44 success=True steps=160
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=45 success=True steps=148
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=46 success=True steps=164
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=47 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=48 success=True steps=196
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=8 initial=49 success=True steps=144
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=0 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=1 success=True steps=115
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=2 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=3 success=True steps=112
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=4 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=5 success=True steps=112
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=6 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=7 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=8 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=9 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=10 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=11 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=12 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=13 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=14 success=True steps=121
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=15 success=True steps=114
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=16 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=17 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=18 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=19 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=20 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=21 success=True steps=134
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=22 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=23 success=True steps=111
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=24 success=True steps=111
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=25 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=26 success=True steps=115
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=27 success=True steps=120
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=28 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=29 success=True steps=133
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=30 success=True steps=143
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=31 success=True steps=127
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=32 success=True steps=110
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=33 success=True steps=108
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=34 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=35 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=36 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=37 success=True steps=124
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=38 success=True steps=119
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=39 success=True steps=116
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=40 success=True steps=130
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=41 success=True steps=122
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=42 success=True steps=115
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=43 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=44 success=True steps=126
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=45 success=True steps=140
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=46 success=True steps=117
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=47 success=True steps=118
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=48 success=True steps=123
+[object_progress_35k_action_unflipped_n6_formal] libero_object task=9 initial=49 success=True steps=118
+{
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "diagnostic_success_rate": 0.986,
+  "episodes": 500,
+  "errors": 0,
+  "horizontal_flip_input": false,
+  "initial_state_start": 0,
+  "initial_state_stop": 50,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "scope": "STAGE3E_ROLLOUT_BLOCK",
+  "status": "PASS",
+  "success_rate_claim_authorized": true,
+  "successes": 493,
+  "suite": "libero_object",
+  "task_start": 0,
+  "task_stop": 10
+}

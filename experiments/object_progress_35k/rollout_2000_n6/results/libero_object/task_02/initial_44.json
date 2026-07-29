@@ -1,0 +1,83 @@
+{
+  "action_sequence_sha256": "8864ad4d526789165beb3c1876ebfb16b967e2652d1e58b1d4485e1866f93881",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 116,
+  "horizontal_flip_input": false,
+  "initial_state_index": 44,
+  "initial_state_sha256": "7236b874f00dbbfaccff0e6865ef9713d66719944260906e3de475219b00558a",
+  "max_policy_steps": 280,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "48ec851f0cb22dc92a72dc115c3a9d6f8141f2612b91ad08c0d6b287fda25911",
+    "7782b232e82e291b8d508819556d552f41b2adf637740a70b7acba34a9910efd",
+    "605588e49c912d637ce4ddf8725e5b60cc96113f071872ff3b5df093e3cd10de",
+    "4e63e41f3b2866cd2d3d5a4e732352d7a790fa4a1c54b2006ee4f2290369c05e",
+    "3ab6deddae69068fb9946a853cf9c252b16907e961c453131e27dfd365302752",
+    "e94a310818eda2f246a6575cbfc5819b46c93c65b669aed461c2cd181836d487",
+    "32f0822fa1cdff415aea09fa2c0342a4760c7646d1c73cb1bce38cf7b501e131",
+    "e46d1d1d9303e0c0deed31f9483a0555999d31bc0f17f66411eef04f735a53bc",
+    "58562cf80618aba6aff3b792c753aef751fd79a35b47d8508af8b68fc1ed47c5",
+    "7de78233684dc1fbe18300201a529acad9e3aa387f16108568b6bccbb90df76c",
+    "0143e9f56deb197f32b257d8d9cc1bc9a60f2708b210fa7ae2fe4f9bab8d82f2",
+    "d5ed46430a684bbe7807b01cd3b9e536c89010da4a2eeb1c5a8ad9403bf3f4eb",
+    "a1610496fc18c86b494b4585903fdd3b780d20baec743d910491b2e9ab732fb3",
+    "49f6bb6de24886d82f4afe15a7a0d645c6ca75ef3c4602d5df6d24c044740944",
+    "9748aa84d38eec7221278992d26a9c5628ff7ac1089a66f0b11269184865e697",
+    "6a94c12f5cf35a30d1af5f1fa3a944c3483d2abdb211ce3868ec4a252354ac44",
+    "03f3028455cfb8760c626b223ada86b9565ae3d174deaf2b7508d1b65e479ea4",
+    "5a15d7326e84c1416371b3ab480716c609a30dc7010857f323fa7fdbf8f426d1",
+    "e6154bf1225f8e4344d7cbaee50370b2fa89c9a14cc5b1a40ccff3bdb9a653c8",
+    "c6df1a7f3f76ef362f828a3640e459590b7b836881667c0e06ebbfcdab445436"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 20,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_object/task_02/initial_44/7cbf426278ea4373a5762e87d83939ae.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "7cbf426278ea4373a5762e87d83939ae"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_object",
+  "task_description": "pick up the salad dressing and place it in the basket",
+  "task_id": 2,
+  "wait_steps": 10
+}

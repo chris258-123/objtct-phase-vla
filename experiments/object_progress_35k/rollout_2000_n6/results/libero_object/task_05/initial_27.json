@@ -1,0 +1,86 @@
+{
+  "action_sequence_sha256": "19e4a6de402fea5b795bcefddc4434096b7bdd617f3527b6c5b027c856ed2aca",
+  "client_mode": "object_progress_online_v2",
+  "condition": "object_progress_35k_action_unflipped_n6_formal",
+  "deployment": {
+    "approved_training_manifest_sha256": "253173ab915680ce4bb8c593e016ff4f64ca8ac81fcea95000b3ad930e85b3c0",
+    "code_fingerprint_sha256": "10d642714401bdad9f2683a8cf0c6c4375f75334a2152ff7d28a9cbbee4580a4",
+    "deployment_manifest_sha256": "a7d0d35ad09c673882912e93cf48e6869acb6064d139fcede1af65095aa04619",
+    "formal_action_checkpoint_tree_sha256": "f0db98c1b6b2d193d0e9a19dc7580dc78f5d499ccfadad006a30126f0b4c1774",
+    "protocol": {
+      "matched_noise": "stage3e_matched_noise_v1",
+      "object_progress": "object_progress_online_v2"
+    },
+    "release_scope": "formal",
+    "schema": "object_progress_deployment_identity_v1",
+    "serve_base_config": "pi05_libero"
+  },
+  "env_seed": 7,
+  "error": null,
+  "executed_policy_steps": 134,
+  "horizontal_flip_input": false,
+  "initial_state_index": 27,
+  "initial_state_sha256": "3832a8054fe665b268fa7bebb17b2c4e116d84801ad7833bc2a27b3c4b01ae55",
+  "max_policy_steps": 280,
+  "noise_protocol": "stage3e_matched_noise_v1",
+  "noise_sha256_by_query": [
+    "278740cc54e12118e72ade744677b76552b390ad22192ba87e903dfd4c0451a4",
+    "d87139a8dc5653f8c47352af6ca6b85bc05c94a1e4ea08c43ee73ef6c2727562",
+    "83058b6a25fd6f08a67433093092a6aeaa392779e716c7a12afda62d63e1b54c",
+    "ec2b40dd3ada4e297322e228d802c703daa825492794b5d8ffefdd0e39e2c2c3",
+    "bfc60a6aea565b067cfd7c56d0f435b3de3b7810baa9c8178fec3d4ba9eb7084",
+    "7051c69b38906145a6a423d4a2c7f9b43510c4191d3557360db4e457e3185ade",
+    "1874c3ec4fc8bf1464452da13ffaad21195266cb69531ca1a4904fd9d43ca407",
+    "19363f8cf68e63d390bb5c818bbc1f85108ea9169426f3af918bdf58c8a74434",
+    "02ba3e89213e285f6cc665479f447542925760947d1829d3fbbbe9042dcd92a6",
+    "359f25647a31ff9c9c8bd0b10427973f2a2d1d2df0f27a9f76d5f17947f40203",
+    "58efa21946fb56b5399346a2aa82ae8b2400d5efb4dc837dd92bf04f1dc1a600",
+    "ebff930ec4896514f1e871d1987baa07ae9a49780bf45b7cb7c03207806af2a6",
+    "d8fc9b51291dd9e538d2bc64348e22cbe606e76588afe31ced09db873c80db98",
+    "0dd597fee6e4349bb2faf721899862dd23619ec5fc9a95bd213daf86788bae3a",
+    "d0e888b6e712005b4e86e47ab680b4951752afd0e7951351e98c4467603bf2bf",
+    "0355ed7e91175bbb3504457bfb54c61a87491654d3c47a87c7058a96fc9827da",
+    "b287004a95e473737a4824c3f691efc40feebf2eafa2572411a6fd4cdc7c2eb5",
+    "3ed9d7727743f8bdf56ef449e7c66435aa77d120bd612b69daeb6ef0d8bb9360",
+    "cb93f6aa084e14c3b942403be744ace3d7613348be082eff59d60add195821a1",
+    "d2ad145d4502e3edfb72925e5910de9581ec9ebdb54de3a1e8484f0191bcd780",
+    "9b17b4cf8f9b68d6fa98710883a9a210e09f90d2eae23da533d9c7b4b745d55c",
+    "1cce6e1be486f24bbfb3394ea8e7a7e6dc18f1b911cf2728bf8b16b76f63257e",
+    "43fae8068163f39c3468ea6d6188be733c6576da34dc1421a6375089c7e27aa1"
+  ],
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 50,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 6,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "queries": 23,
+  "replan_steps": 6,
+  "replay_trace": {
+    "append_only": true,
+    "path": "/root/autodl-tmp/phase/object_progress_action_runs/libero_formal_2000_35k_action_unflipped_n6_20260727_v1/traces/libero_object/task_05/initial_27/dfa11b70c258474ca9a15d8d3c2d68fe.jsonl",
+    "schema": "stage3e_replay_trace_v1",
+    "trace_invocation_id": "dfa11b70c258474ca9a15d8d3c2d68fe"
+  },
+  "status": "PASS",
+  "success": true,
+  "suite": "libero_object",
+  "task_description": "pick up the tomato sauce and place it in the basket",
+  "task_id": 5,
+  "wait_steps": 10
+}

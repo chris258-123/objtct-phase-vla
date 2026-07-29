@@ -153,6 +153,29 @@ def test_camera_order_and_horizontal_flip_match_training_contract():
     }
 
 
+def test_canonical_action_orientation_keeps_action_images_unflipped():
+    base_policy = FakePolicy()
+    encoder = FakeEncoder()
+    policy = ObjectProgressOnlinePolicy(
+        base_policy,
+        encoder=encoder,
+        worker=FakeWorker(),
+        task_map={"pick object": 7},
+        action_input_orientation="canonical_unflipped",
+    )
+    original = _observation()
+
+    policy.infer(original)
+
+    np.testing.assert_array_equal(encoder.base, np.flip(original["object_progress"]["history"]["base"], axis=2))
+    np.testing.assert_array_equal(base_policy.observation["observation/image"], original["observation/image"])
+    np.testing.assert_array_equal(
+        base_policy.observation["observation/wrist_image"],
+        original["observation/wrist_image"],
+    )
+    assert policy.metadata["object_progress_protocol"]["action_input_orientation"] == "canonical_unflipped"
+
+
 def test_camera_contract_fails_closed_and_resets_worker():
     worker = FakeWorker()
     policy = ObjectProgressOnlinePolicy(

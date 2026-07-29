@@ -30,6 +30,19 @@ def test_array_digest_is_content_addressed_and_includes_layout() -> None:
     assert digest["sha256"] != _CLIENT._array_digest(value.astype(np.float64))["sha256"]
 
 
+def test_rollout_protocol_records_explicit_n6_without_changing_n5_default() -> None:
+    protocol = _CLIENT.rollout_protocol(6, initial_states_per_task=50)
+
+    assert protocol["replan_steps"] == 6
+    assert protocol["initial_states_per_task"] == 50
+    assert _CLIENT.FROZEN_PROTOCOL["replan_steps"] == 5
+    assert _CLIENT.FROZEN_PROTOCOL["initial_states_per_task"] == 10
+    with pytest.raises(ValueError, match="Unsupported replan steps"):
+        _CLIENT.rollout_protocol(4)
+    with pytest.raises(ValueError, match="Unsupported initial states per task"):
+        _CLIENT.rollout_protocol(6, initial_states_per_task=51)
+
+
 def test_progress_summary_reports_phase_roles_and_active_slots() -> None:
     result = {
         "object_progress_state": {"episode_id": "episode", "request_index": 3},
@@ -136,7 +149,13 @@ class _FakeEnv:
 class _TenStepEnv(_FakeEnv):
     def step(self, action):
         self.actions.append(action)
-        return self.obs, 0.25, len(self.actions) == 10, {"extra": "x" * 3000}
+        return self.obs, 0.25, len(self.actions) == 20, {"extra": "x" * 3000}
+
+
+class _TwelveStepEnv(_FakeEnv):
+    def step(self, action):
+        self.actions.append(action)
+        return self.obs, 0.25, len(self.actions) == 22, {"extra": "x" * 3000}
 
 
 class _FakeClient:
@@ -185,7 +204,7 @@ class _FakeObjectProgressClient(_FakeClient):
         if decode_action:
             rollout_key = element["rollout_key"]
             result.update(
-                actions=np.zeros((5, 7), dtype=np.float32),
+                actions=np.zeros((10, 7), dtype=np.float32),
                 matched_rollout_key=rollout_key,
                 matched_noise_sha256=_CLIENT.expected_noise_sha256(rollout_key),
                 matched_noise_protocol=_CLIENT.NOISE_PROTOCOL,
@@ -202,6 +221,7 @@ def _run_args(trace_dir):
         horizontal_flip_input=False,
         replan_steps=5,
         wait_steps=10,
+        protocol=_CLIENT.rollout_protocol(5),
         deployment_identity={"manifest_sha256": "a" * 64},
         trace_dir=trace_dir,
     )
@@ -220,6 +240,25 @@ def test_object_progress_advances_every_frame_and_decodes_once_per_five_steps(mo
     assert report["executed_policy_steps"] == 10
     assert client.requests == [True, False, False, False, False, True, False, False, False, False]
     assert len(client.executed) == 10
+
+
+def test_object_progress_n6_decodes_once_per_six_steps(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(_CLIENT, "OffScreenRenderEnv", _TwelveStepEnv)
+    monkeypatch.setattr(_CLIENT, "get_libero_path", lambda _name: tmp_path)
+    args = _run_args(None)
+    args.client_mode = _CLIENT.stage3e_client.OBJECT_PROGRESS_CLIENT_MODE
+    args.replan_steps = 6
+    args.protocol = _CLIENT.rollout_protocol(6)
+    client = _FakeObjectProgressClient()
+
+    report = _CLIENT.run_episode(args, client, _FakeSuite(), 0, 0)
+
+    assert report["queries"] == 2
+    assert report["executed_policy_steps"] == 12
+    assert report["replan_steps"] == 6
+    assert report["protocol"]["replan_steps"] == 6
+    assert client.requests == [True, False, False, False, False, False] * 2
+    assert len(client.executed) == 12
 
 
 def test_trace_write_failure_and_trace_disabled_mode_leave_rollout_report_unchanged(monkeypatch, tmp_path: Path) -> None:

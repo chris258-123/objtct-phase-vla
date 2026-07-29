@@ -1,0 +1,1032 @@
+{
+  "action_horizon": 10,
+  "address_semantics": "positive persistent LIBERO+ metadata object ID; invalid roles use -1",
+  "aliases_sha256": "ee7cda4cfcb04eed1bd22951c3b775d1aaa8349e169328060b2d9436111aa1f2",
+  "annotation_approval_report_sha256": "aba37c9a248ce186929ae8cc2fa35a636f5e7cbd842d65b1c0ebdfa8ffe957c3",
+  "annotation_set_sha256": "a50f99550f7f969c0bc0b7267819f2e4fe785cb4cd2373c1f9d24e38f8c7900f",
+  "completion_semantics": "current frame phase is complete",
+  "declared_aliases": 35,
+  "eligible_episodes": 1443,
+  "excluded_episodes": 0,
+  "files": {
+    "completion.bool.npy": {
+      "dtype": "bool",
+      "sha256": "09f7284c65586035c9e4274ce695435d9bf4838ab3c4c5d4995d31fe96a3a48c",
+      "shape": [
+        231914
+      ]
+    },
+    "episode_indices.int32.npy": {
+      "dtype": "int32",
+      "sha256": "d7540a97bf70f35408275ba1f6ff18aa6a9725dd9d80df16ed31f64d518319ea",
+      "shape": [
+        231914
+      ]
+    },
+    "frame_indices.int32.npy": {
+      "dtype": "int32",
+      "sha256": "5de93cacdbd528bec09437b90e6ac5e926cb67d8601aff69999df4ed6b266701",
+      "shape": [
+        231914
+      ]
+    },
+    "phase_ids.uint8.npy": {
+      "dtype": "uint8",
+      "sha256": "ece453f6f8a5170bfd4d78c82bbcc132b1979874ef7f93c15ea37ed9f47992e2",
+      "shape": [
+        231914
+      ]
+    },
+    "primitive_ids.uint8.npy": {
+      "dtype": "uint8",
+      "sha256": "bac00a566dac1b15613ebb7f56d8fc012130ea2bccd603051fbc12f8547975e4",
+      "shape": [
+        231914
+      ]
+    },
+    "role_object_ids.int32.npy": {
+      "dtype": "int32",
+      "sha256": "a74fa3911751068a6ff408e95d33c358ab8b1b7effbb9bd5e7c0b842434ca1fa",
+      "shape": [
+        231914,
+        3
+      ]
+    },
+    "role_valid.bool.npy": {
+      "dtype": "bool",
+      "sha256": "4a64daf87f93fe46099e28ca894654d430cc7829e132a30bb09621904b185f4e",
+      "shape": [
+        231914,
+        3
+      ]
+    },
+    "sample_ids.txt": {
+      "rows": 231914,
+      "sha256": "2c445cdd945f33546ade36ade372b19d8b3bfd6c5254ab29cfeecb5ea855143b"
+    },
+    "skill_ids.uint8.npy": {
+      "dtype": "uint8",
+      "sha256": "48f3f942934b0856195552be62cc44de66c535951353d10b596978098b85ca13",
+      "shape": [
+        231914
+      ]
+    },
+    "transition.bool.npy": {
+      "dtype": "bool",
+      "sha256": "26ba5d8d12a99bfb8ff52b0739001ef635e8e6841df3da77911fd35e8e7979cb",
+      "shape": [
+        231914
+      ]
+    },
+    "uncertainty.bool.npy": {
+      "dtype": "bool",
+      "sha256": "c8258cbd17c452a43202ab9fb1682b73a0077916ca96a1cba2c650faa79cf8df",
+      "shape": [
+        231914
+      ]
+    }
+  },
+  "format_version": "progress_sidecar_v3",
+  "future_frame_inputs": false,
+  "manifest_sha256": "ae8f1471f20d1eb681855ff75c115b60f2d427a5cd2a32d19563802d0ff84d56",
+  "mapping_records": [
+    {
+      "episodes": 35,
+      "object_id": 40,
+      "resolved": "stove",
+      "role": "fixture",
+      "selector": "unique",
+      "source": "stove knob",
+      "task": "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it",
+      "uses": 107
+    },
+    {
+      "episodes": 35,
+      "object_id": 40,
+      "resolved": "stove",
+      "role": "goal",
+      "selector": "unique",
+      "source": "stove",
+      "task": "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it",
+      "uses": 105
+    },
+    {
+      "episodes": 35,
+      "object_id": 70,
+      "resolved": "moka pot 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "moka pot",
+      "task": "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it",
+      "uses": 214
+    },
+    {
+      "episodes": 28,
+      "object_id": 30,
+      "resolved": "bottom drawer",
+      "role": "fixture",
+      "selector": "unique",
+      "source": "cabinet bottom drawer",
+      "task": "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it",
+      "uses": 112
+    },
+    {
+      "episodes": 28,
+      "object_id": 30,
+      "resolved": "bottom drawer",
+      "role": "goal",
+      "selector": "unique",
+      "source": "cabinet bottom drawer",
+      "task": "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it",
+      "uses": 56
+    },
+    {
+      "episodes": 28,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it",
+      "uses": 142
+    },
+    {
+      "episodes": 26,
+      "object_id": 80,
+      "resolved": "microwave 1",
+      "role": "fixture",
+      "selector": "unique",
+      "source": "microwave door",
+      "task": "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it",
+      "uses": 104
+    },
+    {
+      "episodes": 26,
+      "object_id": 80,
+      "resolved": "microwave 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "microwave",
+      "task": "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it",
+      "uses": 52
+    },
+    {
+      "episodes": 26,
+      "object_id": 70,
+      "resolved": "white yellow mug 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "yellow and white mug",
+      "task": "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it",
+      "uses": 134
+    },
+    {
+      "episodes": 17,
+      "object_id": 40,
+      "resolved": "stove",
+      "role": "goal",
+      "selector": "unique",
+      "source": "stove",
+      "task": "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove",
+      "uses": 85
+    },
+    {
+      "episodes": 17,
+      "object_id": 70,
+      "resolved": "moka pot 2",
+      "role": "primary",
+      "selector": "leftmost",
+      "source": "left moka pot",
+      "task": "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove",
+      "uses": 91
+    },
+    {
+      "episodes": 17,
+      "object_id": 60,
+      "resolved": "moka pot 1",
+      "role": "primary",
+      "selector": "rightmost",
+      "source": "right moka pot",
+      "task": "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove",
+      "uses": 102
+    },
+    {
+      "episodes": 38,
+      "object_id": 100,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket",
+      "uses": 190
+    },
+    {
+      "episodes": 38,
+      "object_id": 60,
+      "resolved": "alphabet soup 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "alphabet soup",
+      "task": "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket",
+      "uses": 194
+    },
+    {
+      "episodes": 38,
+      "object_id": 70,
+      "resolved": "cream cheese 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "cream cheese box",
+      "task": "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket",
+      "uses": 234
+    },
+    {
+      "episodes": 29,
+      "object_id": 130,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+      "uses": 145
+    },
+    {
+      "episodes": 29,
+      "object_id": 60,
+      "resolved": "alphabet soup 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "alphabet soup",
+      "task": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+      "uses": 149
+    },
+    {
+      "episodes": 29,
+      "object_id": 80,
+      "resolved": "tomato sauce 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "tomato sauce",
+      "task": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+      "uses": 178
+    },
+    {
+      "episodes": 43,
+      "object_id": 130,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket",
+      "uses": 215
+    },
+    {
+      "episodes": 43,
+      "object_id": 120,
+      "resolved": "butter 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "butter",
+      "task": "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket",
+      "uses": 270
+    },
+    {
+      "episodes": 43,
+      "object_id": 70,
+      "resolved": "cream cheese 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "cream cheese box",
+      "task": "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket",
+      "uses": 215
+    },
+    {
+      "episodes": 36,
+      "object_id": 90,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "leftmost",
+      "source": "left plate",
+      "task": "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate",
+      "uses": 72
+    },
+    {
+      "episodes": 36,
+      "object_id": 100,
+      "resolved": "plate 2",
+      "role": "goal",
+      "selector": "rightmost",
+      "source": "right plate",
+      "task": "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate",
+      "uses": 108
+    },
+    {
+      "episodes": 36,
+      "object_id": 60,
+      "resolved": "porcelain mug 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "white mug",
+      "task": "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate",
+      "uses": 184
+    },
+    {
+      "episodes": 36,
+      "object_id": 80,
+      "resolved": "white yellow mug 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "yellow and white mug",
+      "task": "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate",
+      "uses": 220
+    },
+    {
+      "episodes": 32,
+      "object_id": 80,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate",
+      "uses": 64
+    },
+    {
+      "episodes": 32,
+      "object_id": 80,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "right of the plate",
+      "task": "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate",
+      "uses": 96
+    },
+    {
+      "episodes": 32,
+      "object_id": 90,
+      "resolved": "chocolate pudding 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "chocolate pudding",
+      "task": "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate",
+      "uses": 198
+    },
+    {
+      "episodes": 32,
+      "object_id": 60,
+      "resolved": "porcelain mug 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "white mug",
+      "task": "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate",
+      "uses": 164
+    },
+    {
+      "episodes": 10,
+      "object_id": 80,
+      "resolved": "desk caddy 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "back compartment of the caddy",
+      "task": "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy",
+      "uses": 30
+    },
+    {
+      "episodes": 10,
+      "object_id": 60,
+      "resolved": "black book 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "book",
+      "task": "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy",
+      "uses": 60
+    },
+    {
+      "episodes": 38,
+      "object_id": 20,
+      "resolved": "middle drawer",
+      "role": "fixture",
+      "selector": "unique",
+      "source": "middle cabinet drawer",
+      "task": "open_the_middle_drawer_of_the_cabinet",
+      "uses": 152
+    },
+    {
+      "episodes": 30,
+      "object_id": 10,
+      "resolved": "top drawer",
+      "role": "fixture",
+      "selector": "unique",
+      "source": "top drawer",
+      "task": "open_the_top_drawer_and_put_the_bowl_inside",
+      "uses": 90
+    },
+    {
+      "episodes": 30,
+      "object_id": 10,
+      "resolved": "top drawer",
+      "role": "goal",
+      "selector": "unique",
+      "source": "top drawer interior",
+      "task": "open_the_top_drawer_and_put_the_bowl_inside",
+      "uses": 90
+    },
+    {
+      "episodes": 30,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "bowl",
+      "task": "open_the_top_drawer_and_put_the_bowl_inside",
+      "uses": 186
+    },
+    {
+      "episodes": 39,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+      "uses": 117
+    },
+    {
+      "episodes": 39,
+      "object_id": 60,
+      "resolved": "alphabet soup 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "alphabet_soup",
+      "task": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+      "uses": 240
+    },
+    {
+      "episodes": 39,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_bbq_sauce_and_place_it_in_the_basket",
+      "uses": 117
+    },
+    {
+      "episodes": 39,
+      "object_id": 60,
+      "resolved": "bbq sauce 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "bbq sauce",
+      "task": "pick_up_the_bbq_sauce_and_place_it_in_the_basket",
+      "uses": 252
+    },
+    {
+      "episodes": 39,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+      "uses": 117
+    },
+    {
+      "episodes": 39,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+      "uses": 240
+    },
+    {
+      "episodes": 42,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+      "uses": 126
+    },
+    {
+      "episodes": 42,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+      "uses": 252
+    },
+    {
+      "episodes": 36,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate",
+      "uses": 108
+    },
+    {
+      "episodes": 36,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate",
+      "uses": 216
+    },
+    {
+      "episodes": 40,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
+      "uses": 120
+    },
+    {
+      "episodes": 40,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
+      "uses": 242
+    },
+    {
+      "episodes": 42,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate",
+      "uses": 126
+    },
+    {
+      "episodes": 42,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate",
+      "uses": 256
+    },
+    {
+      "episodes": 38,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate",
+      "uses": 114
+    },
+    {
+      "episodes": 38,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate",
+      "uses": 230
+    },
+    {
+      "episodes": 37,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate",
+      "uses": 111
+    },
+    {
+      "episodes": 37,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate",
+      "uses": 224
+    },
+    {
+      "episodes": 35,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate",
+      "uses": 105
+    },
+    {
+      "episodes": 35,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate",
+      "uses": 216
+    },
+    {
+      "episodes": 31,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate",
+      "uses": 93
+    },
+    {
+      "episodes": 31,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate",
+      "uses": 188
+    },
+    {
+      "episodes": 39,
+      "object_id": 100,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate",
+      "uses": 117
+    },
+    {
+      "episodes": 39,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "black bowl",
+      "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate",
+      "uses": 236
+    },
+    {
+      "episodes": 40,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_butter_and_place_it_in_the_basket",
+      "uses": 120
+    },
+    {
+      "episodes": 40,
+      "object_id": 60,
+      "resolved": "butter 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "butter",
+      "task": "pick_up_the_butter_and_place_it_in_the_basket",
+      "uses": 242
+    },
+    {
+      "episodes": 44,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_chocolate_pudding_and_place_it_in_the_basket",
+      "uses": 132
+    },
+    {
+      "episodes": 44,
+      "object_id": 60,
+      "resolved": "chocolate pudding 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "chocolate pudding",
+      "task": "pick_up_the_chocolate_pudding_and_place_it_in_the_basket",
+      "uses": 266
+    },
+    {
+      "episodes": 39,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_cream_cheese_and_place_it_in_the_basket",
+      "uses": 117
+    },
+    {
+      "episodes": 39,
+      "object_id": 60,
+      "resolved": "cream cheese 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "cream cheese",
+      "task": "pick_up_the_cream_cheese_and_place_it_in_the_basket",
+      "uses": 246
+    },
+    {
+      "episodes": 40,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_ketchup_and_place_it_in_the_basket",
+      "uses": 120
+    },
+    {
+      "episodes": 40,
+      "object_id": 60,
+      "resolved": "ketchup 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "ketchup",
+      "task": "pick_up_the_ketchup_and_place_it_in_the_basket",
+      "uses": 246
+    },
+    {
+      "episodes": 39,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_milk_and_place_it_in_the_basket",
+      "uses": 117
+    },
+    {
+      "episodes": 39,
+      "object_id": 60,
+      "resolved": "milk 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "milk",
+      "task": "pick_up_the_milk_and_place_it_in_the_basket",
+      "uses": 238
+    },
+    {
+      "episodes": 40,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_orange_juice_and_place_it_in_the_basket",
+      "uses": 120
+    },
+    {
+      "episodes": 40,
+      "object_id": 60,
+      "resolved": "orange juice 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "orange juice",
+      "task": "pick_up_the_orange_juice_and_place_it_in_the_basket",
+      "uses": 244
+    },
+    {
+      "episodes": 41,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_salad_dressing_and_place_it_in_the_basket",
+      "uses": 123
+    },
+    {
+      "episodes": 41,
+      "object_id": 60,
+      "resolved": "salad dressing 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "salad dressing",
+      "task": "pick_up_the_salad_dressing_and_place_it_in_the_basket",
+      "uses": 252
+    },
+    {
+      "episodes": 36,
+      "object_id": 70,
+      "resolved": "basket 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "basket",
+      "task": "pick_up_the_tomato_sauce_and_place_it_in_the_basket",
+      "uses": 108
+    },
+    {
+      "episodes": 36,
+      "object_id": 60,
+      "resolved": "tomato sauce 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "tomato sauce",
+      "task": "pick_up_the_tomato_sauce_and_place_it_in_the_basket",
+      "uses": 234
+    },
+    {
+      "episodes": 27,
+      "object_id": 40,
+      "resolved": "stove",
+      "role": "goal",
+      "selector": "unique",
+      "source": "front of the stove",
+      "task": "push_the_plate_to_the_front_of_the_stove",
+      "uses": 27
+    },
+    {
+      "episodes": 27,
+      "object_id": 90,
+      "resolved": "plate 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "plate",
+      "task": "push_the_plate_to_the_front_of_the_stove",
+      "uses": 108
+    },
+    {
+      "episodes": 43,
+      "object_id": 90,
+      "resolved": "plate 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "plate",
+      "task": "put_the_bowl_on_the_plate",
+      "uses": 129
+    },
+    {
+      "episodes": 43,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "bowl",
+      "task": "put_the_bowl_on_the_plate",
+      "uses": 258
+    },
+    {
+      "episodes": 42,
+      "object_id": 40,
+      "resolved": "stove",
+      "role": "goal",
+      "selector": "unique",
+      "source": "stove",
+      "task": "put_the_bowl_on_the_stove",
+      "uses": 126
+    },
+    {
+      "episodes": 42,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "bowl",
+      "task": "put_the_bowl_on_the_stove",
+      "uses": 252
+    },
+    {
+      "episodes": 41,
+      "object_id": 100,
+      "resolved": "cabinet 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "cabinet",
+      "task": "put_the_bowl_on_top_of_the_cabinet",
+      "uses": 123
+    },
+    {
+      "episodes": 41,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "bowl",
+      "task": "put_the_bowl_on_top_of_the_cabinet",
+      "uses": 250
+    },
+    {
+      "episodes": 35,
+      "object_id": 60,
+      "resolved": "bowl 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "bowl",
+      "task": "put_the_cream_cheese_in_the_bowl",
+      "uses": 105
+    },
+    {
+      "episodes": 35,
+      "object_id": 70,
+      "resolved": "cream cheese 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "cream cheese",
+      "task": "put_the_cream_cheese_in_the_bowl",
+      "uses": 218
+    },
+    {
+      "episodes": 31,
+      "object_id": 110,
+      "resolved": "rack 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "rack",
+      "task": "put_the_wine_bottle_on_the_rack",
+      "uses": 93
+    },
+    {
+      "episodes": 31,
+      "object_id": 80,
+      "resolved": "bottle 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "wine bottle",
+      "task": "put_the_wine_bottle_on_the_rack",
+      "uses": 186
+    },
+    {
+      "episodes": 42,
+      "object_id": 100,
+      "resolved": "cabinet 1",
+      "role": "goal",
+      "selector": "unique",
+      "source": "top of cabinet",
+      "task": "put_the_wine_bottle_on_top_of_the_cabinet",
+      "uses": 126
+    },
+    {
+      "episodes": 42,
+      "object_id": 80,
+      "resolved": "bottle 1",
+      "role": "primary",
+      "selector": "unique",
+      "source": "wine bottle",
+      "task": "put_the_wine_bottle_on_top_of_the_cabinet",
+      "uses": 254
+    },
+    {
+      "episodes": 44,
+      "object_id": 40,
+      "resolved": "stove",
+      "role": "fixture",
+      "selector": "unique",
+      "source": "stove knob",
+      "task": "turn_on_the_stove",
+      "uses": 178
+    }
+  ],
+  "mapping_unique": true,
+  "phase_vocabulary": [
+    "approach",
+    "engage",
+    "manipulate",
+    "complete"
+  ],
+  "primitive_vocabulary": [
+    "move_to_source",
+    "move_to_fixture",
+    "close_gripper",
+    "contact_object",
+    "contact_fixture",
+    "lift_object",
+    "move_to_destination",
+    "open_fixture",
+    "close_fixture",
+    "press_control",
+    "rotate_control",
+    "push_object",
+    "tilt_object",
+    "restore_object",
+    "wipe_surface",
+    "lower_object",
+    "goal_reached"
+  ],
+  "roles": [
+    "primary",
+    "goal",
+    "fixture"
+  ],
+  "rows": 231914,
+  "schema_sha256": "6b2cf4495ab737d7e7b2c498ea89879a2ebc4dd30b2dfd9bd7bd0284fef0d5f2",
+  "skill_vocabulary_size": 2,
+  "status": "PASS",
+  "total_manifest_episodes": 1443,
+  "transition_semantics": "first frame whose current primitive, skill, role-validity, or role-object tuple differs from the preceding frame in the same episode",
+  "used_aliases": 35
+}

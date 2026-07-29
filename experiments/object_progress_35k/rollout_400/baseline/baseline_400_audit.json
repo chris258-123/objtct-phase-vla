@@ -1,0 +1,106 @@
+{
+  "condition": "official_baseline",
+  "episode_reports_sha256": "71ea7551517fb0ddb1d880defb1b9c3c1deb6b1672118eaeec57a9ad38a8b37e",
+  "episodes": 400,
+  "errors": [],
+  "micro_success_rate": 0.97,
+  "per_suite": {
+    "libero_10": {
+      "episodes": 100,
+      "success_rate": 0.93,
+      "successes": 93
+    },
+    "libero_goal": {
+      "episodes": 100,
+      "success_rate": 0.99,
+      "successes": 99
+    },
+    "libero_object": {
+      "episodes": 100,
+      "success_rate": 0.97,
+      "successes": 97
+    },
+    "libero_spatial": {
+      "episodes": 100,
+      "success_rate": 0.99,
+      "successes": 99
+    }
+  },
+  "per_task_success_rate": {
+    "libero_10": {
+      "task_00": 1.0,
+      "task_01": 1.0,
+      "task_02": 1.0,
+      "task_03": 1.0,
+      "task_04": 1.0,
+      "task_05": 0.9,
+      "task_06": 0.9,
+      "task_07": 1.0,
+      "task_08": 0.6,
+      "task_09": 0.9
+    },
+    "libero_goal": {
+      "task_00": 1.0,
+      "task_01": 1.0,
+      "task_02": 1.0,
+      "task_03": 0.9,
+      "task_04": 1.0,
+      "task_05": 1.0,
+      "task_06": 1.0,
+      "task_07": 1.0,
+      "task_08": 1.0,
+      "task_09": 1.0
+    },
+    "libero_object": {
+      "task_00": 1.0,
+      "task_01": 1.0,
+      "task_02": 1.0,
+      "task_03": 1.0,
+      "task_04": 1.0,
+      "task_05": 0.8,
+      "task_06": 0.9,
+      "task_07": 1.0,
+      "task_08": 1.0,
+      "task_09": 1.0
+    },
+    "libero_spatial": {
+      "task_00": 1.0,
+      "task_01": 1.0,
+      "task_02": 1.0,
+      "task_03": 1.0,
+      "task_04": 1.0,
+      "task_05": 1.0,
+      "task_06": 1.0,
+      "task_07": 1.0,
+      "task_08": 0.9,
+      "task_09": 1.0
+    }
+  },
+  "protocol": {
+    "horizontal_flip_input": false,
+    "initial_states_per_task": 10,
+    "max_policy_steps": {
+      "libero_10": 520,
+      "libero_goal": 300,
+      "libero_object": 280,
+      "libero_spatial": 220
+    },
+    "noise_protocol": "stage3e_matched_noise_v1",
+    "replan_steps": 5,
+    "seed": 7,
+    "suites": [
+      "libero_spatial",
+      "libero_object",
+      "libero_goal",
+      "libero_10"
+    ],
+    "tasks_per_suite": 10,
+    "wait_steps": 10
+  },
+  "schema": "object_progress_user_requested_libero_400_audit_v1",
+  "single_suite_claim_gate_note": "Block summaries reserve claim authorization for 50 states; this audit covers the user-requested 10-state protocol only.",
+  "status": "PASS",
+  "successes": 388,
+  "task_macro_success_rate": 0.97,
+  "user_requested_protocol_complete": true
+}
