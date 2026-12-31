@@ -253,6 +253,14 @@ def _write_trace_best_effort(path: Path, records: list[dict[str, Any]]) -> bool:
                 pass
 
 
+def block_summary_path(args) -> Path:
+    name = f"block_{args.initial_state_start:02d}_{args.initial_state_stop:02d}_summary.json"
+    # The 400-case audit reserves block_*_summary.json for full task ranges.
+    if (args.task_start, args.task_stop) != (0, 10):
+        name = f"tasks_{args.task_start:02d}_{args.task_stop:02d}_{name}"
+    return args.output_dir / name
+
+
 def _trace_path(args, task_id: int, initial_state_index: int, invocation_id: str) -> Path | None:
     trace_dir = getattr(args, "trace_dir", None)
     if trace_dir is None:
@@ -618,10 +626,7 @@ def main() -> None:
         "protocol": args.protocol,
         "success_rate_claim_authorized": args.initial_state_start == 0 and args.initial_state_stop == 50,
     }
-    write_json_atomic(
-        args.output_dir / f"block_{args.initial_state_start:02d}_{args.initial_state_stop:02d}_summary.json",
-        summary,
-    )
+    write_json_atomic(block_summary_path(args), summary)
     print(json.dumps(summary, indent=2, sort_keys=True))
 
 
