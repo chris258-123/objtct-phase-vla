@@ -87,6 +87,16 @@ def test_trace_write_is_atomic_and_never_rewrites_an_invocation(tmp_path: Path) 
     assert [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] == records
 
 
+def test_block_summary_path_separates_task_ranges_and_preserves_full_suite_name(tmp_path: Path) -> None:
+    args = SimpleNamespace(output_dir=tmp_path, initial_state_start=0, initial_state_stop=50, task_start=6, task_stop=7)
+    assert _CLIENT.block_summary_path(args) == tmp_path / "tasks_06_07_block_00_50_summary.json"
+    args.task_start, args.task_stop = 7, 8
+    assert _CLIENT.block_summary_path(args) == tmp_path / "tasks_07_08_block_00_50_summary.json"
+    args.task_start, args.task_stop = 0, 10
+    args.initial_state_stop = 10
+    assert _CLIENT.block_summary_path(args) == tmp_path / "block_00_10_summary.json"
+
+
 def test_trace_path_is_opt_in_and_case_scoped(tmp_path: Path) -> None:
     disabled = SimpleNamespace(trace_dir=None, suite="libero_goal")
     assert _CLIENT._trace_path(disabled, 2, 7, "run") is None
